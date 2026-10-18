@@ -5,6 +5,10 @@ import beautyImg from "@/assets/t-beauty.jpg";
 import consultImg from "@/assets/t-consult.jpg";
 import buildImg from "@/assets/t-build.jpg";
 
+import { normalizeDesign, pickDiverseDesigns, type Candidate, type Design, type DesignInput } from "@/lib/design/dna";
+import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
+import { createRng } from "@/lib/design/random";
+
 /* ---------- Structured website data model ---------- */
 
 export type SectionType =
@@ -32,15 +36,8 @@ export interface Section {
   items?: SectionItem[] | undefined;
 }
 
-export interface Theme {
-  primary: string;
-  background: string;
-  foreground: string;
-  surface: string;
-  font: "grotesk" | "serif" | "rounded";
-  heroLayout: "split" | "full" | "centered";
-  radius: number;
-}
+// A site's theme is its design DNA (layout, type, colors, shape, imagery); see src/lib/design/dna.ts.
+export type Theme = Design;
 
 export interface PageEntry {
   id: string;
@@ -104,9 +101,21 @@ export interface Template {
   industry: string;
   style: string;
   image: string;
-  theme: Theme;
+  theme: LegacyTheme;
   services: SectionItem[];
   tagline: string;
+  taglines: string[];
+}
+
+// The original six-template theme shape; still used as the template gallery's look.
+interface LegacyTheme {
+  primary: string;
+  background: string;
+  foreground: string;
+  surface: string;
+  font: "grotesk" | "serif" | "rounded";
+  heroLayout: "split" | "full" | "centered";
+  radius: number;
 }
 
 export const TEMPLATES: Template[] = [
@@ -116,6 +125,7 @@ export const TEMPLATES: Template[] = [
     industry: "Elektriker",
     style: "Skarp & tillidsvækkende",
     image: elImg,
+    taglines: ["Autoriseret el-arbejde – udført rigtigt første gang", "Strøm, lys og ladestandere uden bøvl", "Din lokale elektriker – også når det haster"],
     tagline: "Autoriseret el-arbejde – udført rigtigt første gang",
     theme: { primary: "#1f4fd1", background: "#ffffff", foreground: "#0f172a", surface: "#f1f5fb", font: "grotesk", heroLayout: "split", radius: 6 },
     services: [
@@ -130,6 +140,7 @@ export const TEMPLATES: Template[] = [
     industry: "Rengøring",
     style: "Lyst & venligt",
     image: cleanImg,
+    taglines: ["Et rent hjem uden besvær", "Rengøring du ikke skal tænke på", "Rent hver gang – ellers kommer vi igen"],
     tagline: "Et rent hjem uden besvær",
     theme: { primary: "#2f8f6b", background: "#fbfdfb", foreground: "#173127", surface: "#eaf5ef", font: "rounded", heroLayout: "centered", radius: 20 },
     services: [
@@ -144,6 +155,7 @@ export const TEMPLATES: Template[] = [
     industry: "Restaurant",
     style: "Mørkt & stemningsfuldt",
     image: restImg,
+    taglines: ["Årstidens råvarer, serveret med omhu", "Mad lavet fra bunden hver dag", "Et bord til dig – fra frokost til sen aften"],
     tagline: "Årstidens råvarer, serveret med omhu",
     theme: { primary: "#c8a25a", background: "#15120f", foreground: "#f3ebdd", surface: "#221d18", font: "serif", heroLayout: "full", radius: 2 },
     services: [
@@ -158,6 +170,7 @@ export const TEMPLATES: Template[] = [
     industry: "Skønhedssalon",
     style: "Blødt & elegant",
     image: beautyImg,
+    taglines: ["Tid til dig selv", "Personlig behandling i rolige rammer", "Hår, hud og velvære med omtanke"],
     tagline: "Tid til dig selv",
     theme: { primary: "#b5615a", background: "#fdf7f4", foreground: "#3b2522", surface: "#f6e7e1", font: "serif", heroLayout: "split", radius: 28 },
     services: [
@@ -172,6 +185,7 @@ export const TEMPLATES: Template[] = [
     industry: "Konsulent",
     style: "Minimalistisk & professionelt",
     image: consultImg,
+    taglines: ["Strategisk rådgivning for små og mellemstore virksomheder", "Klarere beslutninger, bedre drift", "Sparring der gør en forskel på bundlinjen"],
     tagline: "Strategisk rådgivning for små og mellemstore virksomheder",
     theme: { primary: "#111111", background: "#f7f6f2", foreground: "#111111", surface: "#ecebe5", font: "grotesk", heroLayout: "centered", radius: 0 },
     services: [
@@ -186,6 +200,7 @@ export const TEMPLATES: Template[] = [
     industry: "Byggefirma",
     style: "Robust & jordnært",
     image: buildImg,
+    taglines: ["Byggeri med håndværk og overholdte deadlines", "Fra fundament til tag – med én kontakt", "Solidt håndværk til aftalt tid og pris"],
     tagline: "Byggeri med håndværk og overholdte deadlines",
     theme: { primary: "#d4651c", background: "#faf8f4", foreground: "#22201c", surface: "#efe9df", font: "grotesk", heroLayout: "full", radius: 4 },
     services: [
@@ -231,14 +246,23 @@ export const slugify = (s: string) =>
 export interface WizardData {
   business: Business;
   goals: string[];
-  style: Theme["font"] | "auto";
+  persona: Persona;
+  mode: "any" | "light" | "dark";
   primary: string;
   audience: string;
   pages: string[];
 }
 
-export function generateSections(d: WizardData): Section[] {
+export const designInput = (d: Pick<WizardData, "business" | "persona" | "mode" | "primary">): DesignInput => ({
+  industry: d.business.industry,
+  primary: d.primary || undefined,
+  persona: d.persona ?? NEUTRAL_PERSONA,
+  mode: d.mode ?? "any",
+});
+
+export function generateSections(d: WizardData, seed = d.business.name): Section[] {
   const t = templateFor(d.business.industry);
+  const tagline = createRng(`${seed}|tagline`).pick(t.taglines);
   const b = d.business;
   const loc = b.location || "dit område";
   const wantsQuote = d.goals.includes("Modtage tilbudsforespørgsler");
@@ -248,9 +272,10 @@ export function generateSections(d: WizardData): Section[] {
     {
       id: uid(),
       type: "hero",
-      heading: `${b.name} – ${t.tagline.toLowerCase()}`,
+      heading: tagline,
       body: b.description || `Vi hjælper ${d.audience || "kunder"} i ${loc} med kvalitet, ærlige priser og personlig service.`,
-      image: t.image,
+      // Empty image = generated graphics in the site's own style; the customer can upload a photo.
+      image: "",
       ctaLabel: cta,
     },
     {
@@ -265,20 +290,18 @@ export function generateSections(d: WizardData): Section[] {
       type: "about",
       heading: `Om ${b.name}`,
       body: `${b.name} er en lokal virksomhed med base i ${loc}. Vi går op i ordentligt arbejde, klar kommunikation og at overholde aftaler. ${d.audience ? `Vores kunder er typisk ${d.audience.toLowerCase()}.` : ""}`.trim(),
-      image: t.image,
+      image: "",
     },
   ];
-  if (d.pages.includes("Galleri")) s.push({ id: uid(), type: "gallery", heading: "Udvalgte projekter", body: "Et lille udsnit af vores arbejde.", image: t.image });
+  if (d.pages.includes("Galleri")) s.push({ id: uid(), type: "gallery", heading: "Udvalgte projekter", body: "Et lille udsnit af vores arbejde.", image: "" });
   if (d.pages.includes("Udtalelser"))
     s.push({
       id: uid(),
       type: "testimonials",
       heading: "Det siger vores kunder",
       body: "",
-      items: [
-        { title: "Mette, " + (b.location || "kunde"), text: "Professionelt, hurtigt og til den aftalte pris. Kan varmt anbefales." },
-        { title: "Lars K.", text: "Rigtig god kommunikation hele vejen igennem." },
-      ],
+      // Never invented: reviews must come from real customers (markedsføringsloven).
+      items: [],
     });
   if (d.pages.includes("Priser"))
     s.push({
@@ -287,8 +310,9 @@ export function generateSections(d: WizardData): Section[] {
       heading: "Priser",
       body: "Vejledende priser inkl. moms.",
       items: [
-        { title: "Basis", text: "Fra 495 kr." },
-        { title: "Standard", text: "Fra 995 kr." },
+        // Prices are left for the customer to fill in; a made-up price is a promise they never gave.
+        { title: "Basis", text: "" },
+        { title: "Standard", text: "" },
         { title: "Udvidet", text: "Efter aftale" },
       ],
     });
@@ -297,9 +321,17 @@ export function generateSections(d: WizardData): Section[] {
   return s;
 }
 
-export function buildSite(d: WizardData): Site {
+// Three designs that fit the customer and differ from each other and from the
+// customer's other sites (same industry first, since that is what people compare).
+export function proposeDesigns(d: WizardData, seed: string, count = 3): Candidate[] {
+  const others = loadSites();
+  const same = others.filter((x) => x.business.industry === d.business.industry).map((x) => x.theme);
+  return pickDiverseDesigns(designInput(d), { count, seed, existing: same.length ? same : others.map((x) => x.theme) });
+}
+
+export function buildSite(d: WizardData, design?: Design): Site {
   const t = templateFor(d.business.industry);
-  const theme: Theme = { ...t.theme, ...(d.style !== "auto" ? { font: d.style } : {}), ...(d.primary ? { primary: d.primary } : {}) };
+  const theme = design ?? proposeDesigns(d, `${d.business.name}|${d.business.industry}`, 1)[0]!.design;
   const now = Date.now();
   return {
     id: uid(),
@@ -309,7 +341,7 @@ export function buildSite(d: WizardData): Site {
     audience: d.audience,
     theme,
     pages: d.pages.map((title) => ({ id: uid(), title, enabled: true })),
-    sections: generateSections(d),
+    sections: generateSections(d, theme.seed),
     seo: {
       title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
       description: (d.business.description || t.tagline).slice(0, 155),
@@ -321,6 +353,17 @@ export function buildSite(d: WizardData): Site {
   };
 }
 
+// Content the customer still has to supply before the site should go live.
+export function missingContent(site: Site): string[] {
+  const out: string[] = [];
+  for (const s of site.sections) {
+    if (s.type === "testimonials" && !s.items?.length) out.push("Udtalelser: tilføj rigtige kundeudtalelser, ellers skjules sektionen.");
+    if (s.type === "pricing" && s.items?.some((i) => !i.text.trim())) out.push("Priser: udfyld priserne, ellers vises \"Pris efter aftale\".");
+  }
+  if (!site.business.email) out.push("Kontakt: tilføj en e-mail, så kontaktformularen har en modtager.");
+  return out;
+}
+
 /* ---------- Local persistence (prototype; swap for Cloud later) ---------- */
 
 const KEY = "websmed.sites.v1";
@@ -329,7 +372,9 @@ export const WIZARD_KEY = "websmed.wizard.v1";
 export function loadSites(): Site[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "[]");
+    const raw = JSON.parse(localStorage.getItem(KEY) || "[]") as Site[];
+    // Drafts saved before design DNA get the missing genes filled in.
+    return raw.map((s) => ({ ...s, theme: normalizeDesign(s.theme, s.id) }));
   } catch {
     return [];
   }
@@ -360,11 +405,11 @@ export function applyInstruction(site: Site, text: string): { site: Site; applie
     applied.push("Skiftede til et lyst farvetema");
   }
   if (/moderne|modern/.test(q)) {
-    next.theme = { ...next.theme, font: "grotesk", radius: 14, heroLayout: "split" };
+    next.theme = { ...next.theme, font: "spacegrotesk_plex", radius: 14, heroLayout: "split" };
     applied.push("Gjorde designet mere moderne (skrift, hjørner, layout)");
   }
   if (/klassisk|elegant/.test(q)) {
-    next.theme = { ...next.theme, font: "serif" };
+    next.theme = { ...next.theme, font: "fraunces_inter" };
     applied.push("Skiftede til en elegant serif-skrift");
   }
   const colors: Record<string, string> = { blå: "#1f4fd1", grøn: "#2f8f6b", rød: "#c2372f", orange: "#d4651c", sort: "#111111", lilla: "#6d3fc4", guld: "#c8a25a" };

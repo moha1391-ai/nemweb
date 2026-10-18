@@ -1,12 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/marketing-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, recommendPages, saveSite, templateFor, type WizardData } from "@/lib/site";
+import { Slider } from "@/components/ui/slider";
+import { SiteRenderer } from "@/components/site-renderer";
+import { ScaledPreview } from "@/components/scaled-preview";
+import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type WizardData } from "@/lib/site";
+import { NEUTRAL_PERSONA, PERSONA_AXES } from "@/lib/design/persona";
+import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
+import { FONTS } from "@/lib/design/fonts";
+import { PALETTES } from "@/lib/design/palette";
 
 export const Route = createFileRoute("/opret")({
   head: () => ({
@@ -25,17 +32,17 @@ const STEPS = ["Virksomhed", "Mål", "Udtryk", "Sider", "Byg"];
 const EMPTY: WizardData = {
   business: { name: "", industry: "elektriker", description: "", location: "", phone: "", email: "", website: "" },
   goals: ["Få flere henvendelser"],
-  style: "auto",
+  persona: NEUTRAL_PERSONA,
+  mode: "any",
   primary: "",
   audience: "",
   pages: [],
 };
 
-const STYLES: { id: WizardData["style"]; label: string; sample: string }[] = [
-  { id: "auto", label: "Anbefalet for branchen", sample: "font-display" },
-  { id: "grotesk", label: "Moderne", sample: "font-display" },
-  { id: "serif", label: "Elegant", sample: "[font-family:Fraunces]" },
-  { id: "rounded", label: "Venlig", sample: "[font-family:Nunito]" },
+const MODES: { id: WizardData["mode"]; label: string }[] = [
+  { id: "any", label: "Overrask mig" },
+  { id: "light", label: "Lys" },
+  { id: "dark", label: "Mørk" },
 ];
 const SWATCHES = ["", "#1f4fd1", "#2f8f6b", "#c2372f", "#d4651c", "#111111", "#b5615a", "#c8a25a"];
 
@@ -49,7 +56,7 @@ function Wizard() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
-      if (saved.data) setD({ ...EMPTY, ...saved.data, business: { ...EMPTY.business, ...saved.data.business } });
+      if (saved.data) setD({ ...EMPTY, ...saved.data, business: { ...EMPTY.business, ...saved.data.business }, persona: { ...NEUTRAL_PERSONA, ...saved.data.persona } });
       if (typeof saved.step === "number" && saved.step < 4) setStep(saved.step);
     } catch {}
     setLoaded(true);
@@ -81,7 +88,7 @@ function Wizard() {
         <Logo />
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">Afbryd</Link>
       </header>
-      <div className="container-page max-w-2xl pb-20 pt-6">
+      <div className={`container-page pb-20 pt-6 ${step === 4 ? "max-w-6xl" : "max-w-2xl"}`}>
         <ol className="mb-10 flex gap-2">
           {STEPS.map((s, i) => (
             <li key={s} className="flex-1">
@@ -129,13 +136,22 @@ function Wizard() {
           {step === 2 && (
             <div className="space-y-6">
               <h1 className="text-4xl font-bold">Hvordan skal den føles?</h1>
-              <Field label="Stil">
-                <div className="grid gap-3 sm:grid-cols-4">
-                  {STYLES.map((s) => (
-                    <button key={s.id} onClick={() => setD((p) => ({ ...p, style: s.id }))} className={`rounded-xl border p-4 text-left transition ${d.style === s.id ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
-                      <div className={`text-2xl font-bold ${s.sample}`}>Aa</div>
-                      <div className="mt-1 text-xs text-muted-foreground">{s.label}</div>
-                    </button>
+              <Field label="Personlighed">
+                <p className="text-sm text-muted-foreground">Det er her, jeres side bliver forskellig fra konkurrenternes. Lad stå i midten, hvis I er i tvivl.</p>
+                <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+                  {PERSONA_AXES.map((a) => (
+                    <div key={a.key} className="grid grid-cols-[5.5rem_1fr_5.5rem] items-center gap-3 text-sm text-muted-foreground">
+                      <span>{a.low}</span>
+                      <Slider value={[d.persona[a.key]]} min={0} max={1} step={0.05} aria-label={`${a.low} til ${a.high}`} onValueChange={([v]) => setD((p) => ({ ...p, persona: { ...p.persona, [a.key]: v ?? 0.5 } }))} />
+                      <span className="text-right">{a.high}</span>
+                    </div>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Lys eller mørk">
+                <div className="flex flex-wrap gap-2">
+                  {MODES.map((m) => (
+                    <Chip key={m.id} on={d.mode === m.id} onClick={() => setD((p) => ({ ...p, mode: m.id }))}>{m.label}</Chip>
                   ))}
                 </div>
               </Field>
@@ -175,7 +191,7 @@ function Wizard() {
         {step < 4 && (
           <div className="mt-10 flex justify-between">
             <Button variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}><ArrowLeft className="h-4 w-4" /> Tilbage</Button>
-            <Button size="lg" onClick={next}>{step === 3 ? "Byg min hjemmeside" : "Næste"} <ArrowRight className="h-4 w-4" /></Button>
+            <Button size="lg" onClick={next}>{step === 3 ? "Vis mine forslag" : "Næste"} <ArrowRight className="h-4 w-4" /></Button>
           </div>
         )}
       </div>
@@ -184,36 +200,82 @@ function Wizard() {
 }
 
 function Generate({ data, onDone }: { data: WizardData; onDone: (id: string) => void }) {
-  const tasks = ["Vælger layout ud fra branche", "Skriver tekster til forsiden", "Sætter farver og typografi", "Opbygger sider og navigation", "Tilføjer SEO-titel og beskrivelse", "Gemmer din hjemmeside"];
+  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", "Tegner grafik i hvert forslags egen stil"];
   const [done, setDone] = useState(0);
+  const [round, setRound] = useState(0);
+  const [proposals, setProposals] = useState<Candidate[] | null>(null);
   useEffect(() => {
-    // Each status reflects a real step in assembling the site; the short pause keeps it readable.
+    // Each status reflects a real step in assembling the proposals; the short pause keeps it readable.
     let i = 0;
-    const site = buildSite(data);
+    const found = proposeDesigns(data, `${data.business.name}|${Date.now()}`);
     const t = setInterval(() => {
       i++;
       setDone(i);
       if (i === tasks.length) {
         clearInterval(t);
-        saveSite(site);
-        setTimeout(() => onDone(site.id), 400);
+        setProposals(found);
       }
-    }, 450);
+    }, 380);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [round]);
+
+  const choose = (c: Candidate) => {
+    const site = buildSite(data, c.design);
+    saveSite(site);
+    onDone(site.id);
+  };
+
+  if (!proposals)
+    return (
+      <div className="space-y-6">
+        <h1 className="text-4xl font-bold">Vi designer {data.business.name}</h1>
+        <ul className="space-y-3">
+          {tasks.map((t, i) => (
+            <li key={t} className={`flex items-center gap-3 text-sm transition ${i <= done ? "opacity-100" : "opacity-40"}`}>
+              {i < done ? <Check className="h-4 w-4 text-primary" /> : i === done ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+
+  // Preview each design with the content the customer will actually get.
+  const previews = proposals.map((c) => ({ c, site: buildSite(data, c.design) }));
   return (
     <div className="space-y-6">
-      <h1 className="text-4xl font-bold">Vi bygger {data.business.name}</h1>
-      <ul className="space-y-3">
-        {tasks.map((t, i) => (
-          <li key={t} className={`flex items-center gap-3 text-sm transition ${i <= done ? "opacity-100" : "opacity-40"}`}>
-            {i < done ? <Check className="h-4 w-4 text-primary" /> : i === done ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
-            {t}
-          </li>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-bold">Vælg en retning</h1>
+          <p className="mt-2 text-muted-foreground">Tre forslag med hver sit layout, skrift, farver og grafik. Alt kan justeres bagefter.</p>
+        </div>
+        <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Tre nye forslag</Button>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        {previews.map(({ c, site }, i) => (
+          <div key={c.design.seed} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+            <ScaledPreview height={1100} className="border-b border-border">
+              <SiteRenderer site={site} />
+            </ScaledPreview>
+            <div className="flex flex-1 flex-col gap-3 p-4">
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                <span className="rounded-full bg-foreground px-2.5 py-1 font-semibold text-background">Forslag {i + 1}</span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground" title="Hvor godt designet passer til den personlighed, I har valgt">Match {Math.round(c.fit * 100)} %</span>
+                <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground" title="Forskel fra den mest lignende side, der allerede findes">Unikhed {Math.round(c.novelty * 100)} %</span>
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                <dt className="text-muted-foreground">Top</dt><dd>{HERO_LABELS[c.design.heroLayout]}</dd>
+                <dt className="text-muted-foreground">Ydelser</dt><dd>{SERVICES_LABELS[c.design.servicesLayout]}</dd>
+                <dt className="text-muted-foreground">Skrift</dt><dd>{FONTS[c.design.font].label}</dd>
+                <dt className="text-muted-foreground">Farver</dt><dd>{PALETTES[c.design.palette].label}</dd>
+              </dl>
+              <Button className="mt-auto" onClick={() => choose(c)}>Vælg forslag {i + 1}</Button>
+            </div>
+          </div>
         ))}
-      </ul>
-      <p className="rounded-lg bg-secondary px-4 py-3 text-xs text-muted-foreground">Demo: indholdet sammensættes ud fra branchespecifikke skabeloner. Ægte AI-skrevne tekster kobles på i næste fase.</p>
+      </div>
+      <p className="rounded-lg bg-secondary px-4 py-3 text-xs text-muted-foreground">Demo: teksterne sammensættes ud fra branchen og jeres oplysninger. Ægte AI-skrevne tekster kobles på i fase 5.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Monitor, Plus, Redo2, Smartphone, Sparkles, Tablet, Trash2, Undo2, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Check, Dices, Monitor, Plus, Redo2, Smartphone, Sparkles, Tablet, Trash2, Undo2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS } from "@/lib/plans";
-import { applyInstruction, generateSections, loadSite, recommendPages, saveSite, uid, type Section, type SectionType, type Site } from "@/lib/site";
+import { applyInstruction, designInput, generateSections, loadSite, loadSites, missingContent, recommendPages, saveSite, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { ELEVATION_LABELS, HERO_LABELS, SERVICES_LABELS, minDistance, remixDesign, type RemixTarget } from "@/lib/design/dna";
+import { NEUTRAL_PERSONA } from "@/lib/design/persona";
+import { FONTS, type FontId } from "@/lib/design/fonts";
+import { PALETTES } from "@/lib/design/palette";
+import { ART_STYLES, artDataUri, type ArtStyle } from "@/lib/design/art";
 
 export const Route = createFileRoute("/editor/$siteId")({
   head: () => ({
@@ -26,6 +31,16 @@ export const Route = createFileRoute("/editor/$siteId")({
 });
 
 const LABELS: Record<SectionType, string> = { hero: "Topsektion", services: "Ydelser", about: "Om os", gallery: "Galleri", testimonials: "Udtalelser", pricing: "Priser", cta: "Opfordring", contact: "Kontakt" };
+const REMIX: [RemixTarget, string][] = [
+  ["heroLayout", "Topsektion"],
+  ["servicesLayout", "Ydelser"],
+  ["font", "Skrift"],
+  ["palette", "Farvestil"],
+  ["hue", "Farvenuance"],
+  ["art", "Grafik"],
+  ["shape", "Former"],
+  ["elevation", "Kort-stil"],
+];
 const DEVICES = { desktop: { w: "100%", icon: Monitor }, tablet: { w: "820px", icon: Tablet }, mobile: { w: "390px", icon: Smartphone } } as const;
 
 function Editor() {
@@ -70,20 +85,25 @@ function Editor() {
     );
 
   const section = site.sections.find((s) => s.id === sel);
+  const asWizard = (pages: string[]): WizardData => ({ business: site.business, goals: site.goals, persona: NEUTRAL_PERSONA, mode: "any", primary: "", audience: site.audience, pages });
+  const others = loadSites().filter((x) => x.id !== site.id && x.business.industry === site.business.industry);
+  const uniqueness = Math.round(minDistance(site.theme, others.map((x) => x.theme)) * 100);
+  const remix = (target: RemixTarget) => update((s) => ({ ...s, theme: remixDesign(designInput({ ...asWizard([]), primary: "" }), s.theme, target, uid()) }));
+  const missing = missingContent(site);
   const setSection = (patch: Partial<Section>) => update((s) => ({ ...s, sections: s.sections.map((x) => (x.id === sel ? { ...x, ...patch } : x)) }));
   const move = (id: string, dir: -1 | 1) => update((s) => { const i = s.sections.findIndex((x) => x.id === id); const j = i + dir; if (j < 0 || j >= s.sections.length) return s; const a = [...s.sections]; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...s, sections: a }; });
   const remove = (id: string) => { update((s) => ({ ...s, sections: s.sections.filter((x) => x.id !== id) })); if (sel === id) setSel(undefined); };
   const add = (type: SectionType) => {
     const pages = Array.from(new Set([...recommendPages(site.business.industry, site.goals), "Galleri", "Udtalelser", "Priser", "Kontakt"]));
-    const fresh = generateSections({ business: site.business, goals: site.goals, style: "auto", primary: "", audience: site.audience, pages }).find((x) => x.type === type);
+    const fresh = generateSections(asWizard(pages), site.theme.seed).find((x) => x.type === type);
     const ns: Section = fresh ? { ...fresh, id: uid() } : { id: uid(), type, heading: LABELS[type], body: "" };
     update((s) => ({ ...s, sections: [...s.sections, ns] }));
     setSel(ns.id);
   };
   const regenerate = () => {
     if (!section) return;
-    const alt = generateSections({ business: site.business, goals: site.goals, style: "auto", primary: "", audience: site.audience, pages: ["Galleri", "Udtalelser", "Priser", "Kontakt"] }).find((x) => x.type === section.type);
-    if (alt) { setSection({ heading: alt.heading, body: alt.body, items: alt.items }); toast("Sektionen er nulstillet til et nyt forslag (skabelonbaseret)."); }
+    const alt = generateSections(asWizard(["Galleri", "Udtalelser", "Priser", "Kontakt"]), uid()).find((x) => x.type === section.type);
+    if (alt) { setSection({ heading: alt.heading, body: alt.body, items: alt.items }); toast("Sektionen har fået et nyt tekstforslag."); }
   };
 
   return (
@@ -168,7 +188,9 @@ function Editor() {
                   {section.ctaLabel !== undefined && <F label="Knaptekst"><Input value={section.ctaLabel} onChange={(e) => setSection({ ctaLabel: e.target.value })} /></F>}
                   {section.image !== undefined && (
                     <F label="Billede">
-                      <img src={section.image} alt="" className="aspect-video w-full rounded-md object-cover" />
+                      <img src={section.image || artDataUri(site.theme.art, site.theme, `${site.theme.seed}|${section.type}|0`, 800, 450)} alt="" className="aspect-video w-full rounded-md object-cover" />
+                      <p className="text-xs text-muted-foreground">{section.image ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>
+                      {section.image && <Button size="sm" variant="outline" onClick={() => setSection({ image: "" })}>Brug genereret grafik</Button>}
                       <Input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 1.5e6) return toast.error("Billedet er for stort (maks 1,5 MB i denne version)."); const r = new FileReader(); r.onload = () => setSection({ image: String(r.result) }); r.readAsDataURL(f); return undefined; }} />
                     </F>
                   )}
@@ -188,22 +210,58 @@ function Editor() {
                 </>
               )}
             </TabsContent>
-            <TabsContent value="design" className="space-y-4 px-4 pb-6">
-              {([["primary", "Hovedfarve"], ["background", "Baggrund"], ["foreground", "Tekst"], ["surface", "Flader"]] as const).map(([k, l]) => (
-                <div key={k} className="flex items-center justify-between">
-                  <Label>{l}</Label>
-                  <input type="color" value={site.theme[k]} onChange={(e) => update((s) => ({ ...s, theme: { ...s.theme, [k]: e.target.value } }))} className="h-8 w-12 cursor-pointer rounded" />
+            <TabsContent value="design" className="space-y-5 px-4 pb-6">
+              <div className="rounded-lg bg-secondary p-3 text-sm">
+                <div className="flex items-center justify-between font-semibold">
+                  <span>Unikhed</span>
+                  <span>{others.length ? `${uniqueness} %` : "–"}</span>
                 </div>
-              ))}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {others.length ? `Forskel fra den mest lignende af jeres ${others.length} andre sider i samme branche.` : "Ingen andre sider i samme branche at sammenligne med endnu."}
+                </p>
+              </div>
+              <F label="Remix én ting ad gangen">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {REMIX.map(([target, label]) => (
+                    <Button key={target} size="sm" variant="outline" className="justify-start" onClick={() => remix(target)}><Dices className="h-3.5 w-3.5" /> {label}</Button>
+                  ))}
+                </div>
+              </F>
+              <F label="Topsektion">
+                <Pick value={site.theme.heroLayout} options={HERO_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, heroLayout: v } }))} />
+              </F>
+              <F label="Ydelser">
+                <Pick value={site.theme.servicesLayout} options={SERVICES_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, servicesLayout: v } }))} />
+              </F>
               <F label="Skrifttype">
-                <Seg value={site.theme.font} options={[["grotesk", "Moderne"], ["serif", "Elegant"], ["rounded", "Venlig"]]} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, font: v as Site["theme"]["font"] } }))} />
+                <Pick value={site.theme.font} options={Object.fromEntries(Object.entries(FONTS).map(([k, f]) => [k, f.label])) as Record<FontId, string>} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, font: v } }))} />
               </F>
-              <F label="Toplayout">
-                <Seg value={site.theme.heroLayout} options={[["split", "Delt"], ["full", "Fuld"], ["centered", "Centreret"]]} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, heroLayout: v as Site["theme"]["heroLayout"] } }))} />
+              <F label="Grafik">
+                <Pick value={site.theme.art} options={ART_STYLES} onChange={(v: ArtStyle) => update((s) => ({ ...s, theme: { ...s.theme, art: v } }))} />
               </F>
+              <F label="Kort-stil">
+                <Pick value={site.theme.elevation} options={ELEVATION_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, elevation: v } }))} />
+              </F>
+              <div className="space-y-2">
+                <Label>Farver <span className="font-normal text-muted-foreground">({PALETTES[site.theme.palette].label})</span></Label>
+                {([["primary", "Hovedfarve"], ["background", "Baggrund"], ["foreground", "Tekst"], ["surface", "Flader"], ["accent2", "Sekundær"]] as const).map(([k, l]) => (
+                  <div key={k} className="flex items-center justify-between">
+                    <span className="text-sm">{l}</span>
+                    <input type="color" value={site.theme[k]} onChange={(e) => update((s) => ({ ...s, theme: { ...s.theme, [k]: e.target.value } }))} className="h-8 w-12 cursor-pointer rounded" aria-label={l} />
+                  </div>
+                ))}
+              </div>
               <F label={`Hjørner (${site.theme.radius}px)`}>
                 <input type="range" min={0} max={32} value={site.theme.radius} onChange={(e) => update((s) => ({ ...s, theme: { ...s.theme, radius: +e.target.value } }))} className="w-full accent-primary" />
               </F>
+              <div className="grid grid-cols-2 gap-3">
+                <F label="Luft">
+                  <Pick value={site.theme.density} options={{ airy: "Luftig", balanced: "Normal", compact: "Kompakt" }} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, density: v } }))} />
+                </F>
+                <F label="Overskrifter">
+                  <Pick value={site.theme.headCase} options={{ normal: "Normal", upper: "VERSALER" }} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, headCase: v } }))} />
+                </F>
+              </div>
             </TabsContent>
             <TabsContent value="seo" className="space-y-4 px-4 pb-6">
               <F label="Sidetitel"><Input value={site.seo.title} onChange={(e) => update((s) => ({ ...s, seo: { ...s.seo, title: e.target.value } }))} /><Hint n={site.seo.title.length} max={60} /></F>
@@ -233,6 +291,9 @@ function Editor() {
             <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />Adresse: <b>{site.seo.slug}.websmed.dk</b></li>
             <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />SEO-titel og beskrivelse udfyldt</li>
             <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />Kontaktformular sender til {site.business.email || "(ingen e-mail angivet)"}</li>
+            {missing.map((m) => (
+              <li key={m} className="flex gap-2 text-amber-700 dark:text-amber-400"><AlertTriangle className="h-4 w-4 shrink-0" />{m}</li>
+            ))}
           </ul>
           <div className="grid grid-cols-3 gap-2">
             {PLANS.map((p) => (
@@ -285,12 +346,12 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
 function Hint({ n, max }: { n: number; max: number }) {
   return <div className={`text-right text-xs ${n > max ? "text-destructive" : "text-muted-foreground"}`}>{n}/{max}</div>;
 }
-function Seg({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
+function Pick<T extends string>({ value, options, onChange }: { value: T; options: Record<T, string>; onChange: (v: T) => void }) {
   return (
-    <div className="grid grid-cols-3 rounded-lg border border-border p-0.5 text-xs">
-      {options.map(([v, l]) => (
-        <button key={v} onClick={() => onChange(v)} className={`rounded-md py-1.5 ${value === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l}</button>
+    <select value={value} onChange={(e) => onChange(e.target.value as T)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+      {(Object.entries(options) as [T, string][]).map(([k, l]) => (
+        <option key={k} value={k}>{l}</option>
       ))}
-    </div>
+    </select>
   );
 }

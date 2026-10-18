@@ -138,3 +138,22 @@
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
+
+/*
+ * Customer sites: typography comes from the site's own design DNA (scoped vars set by
+ * src/components/site-renderer.tsx), not from the builder's display font.
+ */
+.site-root h1,
+.site-root h2,
+.site-root h3,
+.site-root h4 {
+  font-family: inherit;
+  letter-spacing: normal;
+}
+.site-root .s-head {
+  font-family: var(--s-head);
+  font-weight: var(--s-head-weight);
+  text-transform: var(--s-head-case);
+  letter-spacing: var(--s-head-track);
+  text-wrap: balance;
+}
