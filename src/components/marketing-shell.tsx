@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Check, ChevronRight } from "lucide-react";
 
-export function Logo() {
+export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-2 font-display text-[17px] font-semibold tracking-tight">
-      <span className="grid h-6 w-6 place-items-center rounded-[7px] bg-foreground text-[11px] font-bold text-background">W</span>
+    <Link to="/" className={`flex items-center gap-2 font-display text-lg font-bold tracking-tight ${light ? "text-ink-foreground" : ""}`}>
+      <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent font-display text-sm font-bold text-accent-foreground">W</span>
       Websmed
     </Link>
   );
@@ -16,52 +17,64 @@ const NAV = [
   { to: "/mine-sider", label: "Mine hjemmesider" },
 ] as const;
 
+// Lime pill used for the main call to action across the marketing pages.
+export function CtaPill({ to = "/opret", children, className = "" }: { to?: "/opret" | "/priser" | "/skabeloner"; children: ReactNode; className?: string }) {
+  return (
+    <Link to={to} className={`inline-flex items-center gap-1 rounded-full bg-accent px-6 py-3.5 font-display text-[15px] font-bold text-accent-foreground shadow-card transition hover:brightness-105 ${className}`}>
+      {children} <ChevronRight className="h-4 w-4" />
+    </Link>
+  );
+}
+
 export function MarketingShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
-      {/* Translucent bar: content shows through faintly as it scrolls underneath. */}
-      <header className="sticky top-0 z-40 border-b border-foreground/[0.06] bg-background/72 backdrop-blur-xl backdrop-saturate-150">
-        <div className="container-page flex h-12 items-center justify-between gap-6">
+      {/* Floating rounded bar that stays in view. */}
+      <div className="sticky top-3 z-40 px-3">
+        <header className="container-page flex h-16 items-center justify-between gap-6 rounded-full border border-border/70 bg-card/95 !px-5 shadow-card backdrop-blur md:!px-7">
           <Logo />
-          <nav className="hidden items-center gap-8 text-[13px] text-foreground/75 md:flex">
+          <nav className="hidden items-center gap-8 text-[15px] font-semibold text-muted-foreground md:flex">
             {NAV.map((n) => (
               <Link key={n.to} to={n.to} className="transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                 {n.label}
               </Link>
             ))}
           </nav>
-          <Link to="/opret" className="rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-medium text-primary-foreground transition hover:brightness-110">
-            Prøv gratis
-          </Link>
-        </div>
-      </header>
+          <CtaPill className="!px-5 !py-2.5 !text-[14px]">Prøv gratis</CtaPill>
+        </header>
+      </div>
       <main>{children}</main>
-      <footer className="bg-secondary text-[12px] text-muted-foreground">
-        <div className="container-page py-10">
-          <p className="max-w-3xl border-b border-border pb-6 leading-relaxed">
-            Websmed bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed. Alle priser er ekskl. moms. Betaling og udgivelse er endnu ikke aktiveret.
-          </p>
-          <div className="grid gap-8 py-8 sm:grid-cols-3">
-            <div className="space-y-2">
-              <div className="font-semibold text-foreground">Produkt</div>
-              <Link to="/opret" className="block hover:text-foreground hover:underline">Opret hjemmeside</Link>
-              <Link to="/skabeloner" className="block hover:text-foreground hover:underline">Skabeloner</Link>
-              <Link to="/priser" className="block hover:text-foreground hover:underline">Priser</Link>
-            </div>
-            <div className="space-y-2">
-              <div className="font-semibold text-foreground">Juridisk</div>
-              <Link to="/privatliv" className="block hover:text-foreground hover:underline">Privatlivspolitik</Link>
-              <Link to="/cookies" className="block hover:text-foreground hover:underline">Cookiepolitik</Link>
-              <Link to="/vilkaar" className="block hover:text-foreground hover:underline">Handelsbetingelser</Link>
-            </div>
-            <div className="space-y-2">
-              <div className="font-semibold text-foreground">Kontakt</div>
-              <p>hej@websmed.dk</p>
-              <p>Hverdage 9–16</p>
-            </div>
+      <footer className="mt-24 bg-ink text-ink-foreground">
+        <div className="container-page grid gap-10 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="space-y-4">
+            <Logo light />
+            <p className="max-w-sm text-[15px] opacity-75">Websmed bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.</p>
+            <ul className="space-y-2 text-[15px]">
+              {["Hurtigt", "Unikt design", "Ærligt indhold"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <span className="grid h-5 w-5 place-items-center rounded-md bg-accent text-accent-foreground"><Check className="h-3.5 w-3.5" /></span>
+                  {t}
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="border-t border-border pt-5">© {new Date().getFullYear()} Websmed. Alle rettigheder forbeholdes.</div>
+          <div className="space-y-2 text-[15px]">
+            <div className="font-display font-bold">Produkt</div>
+            <Link to="/opret" className="block opacity-75 hover:opacity-100">Opret hjemmeside</Link>
+            <Link to="/skabeloner" className="block opacity-75 hover:opacity-100">Skabeloner</Link>
+            <Link to="/priser" className="block opacity-75 hover:opacity-100">Priser</Link>
+          </div>
+          <div className="space-y-2 text-[15px]">
+            <div className="font-display font-bold">Kontakt</div>
+            <p className="opacity-75">hej@websmed.dk</p>
+            <p className="opacity-75">Hverdage 9–16</p>
+            <div className="pt-4 font-display font-bold">Juridisk</div>
+            <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
+            <Link to="/cookies" className="block opacity-75 hover:opacity-100">Cookiepolitik</Link>
+            <Link to="/vilkaar" className="block opacity-75 hover:opacity-100">Handelsbetingelser</Link>
+          </div>
         </div>
+        <div className="container-page border-t border-ink-foreground/10 py-6 text-[13px] opacity-60">© {new Date().getFullYear()} Websmed. Alle priser er ekskl. moms.</div>
       </footer>
     </div>
   );

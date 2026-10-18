@@ -341,7 +341,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
   const { pad, site, t } = ctx;
   const services = site.sections.find((x) => x.type === "services")?.items ?? [];
   const eyebrow = [services[0]?.title, site.business.location].filter(Boolean).join(" · ");
-  const title = "s-head leading-[1.02] text-5xl @3xl:text-7xl @5xl:text-8xl";
+  const title = "s-head leading-[1.05] text-4xl @3xl:text-6xl @5xl:text-7xl";
   switch (t.heroLayout) {
     case "full":
       return (
@@ -369,7 +369,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
     case "giant": {
       const longest = Math.max(6, ...s.heading.split(/\s+/).map((w) => w.length));
       // Capitals and wide display faces need more room per letter than lowercase.
-      const perLetter = t.headCase === "upper" ? 0.82 : 0.66;
+      const perLetter = (t.headCase === "upper" ? 0.95 : 0.7) * (FONTS[t.font].head === "Archivo Black" || FONTS[t.font].head === "Syne" ? 1.2 : 1);
       return (
         <section className={ctx.compact ? "px-6 pt-12" : "px-6 pt-16 @3xl:px-12 @3xl:pt-24"}>
           <Eyebrow>{eyebrow}</Eyebrow>

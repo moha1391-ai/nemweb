@@ -53,8 +53,8 @@
   --color-chart-5: var(--chart-5);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
-  --font-display: "Inter Tight", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-display: "Comfortaa", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Figtree", "Segoe UI", system-ui, sans-serif;
   --shadow-card: var(--shadow-card);
   --shadow-float: var(--shadow-float);
   --color-sidebar: var(--sidebar);
@@ -68,43 +68,43 @@
 }
 
 :root {
-  --radius: 1rem;
-  --background: oklch(0.992 0.002 250);
-  --foreground: oklch(0.2 0.006 265);
+  --radius: 1.25rem;
+  --background: oklch(0.973 0.011 100);
+  --foreground: oklch(0.26 0.035 155);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.006 265);
+  --card-foreground: oklch(0.26 0.035 155);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.006 265);
-  --primary: oklch(0.43 0.1 160);
+  --popover-foreground: oklch(0.26 0.035 155);
+  --primary: oklch(0.47 0.09 150);
   --primary-foreground: oklch(0.98 0.01 120);
-  --secondary: oklch(0.968 0.002 265);
-  --secondary-foreground: oklch(0.2 0.006 265);
-  --muted: oklch(0.968 0.002 265);
-  --muted-foreground: oklch(0.52 0.01 265);
-  --accent: oklch(0.83 0.12 78);
-  --accent-foreground: oklch(0.25 0.04 60);
+  --secondary: oklch(0.945 0.015 105);
+  --secondary-foreground: oklch(0.26 0.035 155);
+  --muted: oklch(0.945 0.015 105);
+  --muted-foreground: oklch(0.42 0.02 155);
+  --accent: oklch(0.82 0.16 120);
+  --accent-foreground: oklch(0.24 0.045 155);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.91 0.003 265);
-  --input: oklch(0.88 0.004 265);
-  --ring: oklch(0.43 0.1 160);
-  --ink: oklch(0.16 0.004 265);
-  --ink-foreground: oklch(0.97 0.002 265);
+  --border: oklch(0.9 0.018 105);
+  --input: oklch(0.88 0.018 105);
+  --ring: oklch(0.47 0.09 150);
+  --ink: oklch(0.29 0.05 155);
+  --ink-foreground: oklch(0.97 0.012 100);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.975 0.002 265);
-  --sidebar-foreground: oklch(0.2 0.006 265);
-  --sidebar-primary: oklch(0.43 0.1 160);
+  --sidebar: oklch(0.96 0.013 100);
+  --sidebar-foreground: oklch(0.26 0.035 155);
+  --sidebar-primary: oklch(0.47 0.09 150);
   --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.95 0.003 265);
-  --sidebar-accent-foreground: oklch(0.2 0.006 265);
-  --sidebar-border: oklch(0.91 0.003 265);
-  --sidebar-ring: oklch(0.43 0.1 160);
-  --shadow-card: 0 1px 2px oklch(0.2 0.01 265 / 4%), 0 8px 28px -12px oklch(0.2 0.01 265 / 12%);
-  --shadow-float: 0 40px 80px -30px oklch(0.2 0.01 265 / 35%);
+  --sidebar-accent: oklch(0.93 0.02 105);
+  --sidebar-accent-foreground: oklch(0.26 0.035 155);
+  --sidebar-border: oklch(0.9 0.018 105);
+  --sidebar-ring: oklch(0.47 0.09 150);
+  --shadow-card: 0 1px 2px oklch(0.3 0.04 155 / 5%), 0 14px 34px -14px oklch(0.3 0.04 155 / 18%);
+  --shadow-float: 0 30px 60px -24px oklch(0.3 0.05 155 / 32%);
 }
 
 @layer base {
@@ -120,7 +120,7 @@
 
 @layer base {
   body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.025em; }
+  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
 }
 
 @utility container-page {
@@ -179,42 +179,39 @@
   }
 }
 
-/* Large display type with optical tightening, as on product pages. */
+/* Rounded display headings; the second line is set in the brand green. */
 @utility display-xl {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(2.75rem, 7.2vw, 6.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  font-size: clamp(2rem, 3.5vw, 3.15rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 @utility display-lg {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(2.25rem, 5vw, 4.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 @utility lede {
-  font-size: clamp(1.125rem, 1.6vw, 1.5rem);
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  font-size: 1.0625rem;
+  line-height: 1.6;
   color: var(--color-muted-foreground);
   text-wrap: pretty;
 }
-
-/* Editorial serif accent for a word or line inside a sans headline. */
-@utility serif-accent {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  font-style: italic;
-  letter-spacing: -0.02em;
+@utility text-leaf {
+  color: oklch(0.6 0.15 130);
 }
-@utility eyebrow {
-  font-size: 11px;
+/* Small tinted pill above a heading. */
+@utility tag {
+  display: inline-flex;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-accent) 35%, white);
+  padding: 0.3rem 0.8rem;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  color: var(--color-primary);
+  color: var(--color-accent-foreground);
 }
