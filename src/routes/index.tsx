@@ -87,7 +87,7 @@ function Index() {
   return (
     <MarketingShell>
       {/* Hero: promise and checklist on the left, the start form on the right. */}
-      <section className="relative -mt-20 overflow-hidden pb-20 pt-36" style={{ background: "radial-gradient(ellipse at 15% 0%, oklch(0.9 0.12 120 / 0.55), transparent 55%), radial-gradient(ellipse at 90% 30%, oklch(0.93 0.08 120 / 0.5), transparent 50%)" }}>
+      <section className="relative -mt-20 overflow-hidden pb-20 pt-36" style={{ background: "radial-gradient(ellipse at 15% 0%, oklch(0.88 0.11 62 / 0.5), transparent 55%), radial-gradient(ellipse at 90% 30%, oklch(0.92 0.07 70 / 0.5), transparent 50%)" }}>
         <div className="container-page grid grid-cols-1 items-center gap-14 lg:grid-cols-[1.3fr_1fr]">
           <div className="fade-up min-w-0">
             <h1 className="display-xl">
@@ -249,7 +249,7 @@ function Index() {
 
       {/* Closing call to action */}
       <section className="container-page">
-        <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, oklch(0.9 0.12 120 / 0.6), transparent 70%), var(--color-secondary)" }}>
+        <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, oklch(0.88 0.11 62 / 0.55), transparent 70%), var(--color-secondary)" }}>
           <h2 className="display-xl mx-auto max-w-2xl">
             Klar til at komme i gang?
             <br />
