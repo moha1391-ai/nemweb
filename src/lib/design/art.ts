@@ -111,7 +111,7 @@ const STYLES: Record<
     const n = int(rng, 3, 4);
     const aw = w / n;
     const fills = [c.primary, c.accent2, c.surface, c.foreground];
-    let out = `<rect width="${w}" height="${h}" fill="${c.background}"/>`;
+    let out = `<rect width="${w}" height="${h}" fill="${c.surface}"/>`;
     for (let i = 0; i < n; i++) {
       const top = rng.range(0.15, 0.45) * h;
       const x = i * aw + aw * 0.08;

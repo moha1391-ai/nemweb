@@ -13,9 +13,10 @@ export const Route = createFileRoute("/priser")({
   }),
   component: () => (
     <MarketingShell>
-      <section className="container-page py-20">
-        <h1 className="text-center text-5xl font-bold">Priser</h1>
-        <p className="mx-auto mb-12 mt-4 max-w-md text-center text-muted-foreground">Vælg månedlig eller årlig betaling. Ingen oprettelsesgebyr.</p>
+      <section className="container-page pb-24 pt-16 md:pt-24">
+        <p className="eyebrow text-center">Priser</p>
+        <h1 className="display-xl mx-auto mt-4 max-w-3xl text-center">Én fast pris. <span className="serif-accent text-primary">Alt med.</span></h1>
+        <p className="lede mx-auto mb-14 mt-6 max-w-lg text-center">Vælg månedlig eller årlig betaling. Ingen oprettelsesgebyr.</p>
         <PricingTable />
       </section>
     </MarketingShell>

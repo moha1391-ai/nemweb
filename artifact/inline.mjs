@@ -14,7 +14,7 @@ const css = readdirSync(path.join(dir, "assets"))
   .filter((f) => f.endsWith(".css"))
   .map((f) => readFileSync(path.join(dir, "assets", f), "utf8"))
   .join("\n");
-const fonts = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap";
+const fonts = "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap";
 const out = `<title>Websmed</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

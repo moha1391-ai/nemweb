@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { MarketingShell } from "@/components/marketing-shell";
 import { SiteRenderer } from "@/components/site-renderer";
-import { Button } from "@/components/ui/button";
+import { ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { TEMPLATES, WIZARD_KEY, buildSite, recommendPages, type Template, type WizardData } from "@/lib/site";
@@ -56,24 +56,29 @@ function Templates() {
   };
   return (
     <MarketingShell>
-      <section className="container-page py-20">
-        <h1 className="text-5xl font-bold">Skabeloner</h1>
-        <p className="mt-4 max-w-xl text-muted-foreground">Skabelonerne er startpunkter for hver branche. Selve designet sammensættes for hver kunde ud fra virksomhedens personlighed, så to sider fra samme branche ikke ligner hinanden. Eksemplerne herunder er genereret på den måde.</p>
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="pb-24 pt-16 text-center md:pt-24">
+        <div className="container-page">
+          <p className="eyebrow">Skabeloner</p>
+          <h1 className="display-xl mx-auto mt-4 max-w-4xl">
+            Et startpunkt. <span className="serif-accent text-primary">Aldrig en kopi.</span>
+          </h1>
+          <p className="lede mx-auto mt-6 max-w-2xl">Hver branche har et udgangspunkt. Selve designet sammensættes for hver kunde ud fra virksomhedens personlighed. Eksemplerne herunder er genereret på den måde.</p>
+        </div>
+      </section>
+      <section className="bg-secondary py-20 md:py-28">
+        <div className="container-page grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {TEMPLATES.map((t) => (
-            <div key={t.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-              <ScaledPreview height={800} className="border-b border-border">
+            <div key={t.id} className="reveal flex flex-col overflow-hidden rounded-[28px] bg-card">
+              <ScaledPreview height={860}>
                 <SiteRenderer site={demoSite(t)} />
               </ScaledPreview>
-              <div className="p-5">
-                <div className="flex gap-2 text-xs">
-                  <span className="rounded-full bg-secondary px-2.5 py-1 font-medium">{t.industry}</span>
-                  <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground">{t.style}</span>
-                </div>
-                <h3 className="mt-3 text-xl font-bold">{t.name}</h3>
-                <div className="mt-4 flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setPreview(t)}>Se tre varianter</Button>
-                  <Button size="sm" onClick={() => use(t)}>Brug skabelon</Button>
+              <div className="flex flex-1 flex-col p-7">
+                <p className="eyebrow">{t.industry}</p>
+                <h3 className="mt-2 font-display text-3xl font-bold tracking-tight">{t.name}</h3>
+                <p className="mt-1 text-[15px] text-muted-foreground">{t.style}</p>
+                <div className="mt-6 flex items-center gap-5 text-[15px]">
+                  <button type="button" onClick={() => use(t)} className="rounded-full bg-primary px-5 py-2 font-medium text-primary-foreground transition hover:brightness-110">Brug skabelon</button>
+                  <button type="button" onClick={() => setPreview(t)} className="inline-flex items-center text-primary hover:underline">Se tre varianter <ChevronRight className="h-4 w-4" /></button>
                 </div>
               </div>
             </div>

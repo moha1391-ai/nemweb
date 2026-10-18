@@ -4,7 +4,15 @@ import type { Persona } from "./persona";
 
 // Each strategy builds a whole palette from one brand hue.
 export type PaletteId =
-  "papir" | "monokrom" | "komplementaer" | "jordnaer" | "pastel" | "natten" | "dybde" | "signal";
+  | "papir"
+  | "monokrom"
+  | "komplementaer"
+  | "jordnaer"
+  | "terrakotta"
+  | "pastel"
+  | "natten"
+  | "dybde"
+  | "signal";
 
 export const PALETTES: Record<PaletteId, { label: string; dark: boolean; fit: Persona }> = {
   papir: {
@@ -26,6 +34,11 @@ export const PALETTES: Record<PaletteId, { label: string; dark: boolean; fit: Pe
     label: "Jordnær & dæmpet",
     dark: false,
     fit: { modern: 0.3, playful: 0.3, expressive: 0.3, premium: 0.5 },
+  },
+  terrakotta: {
+    label: "Varm terrakotta",
+    dark: false,
+    fit: { modern: 0.35, playful: 0.5, expressive: 0.6, premium: 0.65 },
   },
   pastel: {
     label: "Pastel",
@@ -95,6 +108,13 @@ export function buildPalette(id: PaletteId, hue: { h: number; c: number }, rng: 
       k(0.48, Math.min(0.1, C), H),
       k(0.62, 0.07, H + 40),
     ],
+    // Cream, beige and a burnt accent: warm and editorial, like a bakery or a wine bar.
+    terrakotta: [
+      k(0.975, 0.016, 78),
+      k(0.93, 0.03, 72),
+      k(0.5, Math.max(0.12, C), H),
+      k(0.32, 0.05, 50),
+    ],
     pastel: [
       k(0.97, 0.025, H + 30),
       k(0.9, 0.06, H - 40),
@@ -109,7 +129,7 @@ export function buildPalette(id: PaletteId, hue: { h: number; c: number }, rng: 
   const dark = PALETTES[id].dark;
   const foreground = dark
     ? ensureContrast({ l: 0.95, c: 0.01, h: H }, background, 10, 1)
-    : ensureContrast({ l: 0.2, c: 0.02, h: H }, background, 10, -1);
+    : ensureContrast(id === "terrakotta" || id === "jordnaer" || id === "papir" ? { l: 0.27, c: 0.045, h: 50 } : { l: 0.2, c: 0.02, h: H }, background, 10, -1);
   // Primary is also used for links and accents on the background: at least 3:1.
   const primary =
     contrastRatio(primaryRaw, background) >= 3
