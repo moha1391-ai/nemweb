@@ -1,0 +1,26 @@
+# Render Blueprint: Dashboard → New → Blueprint → vælg dette repo.
+# Databasen er ekstern (Neon), fordi Renders gratis Postgres slettes efter 30 dage.
+services:
+  - type: web
+    name: nemweb
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: "NemWeb <onboarding@resend.dev>"

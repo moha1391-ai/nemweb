@@ -1,29 +1,77 @@
-# Welcome to your Lovable project
+# NemWeb
 
-This project was built with [Lovable](https://lovable.dev).
+Hjemmesider til små virksomheder: offentlig side (nemweb.dk), kundeportal og admin-backend i én TanStack Start-app.
 
-## Build with Lovable
+| Område | Lokalt | I produktion med domæne |
+| --- | --- | --- |
+| Offentlig side | `/` | `nemweb.dk` |
+| Kundeportal | `/portal` | `portal.nemweb.dk` |
+| Admin | `/admin` | `admin.nemweb.dk` |
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Indtil `VITE_PUBLIC_BASE_DOMAIN` er sat, bruges stierne `/portal` og `/admin` også i produktion.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+## Kør lokalt
 
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Kræver [Bun](https://bun.sh) og Git. Databasen er indlejret (PGlite i `./.data/pglite`), så der skal ikke installeres Postgres.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone https://github.com/moha1391-ai/nemweb
+cd nemweb
+bun install
+cp .env.example .env      # udfyld ADMIN_USERNAME, ADMIN_EMAIL og ADMIN_PASSWORD
+bun run db:seed           # opretter superadmin fra .env
+bun run dev               # http://localhost:8080
 ```
 
-## Built with
+- Admin: `http://localhost:8080/admin`, log ind med værdierne fra `.env`.
+- Kundeportal: `http://localhost:8080/portal`. Uden `RESEND_API_KEY` sendes mails ikke, men kan ses under **Udbakke** i admin (fx bekræftelseslinket ved oprettelse).
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+## Superadmin
+
+Superadmin oprettes kun via `bun run db:seed`, som læser `ADMIN_USERNAME`, `ADMIN_EMAIL` og `ADMIN_PASSWORD` fra miljøet. Kodeordet skal være mindst 14 tegn og gemmes som argon2id-hash. Kør scriptet igen med et nyt kodeord for at skifte det; så logges eksisterende admin-sessioner ud. Er værdierne uændrede, rører scriptet ikke brugeren.
+
+## Miljøvariabler
+
+| Variabel | Bruges til |
+| --- | --- |
+| `DATABASE_URL` | Postgres (`postgres://…`). Tom lokalt = indlejret PGlite. |
+| `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Superadmin (seed-scriptet). |
+| `PUBLIC_BASE_URL` | Den offentlige adresse, som links i e-mails peger på. |
+| `VITE_PUBLIC_BASE_DOMAIN` | Fx `nemweb.dk`. Slår subdomænerne til. Bages ind ved build. |
+| `IP_HEADER` | Kun bag Cloudflare: `cf-connecting-ip`. Ellers tom. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Afsendelse af e-mails via Resend. Uden nøgle logges de kun. |
+| `STRIPE_*`, `GOOGLE_*`, `ANTHROPIC_API_KEY` | Senere faser. |
+
+## Sæt online (test uden domæne): Render + Neon
+
+Begge har en gratis plan. Renders gratis plan går i dvale efter 15 minutters inaktivitet, så første besøg derefter tager op til et minut.
+
+1. **Database (Neon):** opret et projekt på [neon.tech](https://neon.tech) med regionen *Frankfurt*. Kopiér forbindelsesstrengen (`postgresql://…`).
+2. **Server (Render):** på [render.com](https://render.com) log ind med GitHub, vælg **New → Blueprint** og repoet `nemweb`. `render.yaml` sætter resten op.
+3. Udfyld variablerne, Render spørger om:
+   - `DATABASE_URL`: strengen fra Neon
+   - `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`: din superadmin
+   - `PUBLIC_BASE_URL`: adressen Render giver tjenesten, fx `https://nemweb.onrender.com`
+   - `RESEND_API_KEY`: kan stå tom
+4. Hvert push til `main` deployer automatisk. Ved start køres migrationer og seed (`scripts/start.sh`).
+
+`Dockerfile` virker også på andre værter (Railway, Fly.io, Koyeb, en VPS).
+
+## Kommandoer
+
+| Kommando | |
+| --- | --- |
+| `bun run dev` | Udviklingsserver |
+| `bun run test` | Tests (Vitest, bruger en database i hukommelsen) |
+| `bun run build` | Build (`NITRO_PRESET=node-server` til Node/Docker) |
+| `bun run db:generate` | Ny migration efter ændring i `src/server/db/schema.ts` |
+| `bun run db:migrate` | Kør migrationer mod Postgres i `DATABASE_URL` |
+| `bun run db:seed` | Opret/opdatér superadmin |
+
+## Struktur
+
+- `src/routes/`: sider (`admin/`, `portal/`, offentlige sider)
+- `src/functions/`: serverfunktioner, som klienten kalder; hver tjekker rolle på serveren
+- `src/server/`: kun server: database, login, e-mail, audit
+- `src/lib/`: delt kode, bl.a. design-motoren (`src/lib/design/`)
+- `drizzle/`: SQL-migrationer

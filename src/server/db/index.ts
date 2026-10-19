@@ -9,12 +9,22 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 const MIGRATIONS = "./drizzle";
 let dbPromise: Promise<Db> | undefined;
 
+// Hosted Postgres (Neon, Supabase …) hands out libpq-style URLs. postgres.js forwards
+// unknown query parameters to the server as settings, so libpq-only ones such as
+// channel_binding would make the connection fail. sslmode is understood and kept.
+const LIBPQ_ONLY = ["channel_binding", "gssencmode", "sslcompression", "connect_timeout"];
+export function postgresUrl(url: string): string {
+  const u = new URL(url);
+  for (const k of LIBPQ_ONLY) u.searchParams.delete(k);
+  return u.toString();
+}
+
 async function connect(url: string): Promise<Db> {
   if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
     const { default: postgres } = await import("postgres");
     const { drizzle } = await import("drizzle-orm/postgres-js");
     // prepare:false keeps it compatible with connection poolers (PgBouncer, Supabase, Neon).
-    return drizzle(postgres(url, { prepare: false, max: 5 }), { schema }) as unknown as Db;
+    return drizzle(postgres(postgresUrl(url), { prepare: false, max: 5 }), { schema }) as unknown as Db;
   }
   // "memory://" for tests, otherwise a directory on disk (e.g. ./.data/pglite).
   const { PGlite } = await import("@electric-sql/pglite");
@@ -44,7 +54,7 @@ export async function migrateProduction(url: string) {
   const { default: postgres } = await import("postgres");
   const { drizzle } = await import("drizzle-orm/postgres-js");
   const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-  const client = postgres(url, { prepare: false, max: 1 });
+  const client = postgres(postgresUrl(url), { prepare: false, max: 1 });
   await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
   await client.end();
 }

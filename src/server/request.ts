@@ -6,9 +6,20 @@ import { getSession, SESSION_TTL_MS, type ActiveSession, type Area, type Request
 // portal.<domain>, so a portal cookie is never even sent to the admin.
 export const COOKIE: Record<Area, string> = { admin: "nw_admin", portal: "nw_portal" };
 
+// The client IP feeds the login rate limit, so it must not be something the client can
+// choose. Behind a proxy (Render, Railway, Fly …) the proxy appends the real address as the
+// last X-Forwarded-For entry; anything before it may be forged. On Cloudflare set
+// IP_HEADER=cf-connecting-ip, which only Cloudflare itself can set.
+export function clientIp(header: string | undefined, forwardedFor: string | undefined, socketIp: string | undefined): string | null {
+  if (header) return header.trim() || null;
+  const last = forwardedFor?.split(",").map((s) => s.trim()).filter(Boolean).pop();
+  return last ?? socketIp ?? null;
+}
+
 export function requestInfo(): RequestInfo {
-  const ip = getRequestHeader("cf-connecting-ip") ?? getRequestIP({ xForwardedFor: true }) ?? null;
-  return { ip: ip ?? null, userAgent: getRequestHeader("user-agent") ?? null };
+  const named = process.env["IP_HEADER"];
+  const ip = clientIp(named ? getRequestHeader(named) : undefined, getRequestHeader("x-forwarded-for"), getRequestIP());
+  return { ip, userAgent: getRequestHeader("user-agent") ?? null };
 }
 
 export function setSessionCookie(area: Area, token: string) {
