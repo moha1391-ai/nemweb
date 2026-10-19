@@ -1,0 +1,281 @@
+// Authentication rules, independent of the web framework so they can be tested directly.
+// The server functions in src/server/functions/auth.ts wrap these with cookies.
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { getDb, schema } from "../db";
+import { audit } from "../audit";
+import { layout, portalUrl, sendEmail } from "../email";
+import { dummyPasswordHash, hashPassword, newToken, passwordProblem, sha256, verifyPassword } from "./crypto";
+import { verifyTotp } from "./totp";
+
+export type Area = "admin" | "portal";
+export type User = typeof schema.users.$inferSelect;
+export type SessionRow = typeof schema.sessions.$inferSelect;
+
+export const SESSION_TTL_MS: Record<Area, number> = { admin: 8 * 3600_000, portal: 30 * 24 * 3600_000 };
+// After this many failed logins in a row the account is locked for LOCKOUT_MS.
+export const MAX_FAILED_LOGINS = 5;
+export const LOCKOUT_MS = 15 * 60_000;
+// Independently of accounts, one IP may fail this many times per window.
+export const MAX_FAILED_PER_IP = 30;
+const WINDOW_MS = 15 * 60_000;
+
+export interface RequestInfo {
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export type LoginResult =
+  | { ok: true; token: string; user: User }
+  | { ok: false; error: string; needsTotp?: boolean; locked?: boolean };
+
+const GENERIC_ERROR = "Forkert login eller kodeord.";
+const normEmail = (e: string) => e.trim().toLowerCase();
+
+/* ---------- Sessions ---------- */
+
+export async function createSession(userId: string, area: Area, req: RequestInfo, impersonatorId?: string): Promise<string> {
+  const db = await getDb();
+  const token = newToken();
+  await db.insert(schema.sessions).values({
+    id: await sha256(token),
+    userId,
+    area,
+    impersonatorId: impersonatorId ?? null,
+    ip: req.ip,
+    userAgent: req.userAgent?.slice(0, 300) ?? null,
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS[area]),
+  });
+  return token;
+}
+
+export interface ActiveSession {
+  session: SessionRow;
+  user: User;
+  impersonator: User | null;
+}
+
+// The single place that decides whether a cookie grants access to an area.
+// Admin sessions must belong to a superadmin; portal sessions to a customer.
+export async function getSession(token: string | undefined, area: Area): Promise<ActiveSession | null> {
+  if (!token) return null;
+  const db = await getDb();
+  const [session] = await db
+    .select()
+    .from(schema.sessions)
+    .where(and(eq(schema.sessions.id, await sha256(token)), eq(schema.sessions.area, area), gt(schema.sessions.expiresAt, new Date())));
+  if (!session) return null;
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, session.userId));
+  if (!user || user.disabledAt) return null;
+  if (area === "admin" && user.role !== "superadmin") return null;
+  if (area === "portal" && user.role !== "customer") return null;
+  let impersonator: User | null = null;
+  if (session.impersonatorId) {
+    const [admin] = await db.select().from(schema.users).where(eq(schema.users.id, session.impersonatorId));
+    if (!admin || admin.role !== "superadmin" || admin.disabledAt) return null;
+    impersonator = admin;
+  }
+  return { session, user, impersonator };
+}
+
+export async function destroySession(token: string | undefined) {
+  if (!token) return;
+  const db = await getDb();
+  await db.delete(schema.sessions).where(eq(schema.sessions.id, await sha256(token)));
+}
+
+export async function destroyAllSessions(userId: string) {
+  const db = await getDb();
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+}
+
+/* ---------- Rate limiting and lockout ---------- */
+
+async function ipBlocked(area: Area, ip: string | null): Promise<boolean> {
+  if (!ip) return false;
+  const db = await getDb();
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.loginAttempts)
+    .where(and(eq(schema.loginAttempts.area, area), eq(schema.loginAttempts.ip, ip), eq(schema.loginAttempts.success, false), gt(schema.loginAttempts.createdAt, new Date(Date.now() - WINDOW_MS))));
+  return (row?.n ?? 0) >= MAX_FAILED_PER_IP;
+}
+
+async function recordAttempt(area: Area, identifier: string, req: RequestInfo, success: boolean) {
+  const db = await getDb();
+  await db.insert(schema.loginAttempts).values({ area, identifier, ip: req.ip, success });
+}
+
+async function registerFailure(user: User | undefined) {
+  if (!user) return;
+  const db = await getDb();
+  const failed = user.failedLogins + 1;
+  await db
+    .update(schema.users)
+    .set({ failedLogins: failed, lockedUntil: failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCKOUT_MS) : user.lockedUntil })
+    .where(eq(schema.users.id, user.id));
+}
+
+const isLocked = (user: User | undefined) => !!user?.lockedUntil && user.lockedUntil > new Date();
+
+/* ---------- Login ---------- */
+
+async function attemptLogin(
+  area: Area,
+  identifier: string,
+  user: User | undefined,
+  password: string,
+  req: RequestInfo,
+  totp?: string,
+): Promise<LoginResult> {
+  if (await ipBlocked(area, req.ip)) return { ok: false, error: "For mange forsøg fra din forbindelse. Prøv igen om lidt.", locked: true };
+  if (isLocked(user)) {
+    await recordAttempt(area, identifier, req, false);
+    return { ok: false, error: "Kontoen er midlertidigt låst efter for mange forkerte forsøg. Prøv igen om 15 minutter.", locked: true };
+  }
+  // Always verify against some hash so unknown accounts take as long as wrong passwords.
+  const valid = await verifyPassword(password, user?.passwordHash ?? (await dummyPasswordHash()));
+  const roleOk = !!user && (area === "admin" ? user.role === "superadmin" : user.role === "customer");
+  if (!valid || !user || !roleOk || user.disabledAt) {
+    await recordAttempt(area, identifier, req, false);
+    if (valid && user?.disabledAt) return { ok: false, error: "Kontoen er deaktiveret. Kontakt NemWeb." };
+    await registerFailure(user);
+    if (user) await audit({ actorId: user.id, actorRole: user.role, action: `${area}.login_failed`, ip: req.ip });
+    return { ok: false, error: GENERIC_ERROR };
+  }
+  if (user.totpEnabled && user.totpSecret) {
+    if (!totp) return { ok: false, error: "Indtast koden fra din godkendelsesapp.", needsTotp: true };
+    if (!(await verifyTotp(user.totpSecret, totp))) {
+      await recordAttempt(area, identifier, req, false);
+      await registerFailure(user);
+      return { ok: false, error: "Koden fra godkendelsesappen er forkert.", needsTotp: true };
+    }
+  }
+  if (area === "portal" && !user.emailVerifiedAt) {
+    return { ok: false, error: "Bekræft din e-mail først. Vi har sendt dig et link." };
+  }
+  const db = await getDb();
+  await db.update(schema.users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
+  await recordAttempt(area, identifier, req, true);
+  await audit({ actorId: user.id, actorRole: user.role, action: `${area}.login`, ip: req.ip });
+  return { ok: true, token: await createSession(user.id, area, req), user };
+}
+
+export async function loginAdmin(username: string, password: string, req: RequestInfo, totp?: string): Promise<LoginResult> {
+  const db = await getDb();
+  const id = username.trim().toLowerCase();
+  const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.username}) = ${id}`);
+  return attemptLogin("admin", id, user, password, req, totp);
+}
+
+export async function loginCustomer(email: string, password: string, req: RequestInfo): Promise<LoginResult> {
+  const db = await getDb();
+  const id = normEmail(email);
+  const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${id}`);
+  return attemptLogin("portal", id, user, password, req);
+}
+
+/* ---------- Customer sign-up, e-mail verification and password reset ---------- */
+
+async function issueToken(userId: string, purpose: "verify_email" | "reset_password", ttlMs: number): Promise<string> {
+  const db = await getDb();
+  const token = newToken();
+  await db.insert(schema.authTokens).values({ userId, purpose, tokenHash: await sha256(token), expiresAt: new Date(Date.now() + ttlMs) });
+  return token;
+}
+
+async function consumeToken(token: string, purpose: "verify_email" | "reset_password") {
+  const db = await getDb();
+  const [row] = await db
+    .update(schema.authTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.authTokens.tokenHash, await sha256(token)), eq(schema.authTokens.purpose, purpose), isNull(schema.authTokens.usedAt), gt(schema.authTokens.expiresAt, new Date())))
+    .returning();
+  return row ?? null;
+}
+
+async function sendVerification(user: User) {
+  const token = await issueToken(user.id, "verify_email", 48 * 3600_000);
+  const url = portalUrl(`/bekraeft?token=${encodeURIComponent(token)}`);
+  await sendEmail({
+    to: user.email,
+    subject: "Bekræft din e-mail hos NemWeb",
+    template: "verify_email",
+    text: `Hej${user.name ? ` ${user.name}` : ""}\n\nBekræft din e-mail for at logge ind i NemWebs kundeportal:\n${url}\n\nLinket virker i 48 timer.`,
+    html: layout("Bekræft din e-mail", [`Hej${user.name ? ` ${user.name}` : ""}`, "Bekræft din e-mail for at logge ind i NemWebs kundeportal. Linket virker i 48 timer."], { label: "Bekræft e-mail", url }),
+  });
+}
+
+export async function signupCustomer(input: { email: string; password: string; name: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const problem = passwordProblem(input.password);
+  if (problem) return { ok: false, error: problem };
+  const db = await getDb();
+  const email = normEmail(input.email);
+  const [existing] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
+  if (existing) {
+    // Same answer as a new account, so the form cannot be used to find out who is a customer.
+    if (!existing.emailVerifiedAt && existing.role === "customer") await sendVerification(existing);
+    return { ok: true };
+  }
+  const [user] = await db
+    .insert(schema.users)
+    .values({ email, name: input.name.trim() || null, passwordHash: await hashPassword(input.password), role: "customer" })
+    .returning();
+  await sendVerification(user!);
+  await audit({ actorId: user!.id, actorRole: "customer", action: "portal.signup" });
+  return { ok: true };
+}
+
+export async function resendVerification(email: string) {
+  const db = await getDb();
+  const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normEmail(email)}`);
+  if (user && !user.emailVerifiedAt && user.role === "customer") await sendVerification(user);
+}
+
+export async function verifyEmail(token: string): Promise<boolean> {
+  const row = await consumeToken(token, "verify_email");
+  if (!row) return false;
+  const db = await getDb();
+  await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, row.userId));
+  return true;
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const db = await getDb();
+  const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normEmail(email)}`);
+  // Only customers reset through the portal; the superadmin resets via the seed script.
+  if (!user || user.role !== "customer" || user.disabledAt) return;
+  const token = await issueToken(user.id, "reset_password", 3600_000);
+  const url = portalUrl(`/nyt-kodeord?token=${encodeURIComponent(token)}`);
+  await sendEmail({
+    to: user.email,
+    subject: "Nulstil dit kodeord hos NemWeb",
+    template: "reset_password",
+    text: `Du (eller nogen anden) har bedt om at nulstille kodeordet til din NemWeb-konto.\n\nVælg et nyt kodeord her:\n${url}\n\nLinket virker i en time. Har du ikke bedt om det, kan du se bort fra denne mail.`,
+    html: layout("Nulstil dit kodeord", ["Du (eller nogen anden) har bedt om at nulstille kodeordet til din NemWeb-konto.", "Linket virker i en time. Har du ikke bedt om det, kan du se bort fra denne mail."], { label: "Vælg nyt kodeord", url }),
+  });
+}
+
+export async function resetPassword(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const problem = passwordProblem(password);
+  if (problem) return { ok: false, error: problem };
+  const row = await consumeToken(token, "reset_password");
+  if (!row) return { ok: false, error: "Linket er udløbet eller allerede brugt. Bed om et nyt." };
+  const db = await getDb();
+  // A working reset link also proves the e-mail address.
+  await db
+    .update(schema.users)
+    .set({ passwordHash: await hashPassword(password), failedLogins: 0, lockedUntil: null, emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())`, updatedAt: new Date() })
+    .where(eq(schema.users.id, row.userId));
+  await destroyAllSessions(row.userId);
+  await audit({ actorId: row.userId, actorRole: "customer", action: "portal.password_reset" });
+  return { ok: true };
+}
+
+export async function changePassword(user: User, current: string, next: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!(await verifyPassword(current, user.passwordHash))) return { ok: false, error: "Det nuværende kodeord er forkert." };
+  const problem = passwordProblem(next);
+  if (problem) return { ok: false, error: problem };
+  const db = await getDb();
+  await db.update(schema.users).set({ passwordHash: await hashPassword(next), updatedAt: new Date() }).where(eq(schema.users.id, user.id));
+  return { ok: true };
+}

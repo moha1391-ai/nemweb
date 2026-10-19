@@ -20,7 +20,14 @@ async function connect(url: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const client = url === "memory://" ? new PGlite() : new PGlite(url.replace(/^pglite:\/\//, ""));
+  let client: InstanceType<typeof PGlite>;
+  if (url === "memory://") client = new PGlite();
+  else {
+    const dir = url.replace(/^pglite:\/\//, "");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(dir, { recursive: true });
+    client = new PGlite(dir);
+  }
   const db = drizzle(client, { schema });
   // The embedded database is local only, so it is always brought up to date on start.
   await migrate(db, { migrationsFolder: MIGRATIONS });

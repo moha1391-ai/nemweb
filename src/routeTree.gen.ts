@@ -19,9 +19,17 @@ import { Route as PriserRouteImport } from './routes/priser'
 import { Route as PrivatlivRouteImport } from './routes/privatliv'
 import { Route as SkabelonerRouteImport } from './routes/skabeloner'
 import { Route as VilkaarRouteImport } from './routes/vilkaar'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAppRouteRouteImport } from './routes/admin/_app/route'
+import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as EditorSiteIdRouteImport } from './routes/editor.$siteId'
-import { Route as PortalIndexRouteImport } from './routes/portal/index'
+import { Route as PortalAppRouteRouteImport } from './routes/portal/_app/route'
+import { Route as PortalBekraeftRouteImport } from './routes/portal/bekraeft'
+import { Route as PortalGlemtKodeordRouteImport } from './routes/portal/glemt-kodeord'
+import { Route as PortalLoginRouteImport } from './routes/portal/login'
+import { Route as PortalNytKodeordRouteImport } from './routes/portal/nyt-kodeord'
+import { Route as PortalOpretKontoRouteImport } from './routes/portal/opret-konto'
+import { Route as AdminAppIndexRouteImport } from './routes/admin/_app/index'
+import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -73,9 +81,13 @@ const VilkaarRoute = VilkaarRouteImport.update({
   path: '/vilkaar',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AdminAppRouteRoute = AdminAppRouteRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const EditorSiteIdRoute = EditorSiteIdRouteImport.update({
@@ -83,10 +95,44 @@ const EditorSiteIdRoute = EditorSiteIdRouteImport.update({
   path: '/editor/$siteId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PortalIndexRoute = PortalIndexRouteImport.update({
+const PortalAppRouteRoute = PortalAppRouteRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalBekraeftRoute = PortalBekraeftRouteImport.update({
+  id: '/bekraeft',
+  path: '/bekraeft',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalGlemtKodeordRoute = PortalGlemtKodeordRouteImport.update({
+  id: '/glemt-kodeord',
+  path: '/glemt-kodeord',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalLoginRoute = PortalLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalNytKodeordRoute = PortalNytKodeordRouteImport.update({
+  id: '/nyt-kodeord',
+  path: '/nyt-kodeord',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalOpretKontoRoute = PortalOpretKontoRouteImport.update({
+  id: '/opret-konto',
+  path: '/opret-konto',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const AdminAppIndexRoute = AdminAppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => PortalRouteRoute,
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const PortalAppIndexRoute = PortalAppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalAppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -100,12 +146,20 @@ export interface FileRoutesByFullPath {
   '/privatliv': typeof PrivatlivRoute
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
+  '/admin/login': typeof AdminLoginRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
-  '/admin/': typeof AdminIndexRoute
-  '/portal/': typeof PortalIndexRoute
+  '/portal/bekraeft': typeof PortalBekraeftRoute
+  '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
+  '/portal/opret-konto': typeof PortalOpretKontoRoute
+  '/admin/': typeof AdminAppIndexRoute
+  '/portal/': typeof PortalAppIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminAppIndexRoute
+  '/portal': typeof PortalAppIndexRoute
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -113,9 +167,13 @@ export interface FileRoutesByTo {
   '/privatliv': typeof PrivatlivRoute
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
+  '/admin/login': typeof AdminLoginRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
-  '/admin': typeof AdminIndexRoute
-  '/portal': typeof PortalIndexRoute
+  '/portal/bekraeft': typeof PortalBekraeftRoute
+  '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
+  '/portal/opret-konto': typeof PortalOpretKontoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -129,9 +187,17 @@ export interface FileRoutesById {
   '/privatliv': typeof PrivatlivRoute
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
+  '/admin/_app': typeof AdminAppRouteRouteWithChildren
+  '/portal/_app': typeof PortalAppRouteRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
-  '/admin/': typeof AdminIndexRoute
-  '/portal/': typeof PortalIndexRoute
+  '/portal/bekraeft': typeof PortalBekraeftRoute
+  '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
+  '/portal/opret-konto': typeof PortalOpretKontoRoute
+  '/admin/_app/': typeof AdminAppIndexRoute
+  '/portal/_app/': typeof PortalAppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -146,12 +212,20 @@ export interface FileRouteTypes {
     | '/privatliv'
     | '/skabeloner'
     | '/vilkaar'
+    | '/admin/login'
     | '/editor/$siteId'
+    | '/portal/bekraeft'
+    | '/portal/glemt-kodeord'
+    | '/portal/login'
+    | '/portal/nyt-kodeord'
+    | '/portal/opret-konto'
     | '/admin/'
     | '/portal/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
+    | '/portal'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -159,9 +233,13 @@ export interface FileRouteTypes {
     | '/privatliv'
     | '/skabeloner'
     | '/vilkaar'
+    | '/admin/login'
     | '/editor/$siteId'
-    | '/admin'
-    | '/portal'
+    | '/portal/bekraeft'
+    | '/portal/glemt-kodeord'
+    | '/portal/login'
+    | '/portal/nyt-kodeord'
+    | '/portal/opret-konto'
   id:
     | '__root__'
     | '/'
@@ -174,9 +252,17 @@ export interface FileRouteTypes {
     | '/privatliv'
     | '/skabeloner'
     | '/vilkaar'
+    | '/admin/_app'
+    | '/portal/_app'
+    | '/admin/login'
     | '/editor/$siteId'
-    | '/admin/'
-    | '/portal/'
+    | '/portal/bekraeft'
+    | '/portal/glemt-kodeord'
+    | '/portal/login'
+    | '/portal/nyt-kodeord'
+    | '/portal/opret-konto'
+    | '/admin/_app/'
+    | '/portal/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -265,11 +351,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VilkaarRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
+    '/admin/_app': {
+      id: '/admin/_app'
+      path: ''
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminAppRouteRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/editor/$siteId': {
@@ -279,34 +372,119 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditorSiteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/portal/': {
-      id: '/portal/'
+    '/portal/_app': {
+      id: '/portal/_app'
+      path: ''
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalAppRouteRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/bekraeft': {
+      id: '/portal/bekraeft'
+      path: '/bekraeft'
+      fullPath: '/portal/bekraeft'
+      preLoaderRoute: typeof PortalBekraeftRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/glemt-kodeord': {
+      id: '/portal/glemt-kodeord'
+      path: '/glemt-kodeord'
+      fullPath: '/portal/glemt-kodeord'
+      preLoaderRoute: typeof PortalGlemtKodeordRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/login': {
+      id: '/portal/login'
+      path: '/login'
+      fullPath: '/portal/login'
+      preLoaderRoute: typeof PortalLoginRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/nyt-kodeord': {
+      id: '/portal/nyt-kodeord'
+      path: '/nyt-kodeord'
+      fullPath: '/portal/nyt-kodeord'
+      preLoaderRoute: typeof PortalNytKodeordRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/opret-konto': {
+      id: '/portal/opret-konto'
+      path: '/opret-konto'
+      fullPath: '/portal/opret-konto'
+      preLoaderRoute: typeof PortalOpretKontoRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/admin/_app/': {
+      id: '/admin/_app/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminAppIndexRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/portal/_app/': {
+      id: '/portal/_app/'
       path: '/'
       fullPath: '/portal/'
-      preLoaderRoute: typeof PortalIndexRouteImport
-      parentRoute: typeof PortalRouteRoute
+      preLoaderRoute: typeof PortalAppIndexRouteImport
+      parentRoute: typeof PortalAppRouteRoute
     }
   }
 }
 
+interface AdminAppRouteRouteChildren {
+  AdminAppIndexRoute: typeof AdminAppIndexRoute
+}
+
+const AdminAppRouteRouteChildren: AdminAppRouteRouteChildren = {
+  AdminAppIndexRoute: AdminAppIndexRoute,
+}
+
+const AdminAppRouteRouteWithChildren = AdminAppRouteRoute._addFileChildren(
+  AdminAppRouteRouteChildren,
+)
+
 interface AdminRouteRouteChildren {
-  AdminIndexRoute: typeof AdminIndexRoute
+  AdminAppRouteRoute: typeof AdminAppRouteRouteWithChildren
+  AdminLoginRoute: typeof AdminLoginRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
-  AdminIndexRoute: AdminIndexRoute,
+  AdminAppRouteRoute: AdminAppRouteRouteWithChildren,
+  AdminLoginRoute: AdminLoginRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
+interface PortalAppRouteRouteChildren {
+  PortalAppIndexRoute: typeof PortalAppIndexRoute
+}
+
+const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
+  PortalAppIndexRoute: PortalAppIndexRoute,
+}
+
+const PortalAppRouteRouteWithChildren = PortalAppRouteRoute._addFileChildren(
+  PortalAppRouteRouteChildren,
+)
+
 interface PortalRouteRouteChildren {
-  PortalIndexRoute: typeof PortalIndexRoute
+  PortalAppRouteRoute: typeof PortalAppRouteRouteWithChildren
+  PortalBekraeftRoute: typeof PortalBekraeftRoute
+  PortalGlemtKodeordRoute: typeof PortalGlemtKodeordRoute
+  PortalLoginRoute: typeof PortalLoginRoute
+  PortalNytKodeordRoute: typeof PortalNytKodeordRoute
+  PortalOpretKontoRoute: typeof PortalOpretKontoRoute
 }
 
 const PortalRouteRouteChildren: PortalRouteRouteChildren = {
-  PortalIndexRoute: PortalIndexRoute,
+  PortalAppRouteRoute: PortalAppRouteRouteWithChildren,
+  PortalBekraeftRoute: PortalBekraeftRoute,
+  PortalGlemtKodeordRoute: PortalGlemtKodeordRoute,
+  PortalLoginRoute: PortalLoginRoute,
+  PortalNytKodeordRoute: PortalNytKodeordRoute,
+  PortalOpretKontoRoute: PortalOpretKontoRoute,
 }
 
 const PortalRouteRouteWithChildren = PortalRouteRoute._addFileChildren(
