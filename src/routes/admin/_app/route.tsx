@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { AdminShell } from "@/components/admin/shell";
 import { getAdminMe } from "@/functions/auth";
 
 // Every admin page sits under this layout. The redirect only keeps the UI tidy;
@@ -9,5 +10,14 @@ export const Route = createFileRoute("/admin/_app")({
     if (!me) throw redirect({ to: "/admin/login" });
     return { me };
   },
-  component: () => <Outlet />,
+  component: AdminLayout,
 });
+
+function AdminLayout() {
+  const { me } = Route.useRouteContext();
+  return (
+    <AdminShell me={me}>
+      <Outlet />
+    </AdminShell>
+  );
+}

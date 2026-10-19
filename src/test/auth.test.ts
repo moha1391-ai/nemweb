@@ -146,3 +146,37 @@ describe("customer sign-up and passwords", () => {
     expect((await loginCustomer(c.email, "helt-nyt-kodeord-42", req)).ok).toBe(true);
   });
 });
+
+describe("impersonation", () => {
+  beforeEach(async () => {
+    await resetDbForTests();
+    await seedAdmin();
+  });
+
+  it("turns the admin's one-minute link into a session once, and marks it as impersonated", async () => {
+    const { createSession, claimImpersonation, IMPERSONATION_HANDOFF_MS } = await import("@/server/auth/service");
+    const c = await verifiedCustomer();
+    const db = await getDb();
+    const [customer] = await db.select().from(schema.users).where(eq(schema.users.email, c.email));
+    const [admin] = await db.select().from(schema.users).where(eq(schema.users.username, "chef"));
+    const handoff = await createSession(customer!.id, "portal", req, admin!.id, IMPERSONATION_HANDOFF_MS);
+    // The raw link is not a session on its own.
+    expect(await getSession(handoff, "portal")).toBeNull();
+    const token = await claimImpersonation(handoff, req);
+    expect(token).not.toBeNull();
+    const s = await getSession(token!, "portal");
+    expect(s?.user.email).toBe(c.email);
+    expect(s?.impersonator?.username).toBe("chef");
+    // Second use fails.
+    expect(await claimImpersonation(handoff, req)).toBeNull();
+  });
+});
+
+describe("settings validation", () => {
+  it("rejects plans without a name and accepts valid ones", async () => {
+    const { SETTING_SCHEMAS, DEFAULT_SETTINGS } = await import("@/server/settings");
+    expect(SETTING_SCHEMAS["pricing.plans"].safeParse(DEFAULT_SETTINGS["pricing.plans"]).success).toBe(true);
+    expect(SETTING_SCHEMAS["pricing.plans"].safeParse([{ ...DEFAULT_SETTINGS["pricing.plans"][0], name: "" }]).success).toBe(false);
+    expect(SETTING_SCHEMAS["texts.supportEmail"].safeParse("ikke-en-mail").success).toBe(false);
+  });
+});

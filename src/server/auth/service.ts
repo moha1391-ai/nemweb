@@ -4,6 +4,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { audit } from "../audit";
 import { layout, portalUrl, sendEmail } from "../email";
+import { fillTemplate, getSetting } from "../settings";
 import { dummyPasswordHash, hashPassword, newToken, passwordProblem, sha256, verifyPassword } from "./crypto";
 import { verifyTotp } from "./totp";
 
@@ -17,6 +18,10 @@ export const MAX_FAILED_LOGINS = 5;
 export const LOCKOUT_MS = 15 * 60_000;
 // Independently of accounts, one IP may fail this many times per window.
 export const MAX_FAILED_PER_IP = 30;
+// "Log ind som kunde": the admin gets a link that is valid this long and can be used once;
+// the portal then issues an impersonation session of IMPERSONATION_TTL_MS.
+export const IMPERSONATION_HANDOFF_MS = 60_000;
+export const IMPERSONATION_TTL_MS = 3600_000;
 const WINDOW_MS = 15 * 60_000;
 
 export interface RequestInfo {
@@ -33,7 +38,7 @@ const normEmail = (e: string) => e.trim().toLowerCase();
 
 /* ---------- Sessions ---------- */
 
-export async function createSession(userId: string, area: Area, req: RequestInfo, impersonatorId?: string): Promise<string> {
+export async function createSession(userId: string, area: Area, req: RequestInfo, impersonatorId?: string, ttlMs = SESSION_TTL_MS[area]): Promise<string> {
   const db = await getDb();
   const token = newToken();
   await db.insert(schema.sessions).values({
@@ -43,7 +48,7 @@ export async function createSession(userId: string, area: Area, req: RequestInfo
     impersonatorId: impersonatorId ?? null,
     ip: req.ip,
     userAgent: req.userAgent?.slice(0, 300) ?? null,
-    expiresAt: new Date(Date.now() + SESSION_TTL_MS[area]),
+    expiresAt: new Date(Date.now() + ttlMs),
   });
   return token;
 }
@@ -63,7 +68,7 @@ export async function getSession(token: string | undefined, area: Area): Promise
     .select()
     .from(schema.sessions)
     .where(and(eq(schema.sessions.id, await sha256(token)), eq(schema.sessions.area, area), gt(schema.sessions.expiresAt, new Date())));
-  if (!session) return null;
+  if (!session || isHandoff(session)) return null;
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, session.userId));
   if (!user || user.disabledAt) return null;
   if (area === "admin" && user.role !== "superadmin") return null;
@@ -75,6 +80,21 @@ export async function getSession(token: string | undefined, area: Area): Promise
     impersonator = admin;
   }
   return { session, user, impersonator };
+}
+
+// An unclaimed impersonation link: short-lived and only usable through claimImpersonation.
+const isHandoff = (s: SessionRow) => !!s.impersonatorId && s.expiresAt.getTime() - s.createdAt.getTime() <= IMPERSONATION_HANDOFF_MS + 5_000;
+
+// Exchanges the one-minute link from the admin for a real (one-hour) impersonation session.
+// The link stops working the moment it is used.
+export async function claimImpersonation(token: string, req: RequestInfo): Promise<string | null> {
+  const db = await getDb();
+  const [handoff] = await db
+    .delete(schema.sessions)
+    .where(and(eq(schema.sessions.id, await sha256(token)), eq(schema.sessions.area, "portal"), gt(schema.sessions.expiresAt, new Date())))
+    .returning();
+  if (!handoff || !isHandoff(handoff) || !handoff.impersonatorId) return null;
+  return createSession(handoff.userId, "portal", req, handoff.impersonatorId, IMPERSONATION_TTL_MS);
 }
 
 export async function destroySession(token: string | undefined) {
@@ -193,16 +213,17 @@ async function consumeToken(token: string, purpose: "verify_email" | "reset_pass
   return row ?? null;
 }
 
+async function sendTemplate(user: User, key: "verify_email" | "reset_password", label: string, url: string) {
+  const t = (await getSetting("email.templates"))[key];
+  const vars = { navn: user.name ?? "", email: user.email, link: url };
+  const body = fillTemplate(t.body, vars).replace(/^Hej \n/, "Hej\n");
+  const paragraphs = body.split("\n\n");
+  await sendEmail({ to: user.email, subject: fillTemplate(t.subject, vars), template: key, text: `${body}\n\n${label}: ${url}`, html: layout(fillTemplate(t.subject, vars), paragraphs, { label, url }) });
+}
+
 async function sendVerification(user: User) {
   const token = await issueToken(user.id, "verify_email", 48 * 3600_000);
-  const url = portalUrl(`/bekraeft?token=${encodeURIComponent(token)}`);
-  await sendEmail({
-    to: user.email,
-    subject: "Bekræft din e-mail hos NemWeb",
-    template: "verify_email",
-    text: `Hej${user.name ? ` ${user.name}` : ""}\n\nBekræft din e-mail for at logge ind i NemWebs kundeportal:\n${url}\n\nLinket virker i 48 timer.`,
-    html: layout("Bekræft din e-mail", [`Hej${user.name ? ` ${user.name}` : ""}`, "Bekræft din e-mail for at logge ind i NemWebs kundeportal. Linket virker i 48 timer."], { label: "Bekræft e-mail", url }),
-  });
+  await sendTemplate(user, "verify_email", "Bekræft e-mail", portalUrl(`/bekraeft?token=${encodeURIComponent(token)}`));
 }
 
 export async function signupCustomer(input: { email: string; password: string; name: string }): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -245,14 +266,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   // Only customers reset through the portal; the superadmin resets via the seed script.
   if (!user || user.role !== "customer" || user.disabledAt) return;
   const token = await issueToken(user.id, "reset_password", 3600_000);
-  const url = portalUrl(`/nyt-kodeord?token=${encodeURIComponent(token)}`);
-  await sendEmail({
-    to: user.email,
-    subject: "Nulstil dit kodeord hos NemWeb",
-    template: "reset_password",
-    text: `Du (eller nogen anden) har bedt om at nulstille kodeordet til din NemWeb-konto.\n\nVælg et nyt kodeord her:\n${url}\n\nLinket virker i en time. Har du ikke bedt om det, kan du se bort fra denne mail.`,
-    html: layout("Nulstil dit kodeord", ["Du (eller nogen anden) har bedt om at nulstille kodeordet til din NemWeb-konto.", "Linket virker i en time. Har du ikke bedt om det, kan du se bort fra denne mail."], { label: "Vælg nyt kodeord", url }),
-  });
+  await sendTemplate(user, "reset_password", "Vælg nyt kodeord", portalUrl(`/nyt-kodeord?token=${encodeURIComponent(token)}`));
 }
 
 export async function resetPassword(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {

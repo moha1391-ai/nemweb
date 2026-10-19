@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, ArrowRight } from "lucide-react";
-import { PLANS } from "@/lib/plans";
+import { PLANS, type Plan } from "@/lib/plans";
 
-export function PricingTable() {
+export function PricingTable({ plans = PLANS }: { plans?: Plan[] }) {
   const [yearly, setYearly] = useState(true);
   return (
     <div>
@@ -21,8 +21,8 @@ export function PricingTable() {
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-5 md:grid-cols-3">
-        {PLANS.map((p) => {
+      <div className={`grid items-start gap-5 ${plans.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {plans.map((p) => {
           const dark = !!p.highlight;
           return (
             <div key={p.id} className={`relative rounded-[26px] p-8 shadow-card ${dark ? "bg-ink text-ink-foreground md:-mt-4 md:pb-12 md:pt-12" : "border border-border bg-card"}`}>

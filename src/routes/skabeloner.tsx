@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { TEMPLATES, WIZARD_KEY, buildSite, recommendPages, type Template, type WizardData } from "@/lib/site";
 import { pickDiverseDesigns, type Design } from "@/lib/design/dna";
+import { getPublicConfig } from "@/functions/public";
+import { applyOverride, isTemplateEnabled, type TemplateOverrides } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
 export const Route = createFileRoute("/skabeloner")({
@@ -18,6 +20,7 @@ export const Route = createFileRoute("/skabeloner")({
       { property: "og:description", content: "Seks forskellige designs til danske små virksomheder." },
     ],
   }),
+  loader: () => getPublicConfig(),
   component: Templates,
 });
 
@@ -42,11 +45,13 @@ const DEMO_DESIGNS = (() => {
   });
 })();
 
-function demoSite(t: Template, variant = 0) {
-  return buildSite(demoData(t), DEMO_DESIGNS[TEMPLATES.indexOf(t)]![variant]!);
+function demoSite(t: Template, variant = 0, overrides: TemplateOverrides = {}) {
+  return buildSite(demoData(t), DEMO_DESIGNS[TEMPLATES.indexOf(t)]![variant]!, overrides);
 }
 
 function Templates() {
+  const { templateOverrides: overrides } = Route.useLoaderData();
+  const visible = TEMPLATES.filter((t) => isTemplateEnabled(t.id, overrides)).map((t) => applyOverride(t, overrides[t.id]));
   const [preview, setPreview] = useState<Template | null>(null);
   const nav = useNavigate();
   const use = (t: Template) => {
@@ -69,10 +74,10 @@ function Templates() {
       </section>
       <section className="container-page">
         <div className="grid gap-6 rounded-[32px] bg-secondary p-6 sm:grid-cols-2 md:p-10 lg:grid-cols-3">
-          {TEMPLATES.map((t) => (
+          {visible.map((t) => (
             <div key={t.id} className="flex flex-col overflow-hidden rounded-[26px] border border-border bg-card shadow-card">
               <ScaledPreview height={860}>
-                <SiteRenderer site={demoSite(t)} />
+                <SiteRenderer site={demoSite(TEMPLATES.find((x) => x.id === t.id)!, 0, overrides)} />
               </ScaledPreview>
               <div className="flex flex-1 flex-col p-7">
                 <span className="tag w-fit">{t.industry}</span>
@@ -95,7 +100,7 @@ function Templates() {
               <p className="sticky top-0 z-10 border-b border-border bg-card px-5 py-3 text-sm text-muted-foreground">Samme branche og samme tekster, tre forskellige designs.</p>
               {[0, 1, 2].map((v) => (
                 <div key={v} className="border-b-8 border-border">
-                  <SiteRenderer site={demoSite(preview, v)} />
+                  <SiteRenderer site={demoSite(TEMPLATES.find((x) => x.id === preview.id)!, v, overrides)} />
                 </div>
               ))}
             </div>

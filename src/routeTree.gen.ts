@@ -28,8 +28,19 @@ import { Route as PortalGlemtKodeordRouteImport } from './routes/portal/glemt-ko
 import { Route as PortalLoginRouteImport } from './routes/portal/login'
 import { Route as PortalNytKodeordRouteImport } from './routes/portal/nyt-kodeord'
 import { Route as PortalOpretKontoRouteImport } from './routes/portal/opret-konto'
+import { Route as PortalSomKundeRouteImport } from './routes/portal/som-kunde'
 import { Route as AdminAppIndexRouteImport } from './routes/admin/_app/index'
+import { Route as AdminAppAuditRouteImport } from './routes/admin/_app/audit'
+import { Route as AdminAppDatabaseRouteImport } from './routes/admin/_app/database'
+import { Route as AdminAppEmailsRouteImport } from './routes/admin/_app/emails'
+import { Route as AdminAppIndstillingerRouteImport } from './routes/admin/_app/indstillinger'
+import { Route as AdminAppKontoRouteImport } from './routes/admin/_app/konto'
+import { Route as AdminAppSkabelonerRouteImport } from './routes/admin/_app/skabeloner'
+import { Route as AdminAppTilkoebRouteImport } from './routes/admin/_app/tilkoeb'
+import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websites'
 import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
+import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
+import { Route as AdminAppKunderIdRouteImport } from './routes/admin/_app/kunder/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -124,15 +135,70 @@ const PortalOpretKontoRoute = PortalOpretKontoRouteImport.update({
   path: '/opret-konto',
   getParentRoute: () => PortalRouteRoute,
 } as any)
+const PortalSomKundeRoute = PortalSomKundeRouteImport.update({
+  id: '/som-kunde',
+  path: '/som-kunde',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
 const AdminAppIndexRoute = AdminAppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppAuditRoute = AdminAppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppDatabaseRoute = AdminAppDatabaseRouteImport.update({
+  id: '/database',
+  path: '/database',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppEmailsRoute = AdminAppEmailsRouteImport.update({
+  id: '/emails',
+  path: '/emails',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppIndstillingerRoute = AdminAppIndstillingerRouteImport.update({
+  id: '/indstillinger',
+  path: '/indstillinger',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppKontoRoute = AdminAppKontoRouteImport.update({
+  id: '/konto',
+  path: '/konto',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppSkabelonerRoute = AdminAppSkabelonerRouteImport.update({
+  id: '/skabeloner',
+  path: '/skabeloner',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppTilkoebRoute = AdminAppTilkoebRouteImport.update({
+  id: '/tilkoeb',
+  path: '/tilkoeb',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppWebsitesRoute = AdminAppWebsitesRouteImport.update({
+  id: '/websites',
+  path: '/websites',
   getParentRoute: () => AdminAppRouteRoute,
 } as any)
 const PortalAppIndexRoute = PortalAppIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const AdminAppKunderIndexRoute = AdminAppKunderIndexRouteImport.update({
+  id: '/kunder/',
+  path: '/kunder/',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const AdminAppKunderIdRoute = AdminAppKunderIdRouteImport.update({
+  id: '/kunder/$id',
+  path: '/kunder/$id',
+  getParentRoute: () => AdminAppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -153,8 +219,19 @@ export interface FileRoutesByFullPath {
   '/portal/login': typeof PortalLoginRoute
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
+  '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/admin/audit': typeof AdminAppAuditRoute
+  '/admin/database': typeof AdminAppDatabaseRoute
+  '/admin/emails': typeof AdminAppEmailsRoute
+  '/admin/indstillinger': typeof AdminAppIndstillingerRoute
+  '/admin/konto': typeof AdminAppKontoRoute
+  '/admin/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/tilkoeb': typeof AdminAppTilkoebRoute
+  '/admin/websites': typeof AdminAppWebsitesRoute
   '/admin/': typeof AdminAppIndexRoute
   '/portal/': typeof PortalAppIndexRoute
+  '/admin/kunder/$id': typeof AdminAppKunderIdRoute
+  '/admin/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -174,6 +251,17 @@ export interface FileRoutesByTo {
   '/portal/login': typeof PortalLoginRoute
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
+  '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/admin/audit': typeof AdminAppAuditRoute
+  '/admin/database': typeof AdminAppDatabaseRoute
+  '/admin/emails': typeof AdminAppEmailsRoute
+  '/admin/indstillinger': typeof AdminAppIndstillingerRoute
+  '/admin/konto': typeof AdminAppKontoRoute
+  '/admin/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/tilkoeb': typeof AdminAppTilkoebRoute
+  '/admin/websites': typeof AdminAppWebsitesRoute
+  '/admin/kunder/$id': typeof AdminAppKunderIdRoute
+  '/admin/kunder': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -196,8 +284,19 @@ export interface FileRoutesById {
   '/portal/login': typeof PortalLoginRoute
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
+  '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/admin/_app/audit': typeof AdminAppAuditRoute
+  '/admin/_app/database': typeof AdminAppDatabaseRoute
+  '/admin/_app/emails': typeof AdminAppEmailsRoute
+  '/admin/_app/indstillinger': typeof AdminAppIndstillingerRoute
+  '/admin/_app/konto': typeof AdminAppKontoRoute
+  '/admin/_app/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/_app/tilkoeb': typeof AdminAppTilkoebRoute
+  '/admin/_app/websites': typeof AdminAppWebsitesRoute
   '/admin/_app/': typeof AdminAppIndexRoute
   '/portal/_app/': typeof PortalAppIndexRoute
+  '/admin/_app/kunder/$id': typeof AdminAppKunderIdRoute
+  '/admin/_app/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -219,8 +318,19 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
+    | '/portal/som-kunde'
+    | '/admin/audit'
+    | '/admin/database'
+    | '/admin/emails'
+    | '/admin/indstillinger'
+    | '/admin/konto'
+    | '/admin/skabeloner'
+    | '/admin/tilkoeb'
+    | '/admin/websites'
     | '/admin/'
     | '/portal/'
+    | '/admin/kunder/$id'
+    | '/admin/kunder/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -240,6 +350,17 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
+    | '/portal/som-kunde'
+    | '/admin/audit'
+    | '/admin/database'
+    | '/admin/emails'
+    | '/admin/indstillinger'
+    | '/admin/konto'
+    | '/admin/skabeloner'
+    | '/admin/tilkoeb'
+    | '/admin/websites'
+    | '/admin/kunder/$id'
+    | '/admin/kunder'
   id:
     | '__root__'
     | '/'
@@ -261,8 +382,19 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
+    | '/portal/som-kunde'
+    | '/admin/_app/audit'
+    | '/admin/_app/database'
+    | '/admin/_app/emails'
+    | '/admin/_app/indstillinger'
+    | '/admin/_app/konto'
+    | '/admin/_app/skabeloner'
+    | '/admin/_app/tilkoeb'
+    | '/admin/_app/websites'
     | '/admin/_app/'
     | '/portal/_app/'
+    | '/admin/_app/kunder/$id'
+    | '/admin/_app/kunder/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -414,11 +546,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalOpretKontoRouteImport
       parentRoute: typeof PortalRouteRoute
     }
+    '/portal/som-kunde': {
+      id: '/portal/som-kunde'
+      path: '/som-kunde'
+      fullPath: '/portal/som-kunde'
+      preLoaderRoute: typeof PortalSomKundeRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
     '/admin/_app/': {
       id: '/admin/_app/'
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminAppIndexRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/audit': {
+      id: '/admin/_app/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAppAuditRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/database': {
+      id: '/admin/_app/database'
+      path: '/database'
+      fullPath: '/admin/database'
+      preLoaderRoute: typeof AdminAppDatabaseRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/emails': {
+      id: '/admin/_app/emails'
+      path: '/emails'
+      fullPath: '/admin/emails'
+      preLoaderRoute: typeof AdminAppEmailsRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/indstillinger': {
+      id: '/admin/_app/indstillinger'
+      path: '/indstillinger'
+      fullPath: '/admin/indstillinger'
+      preLoaderRoute: typeof AdminAppIndstillingerRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/konto': {
+      id: '/admin/_app/konto'
+      path: '/konto'
+      fullPath: '/admin/konto'
+      preLoaderRoute: typeof AdminAppKontoRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/skabeloner': {
+      id: '/admin/_app/skabeloner'
+      path: '/skabeloner'
+      fullPath: '/admin/skabeloner'
+      preLoaderRoute: typeof AdminAppSkabelonerRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/tilkoeb': {
+      id: '/admin/_app/tilkoeb'
+      path: '/tilkoeb'
+      fullPath: '/admin/tilkoeb'
+      preLoaderRoute: typeof AdminAppTilkoebRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/websites': {
+      id: '/admin/_app/websites'
+      path: '/websites'
+      fullPath: '/admin/websites'
+      preLoaderRoute: typeof AdminAppWebsitesRouteImport
       parentRoute: typeof AdminAppRouteRoute
     }
     '/portal/_app/': {
@@ -428,15 +623,49 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppIndexRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/admin/_app/kunder/': {
+      id: '/admin/_app/kunder/'
+      path: '/kunder'
+      fullPath: '/admin/kunder/'
+      preLoaderRoute: typeof AdminAppKunderIndexRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
+    '/admin/_app/kunder/$id': {
+      id: '/admin/_app/kunder/$id'
+      path: '/kunder/$id'
+      fullPath: '/admin/kunder/$id'
+      preLoaderRoute: typeof AdminAppKunderIdRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
   }
 }
 
 interface AdminAppRouteRouteChildren {
+  AdminAppAuditRoute: typeof AdminAppAuditRoute
+  AdminAppDatabaseRoute: typeof AdminAppDatabaseRoute
+  AdminAppEmailsRoute: typeof AdminAppEmailsRoute
+  AdminAppIndstillingerRoute: typeof AdminAppIndstillingerRoute
+  AdminAppKontoRoute: typeof AdminAppKontoRoute
+  AdminAppSkabelonerRoute: typeof AdminAppSkabelonerRoute
+  AdminAppTilkoebRoute: typeof AdminAppTilkoebRoute
+  AdminAppWebsitesRoute: typeof AdminAppWebsitesRoute
   AdminAppIndexRoute: typeof AdminAppIndexRoute
+  AdminAppKunderIdRoute: typeof AdminAppKunderIdRoute
+  AdminAppKunderIndexRoute: typeof AdminAppKunderIndexRoute
 }
 
 const AdminAppRouteRouteChildren: AdminAppRouteRouteChildren = {
+  AdminAppAuditRoute: AdminAppAuditRoute,
+  AdminAppDatabaseRoute: AdminAppDatabaseRoute,
+  AdminAppEmailsRoute: AdminAppEmailsRoute,
+  AdminAppIndstillingerRoute: AdminAppIndstillingerRoute,
+  AdminAppKontoRoute: AdminAppKontoRoute,
+  AdminAppSkabelonerRoute: AdminAppSkabelonerRoute,
+  AdminAppTilkoebRoute: AdminAppTilkoebRoute,
+  AdminAppWebsitesRoute: AdminAppWebsitesRoute,
   AdminAppIndexRoute: AdminAppIndexRoute,
+  AdminAppKunderIdRoute: AdminAppKunderIdRoute,
+  AdminAppKunderIndexRoute: AdminAppKunderIndexRoute,
 }
 
 const AdminAppRouteRouteWithChildren = AdminAppRouteRoute._addFileChildren(
@@ -476,6 +705,7 @@ interface PortalRouteRouteChildren {
   PortalLoginRoute: typeof PortalLoginRoute
   PortalNytKodeordRoute: typeof PortalNytKodeordRoute
   PortalOpretKontoRoute: typeof PortalOpretKontoRoute
+  PortalSomKundeRoute: typeof PortalSomKundeRoute
 }
 
 const PortalRouteRouteChildren: PortalRouteRouteChildren = {
@@ -485,6 +715,7 @@ const PortalRouteRouteChildren: PortalRouteRouteChildren = {
   PortalLoginRoute: PortalLoginRoute,
   PortalNytKodeordRoute: PortalNytKodeordRoute,
   PortalOpretKontoRoute: PortalOpretKontoRoute,
+  PortalSomKundeRoute: PortalSomKundeRoute,
 }
 
 const PortalRouteRouteWithChildren = PortalRouteRoute._addFileChildren(

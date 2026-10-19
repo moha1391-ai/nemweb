@@ -7,7 +7,7 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { INDUSTRIES, WIZARD_KEY, type Site } from "@/lib/site";
-import { PLANS } from "@/lib/plans";
+import { getPublicConfig } from "@/functions/public";
 import { ELECTRICIANS, HERO_SITES } from "@/lib/showcase";
 import { HERO_LABELS } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
@@ -22,10 +22,10 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Professionelle hjemmesider til danske små virksomheder. Ingen to ens." },
     ],
   }),
+  loader: () => getPublicConfig(),
   component: Index,
 });
 
-const FROM_PRICE = Math.min(...PLANS.map((p) => p.yearlyPerMonth));
 
 const FAQ = [
   ["Skal jeg kunne kode?", "Nej. Du svarer på nogle få spørgsmål om din virksomhed, og så designer vi tre forslag. Alt kan redigeres med klik."],
@@ -83,6 +83,8 @@ function Index() {
     nav({ to: "/opret" });
   };
   const [a, b, c] = HERO_SITES as [Site, Site, Site];
+  const { plans } = Route.useLoaderData();
+  const FROM_PRICE = Math.min(...plans.map((p) => p.yearlyPerMonth));
 
   return (
     <MarketingShell>
@@ -197,7 +199,7 @@ function Index() {
               <span className="text-leaf">Alt er med.</span>
             </h2>
           </div>
-          <div className="mt-12"><PricingTable /></div>
+          <div className="mt-12"><PricingTable plans={plans} /></div>
         </div>
       </section>
 

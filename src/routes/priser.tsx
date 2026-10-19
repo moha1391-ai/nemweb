@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MarketingShell } from "@/components/marketing-shell";
 import { PricingTable } from "@/components/pricing-table";
+import { getPublicConfig } from "@/functions/public";
 
 export const Route = createFileRoute("/priser")({
   head: () => ({
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/priser")({
       { property: "og:description", content: "Faste månedspriser uden oprettelse." },
     ],
   }),
+  loader: () => getPublicConfig(),
   component: () => (
     <MarketingShell>
       <section className="container-page pb-24 pt-16 md:pt-24">
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/priser")({
           <span className="text-leaf">Alt er med.</span>
         </h1>
         <p className="lede mx-auto mb-14 mt-6 max-w-lg text-center">Vælg månedlig eller årlig betaling. Ingen oprettelsesgebyr.</p>
-        <PricingTable />
+        <PricingTable plans={Route.useLoaderData().plans} />
       </section>
     </MarketingShell>
   ),

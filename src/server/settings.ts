@@ -1,8 +1,22 @@
 // Global configuration stored in the `settings` table and editable from the admin.
-// Every key has a default here, so the portal works before anything is saved.
+// Every key has a default and a schema, so the portal works before anything is saved
+// and a bad edit can never be stored.
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, schema } from "./db";
 import { PLANS, type Plan } from "@/lib/plans";
+import { SETTING_KEYS } from "@/lib/admin-shared";
+
+export interface EmailTemplate {
+  subject: string;
+  body: string;
+}
+
+export interface TemplateOverride {
+  enabled: boolean;
+  taglines?: string[];
+  services?: { title: string; text: string }[];
+}
 
 export interface Settings {
   "pricing.plans": Plan[];
@@ -10,8 +24,10 @@ export interface Settings {
   "features.reviews": boolean;
   "features.chatSupport": boolean;
   "texts.portalWelcome": string;
+  "texts.supportEmail": string;
   "cookies.policyVersion": string;
-  "email.from": string;
+  "email.templates": Record<"verify_email" | "reset_password", EmailTemplate>;
+  "templates.overrides": Record<string, TemplateOverride>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,11 +36,56 @@ export const DEFAULT_SETTINGS: Settings = {
   "features.reviews": true,
   "features.chatSupport": false,
   "texts.portalWelcome": "Velkommen til din kundeportal. Her kan du redigere din hjemmeside og se dit abonnement.",
+  "texts.supportEmail": "hej@nemweb.dk",
   "cookies.policyVersion": "2026-10-01",
-  "email.from": "NemWeb <hej@nemweb.dk>",
+  "email.templates": {
+    verify_email: {
+      subject: "Bekræft din e-mail hos NemWeb",
+      body: "Hej {{navn}}\n\nBekræft din e-mail for at logge ind i NemWebs kundeportal. Linket virker i 48 timer.",
+    },
+    reset_password: {
+      subject: "Nulstil dit kodeord hos NemWeb",
+      body: "Du (eller nogen anden) har bedt om at nulstille kodeordet til din NemWeb-konto.\n\nLinket virker i en time. Har du ikke bedt om det, kan du se bort fra denne mail.",
+    },
+  },
+  "templates.overrides": {},
+};
+
+const plan = z.object({
+  id: z.string().regex(/^[a-z0-9_-]{2,30}$/, "Plan-id må kun indeholde små bogstaver, tal og bindestreg."),
+  name: z.string().min(1, "Planen skal have et navn.").max(40),
+  monthly: z.number().int().min(0),
+  yearlyPerMonth: z.number().int().min(0),
+  sites: z.number().int().min(1),
+  features: z.array(z.string().max(80)).max(20),
+  highlight: z.boolean().optional(),
+});
+const template = z.object({ subject: z.string().min(1).max(150), body: z.string().min(1).max(4000) });
+
+export const SETTING_SCHEMAS: { [K in keyof Settings]: z.ZodType<Settings[K]> } = {
+  "pricing.plans": z.array(plan).min(1, "Der skal være mindst én plan.").max(6) as z.ZodType<Plan[]>,
+  "features.signup": z.boolean(),
+  "features.reviews": z.boolean(),
+  "features.chatSupport": z.boolean(),
+  "texts.portalWelcome": z.string().max(500),
+  "texts.supportEmail": z.string().email("Skriv en gyldig e-mail."),
+  "cookies.policyVersion": z.string().min(1).max(40),
+  "email.templates": z.object({ verify_email: template, reset_password: template }),
+  "templates.overrides": z.record(
+    z.string(),
+    z.object({
+      enabled: z.boolean(),
+      taglines: z.array(z.string().max(120)).max(10).optional(),
+      services: z.array(z.object({ title: z.string().max(80), text: z.string().max(300) })).max(8).optional(),
+    }),
+  ) as z.ZodType<Record<string, TemplateOverride>>,
 };
 
 export type SettingKey = keyof Settings;
+// The browser-safe list of keys must match the Settings interface exactly.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+const _keysMatch: Same<(typeof SETTING_KEYS)[number], SettingKey> = true;
+void _keysMatch;
 export type SettingValue<K extends SettingKey> = Settings[K];
 
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
@@ -33,10 +94,23 @@ export async function getSetting<K extends SettingKey>(key: K): Promise<SettingV
   return (row?.value as SettingValue<K> | undefined) ?? DEFAULT_SETTINGS[key];
 }
 
+export async function getAllSettings(): Promise<Settings> {
+  const db = await getDb();
+  const rows = await db.select().from(schema.settings);
+  const out = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
+  for (const r of rows) if (r.key in out) out[r.key] = r.value;
+  return out as unknown as Settings;
+}
+
 export async function setSetting<K extends SettingKey>(key: K, value: SettingValue<K>, userId?: string) {
   const db = await getDb();
   await db
     .insert(schema.settings)
     .values({ key, value, updatedBy: userId ?? null })
     .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedBy: userId ?? null, updatedAt: new Date() } });
+}
+
+// Fills {{placeholders}} in an e-mail template.
+export function fillTemplate(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
 }

@@ -211,9 +211,25 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-export const templateFor = (industry: IndustryId): Template => {
+// Admin edits to a template (from settings "templates.overrides").
+export interface TemplateOverride {
+  enabled: boolean;
+  taglines?: string[] | undefined;
+  services?: SectionItem[] | undefined;
+}
+export type TemplateOverrides = Record<string, TemplateOverride>;
+
+export function applyOverride(t: Template, o: TemplateOverride | undefined): Template {
+  if (!o) return t;
+  return { ...t, taglines: o.taglines?.length ? o.taglines : t.taglines, services: o.services?.length ? o.services : t.services };
+}
+
+export const isTemplateEnabled = (id: string, overrides: TemplateOverrides = {}) => overrides[id]?.enabled !== false;
+
+export const templateFor = (industry: IndustryId, overrides: TemplateOverrides = {}): Template => {
   const map: Partial<Record<IndustryId, IndustryId>> = { vvs: "elektriker", fitness: "skoenhed", andet: "konsulent" };
-  return TEMPLATES.find((t) => t.id === (map[industry] ?? industry)) ?? TEMPLATES[4]!;
+  const t = TEMPLATES.find((x) => x.id === (map[industry] ?? industry)) ?? TEMPLATES[4]!;
+  return applyOverride(t, overrides[t.id]);
 };
 
 export const GOALS = [
@@ -260,8 +276,8 @@ export const designInput = (d: Pick<WizardData, "business" | "persona" | "mode" 
   mode: d.mode ?? "any",
 });
 
-export function generateSections(d: WizardData, seed = d.business.name): Section[] {
-  const t = templateFor(d.business.industry);
+export function generateSections(d: WizardData, seed = d.business.name, overrides: TemplateOverrides = {}): Section[] {
+  const t = templateFor(d.business.industry, overrides);
   const tagline = createRng(`${seed}|tagline`).pick(t.taglines);
   const b = d.business;
   const loc = b.location || "dit område";
@@ -329,8 +345,8 @@ export function proposeDesigns(d: WizardData, seed: string, count = 3): Candidat
   return pickDiverseDesigns(designInput(d), { count, seed, existing: same.length ? same : others.map((x) => x.theme) });
 }
 
-export function buildSite(d: WizardData, design?: Design): Site {
-  const t = templateFor(d.business.industry);
+export function buildSite(d: WizardData, design?: Design, overrides: TemplateOverrides = {}): Site {
+  const t = templateFor(d.business.industry, overrides);
   const theme = design ?? proposeDesigns(d, `${d.business.name}|${d.business.industry}`, 1)[0]!.design;
   const now = Date.now();
   return {
@@ -341,7 +357,7 @@ export function buildSite(d: WizardData, design?: Design): Site {
     audience: d.audience,
     theme,
     pages: d.pages.map((title) => ({ id: uid(), title, enabled: true })),
-    sections: generateSections(d, theme.seed),
+    sections: generateSections(d, theme.seed, overrides),
     seo: {
       title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
       description: (d.business.description || t.tagline).slice(0, 155),

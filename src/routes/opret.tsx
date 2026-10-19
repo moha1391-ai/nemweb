@@ -11,6 +11,7 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA, PERSONA_AXES } from "@/lib/design/persona";
+import { getPublicConfig } from "@/functions/public";
 import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/opret")({
       { property: "og:description", content: "Få en færdig hjemmeside på få minutter." },
     ],
   }),
+  loader: () => getPublicConfig(),
   component: Wizard,
 });
 
@@ -220,8 +222,9 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string) => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
 
+  const { templateOverrides } = Route.useLoaderData();
   const choose = (c: Candidate) => {
-    const site = buildSite(data, c.design);
+    const site = buildSite(data, c.design, templateOverrides);
     saveSite(site);
     onDone(site.id);
   };
@@ -242,7 +245,7 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string) => 
     );
 
   // Preview each design with the content the customer will actually get.
-  const previews = proposals.map((c) => ({ c, site: buildSite(data, c.design) }));
+  const previews = proposals.map((c) => ({ c, site: buildSite(data, c.design, templateOverrides) }));
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

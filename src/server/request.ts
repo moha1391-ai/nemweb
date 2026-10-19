@@ -1,5 +1,5 @@
 // Request context helpers for server functions: cookies, client IP and access guards.
-import { deleteCookie, getCookie, getRequestHeader, getRequestIP, getRequestProtocol, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestHeader, getRequestIP, getRequestProtocol, setCookie, setResponseStatus } from "@tanstack/react-start/server";
 import { getSession, SESSION_TTL_MS, type ActiveSession, type Area, type RequestInfo } from "./auth/service";
 
 // Separate cookies per area. In production they are host-only on admin.<domain> and
@@ -40,12 +40,18 @@ export class HttpError extends Error {
 // button in the UI is never the protection.
 export async function requireAdmin(): Promise<ActiveSession> {
   const s = await getSession(sessionToken("admin"), "admin");
-  if (!s) throw new HttpError(401, "Log ind som administrator.");
+  if (!s) {
+    setResponseStatus(401);
+    throw new HttpError(401, "Log ind som administrator.");
+  }
   return s;
 }
 
 export async function requireCustomer(): Promise<ActiveSession> {
   const s = await getSession(sessionToken("portal"), "portal");
-  if (!s) throw new HttpError(401, "Log ind for at fortsætte.");
+  if (!s) {
+    setResponseStatus(401);
+    throw new HttpError(401, "Log ind for at fortsætte.");
+  }
   return s;
 }
