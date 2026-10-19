@@ -72,7 +72,8 @@ export async function migrateProduction(url: string) {
   const { default: postgres } = await import("postgres");
   const { drizzle } = await import("drizzle-orm/postgres-js");
   const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-  const client = postgres(postgresUrl(url), { prepare: false, max: 1 });
+  // onnotice: Postgres' "already exists, skipping" notices are expected on every start.
+  const client = postgres(postgresUrl(url), { prepare: false, max: 1, onnotice: () => {} });
   await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
   await client.end();
 }

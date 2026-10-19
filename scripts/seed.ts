@@ -15,7 +15,7 @@ if (!username || !password || !email) {
 }
 const problem = passwordProblem(password);
 if (problem || password.length < 14) {
-  console.error(problem ?? "Superadmin-kodeordet skal være mindst 14 tegn.");
+  console.error(`ADMIN_PASSWORD er ikke godkendt: superadmin-kodeordet skal være mindst 14 tegn (det er ${password.length}).`);
   process.exit(1);
 }
 
