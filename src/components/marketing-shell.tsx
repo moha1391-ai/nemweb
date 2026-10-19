@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
+import { areaHref } from "@/lib/areas";
 
 export function Logo({ light }: { light?: boolean }) {
   return (
     <Link to="/" className={`flex items-center gap-2 font-display text-lg font-bold tracking-tight ${light ? "text-ink-foreground" : ""}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent font-display text-sm font-bold text-accent-foreground">W</span>
-      Websmed
+      <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent font-display text-sm font-bold text-accent-foreground">N</span>
+      NemWeb
     </Link>
   );
 }
@@ -40,7 +41,11 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <CtaPill className="!px-5 !py-2.5 !text-[14px]">Prøv gratis</CtaPill>
+          <div className="flex items-center gap-4">
+            {/* Plain link: the portal lives on its own subdomain in production. */}
+            <a href={areaHref("portal", "/login")} className="hidden text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:block">Log ind</a>
+            <CtaPill className="!px-5 !py-2.5 !text-[14px]">Prøv gratis</CtaPill>
+          </div>
         </header>
       </div>
       <main>{children}</main>
@@ -48,7 +53,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <div className="container-page grid gap-10 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="space-y-4">
             <Logo light />
-            <p className="max-w-sm text-[15px] opacity-75">Websmed bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.</p>
+            <p className="max-w-sm text-[15px] opacity-75">NemWeb bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.</p>
             <ul className="space-y-2 text-[15px]">
               {["Hurtigt", "Unikt design", "Ærligt indhold"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
@@ -66,7 +71,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </div>
           <div className="space-y-2 text-[15px]">
             <div className="font-display font-bold">Kontakt</div>
-            <p className="opacity-75">hej@websmed.dk</p>
+            <p className="opacity-75">hej@nemweb.dk</p>
             <p className="opacity-75">Hverdage 9–16</p>
             <div className="pt-4 font-display font-bold">Juridisk</div>
             <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
@@ -74,7 +79,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <Link to="/vilkaar" className="block opacity-75 hover:opacity-100">Handelsbetingelser</Link>
           </div>
         </div>
-        <div className="container-page border-t border-ink-foreground/10 py-6 text-[13px] opacity-60">© {new Date().getFullYear()} Websmed. Alle priser er ekskl. moms.</div>
+        <div className="container-page border-t border-ink-foreground/10 py-6 text-[13px] opacity-60">© {new Date().getFullYear()} NemWeb. Alle priser er ekskl. moms.</div>
       </footer>
     </div>
   );

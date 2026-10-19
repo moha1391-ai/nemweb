@@ -1,4 +1,4 @@
-# Roadmap (Websmed)
+# Roadmap (NemWeb)
 - [x] Phase 1: design system + Danish landing page, pricing, legal pages
 - [x] Phase 2: creation wizard + template gallery (6 templates)
 - [x] Phase 3: structured renderer + section editor (undo/redo, devices, SEO, demo assistant)

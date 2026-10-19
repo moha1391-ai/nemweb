@@ -15,7 +15,7 @@ const css = readdirSync(path.join(dir, "assets"))
   .map((f) => readFileSync(path.join(dir, "assets", f), "utf8"))
   .join("\n");
 const fonts = "https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap";
-const out = `<title>Websmed</title>
+const out = `<title>NemWeb</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${fonts}">
@@ -23,5 +23,5 @@ const out = `<title>Websmed</title>
 <div id="app"></div>
 <script type="module">${js.replace(/<\/script/gi, "<\\/script")}</script>
 `;
-writeFileSync(path.join(dir, "websmed.html"), out);
-console.log(`dist-artifact/websmed.html (${Math.round(out.length / 1024)} KB)`);
+writeFileSync(path.join(dir, "nemweb.html"), out);
+console.log(`dist-artifact/nemweb.html (${Math.round(out.length / 1024)} KB)`);

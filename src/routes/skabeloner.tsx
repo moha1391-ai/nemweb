@@ -12,9 +12,9 @@ import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 export const Route = createFileRoute("/skabeloner")({
   head: () => ({
     meta: [
-      { title: "Skabeloner til små virksomheder – Websmed" },
+      { title: "Skabeloner til små virksomheder – NemWeb" },
       { name: "description", content: "Se hjemmesideskabeloner til elektrikere, rengøring, restauranter, saloner, konsulenter og byggefirmaer." },
-      { property: "og:title", content: "Skabeloner – Websmed" },
+      { property: "og:title", content: "Skabeloner – NemWeb" },
       { property: "og:description", content: "Seks forskellige designs til danske små virksomheder." },
     ],
   }),

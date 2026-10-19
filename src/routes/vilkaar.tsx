@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage, legalHead } from "@/components/legal-page";
 
 export const Route = createFileRoute("/vilkaar")({
-  head: legalHead("Handelsbetingelser", "Vilkår for brug af Websmed."),
+  head: legalHead("Handelsbetingelser", "Vilkår for brug af NemWeb."),
   component: () => (
     <LegalPage
       title="Handelsbetingelser"

@@ -79,9 +79,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Websmed – professionel hjemmeside med AI på få minutter" },
+      { title: "NemWeb – professionel hjemmeside med AI på få minutter" },
       { name: "description", content: "Få en professionel hjemmeside til din virksomhed på få minutter. Hosting, SEO og løbende ændringer inkluderet." },
-      { property: "og:title", content: "Websmed – hjemmeside med AI" },
+      { property: "og:title", content: "NemWeb – hjemmeside med AI" },
       { property: "og:description", content: "Professionelle hjemmesider til danske små virksomheder." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

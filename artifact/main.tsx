@@ -1,4 +1,4 @@
-// Client-only entry for viewing Websmed as a single static page (no server).
+// Client-only entry for viewing NemWeb as a single static page (no server).
 // Uses the app's real routes with in-memory history, since the page has no URL paths of its own.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

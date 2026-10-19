@@ -19,9 +19,9 @@ export function LegalPage({ title, sections }: { title: string; sections: [strin
 
 export const legalHead = (title: string, description: string) => () => ({
   meta: [
-    { title: `${title} – Websmed` },
+    { title: `${title} – NemWeb` },
     { name: "description", content: description },
-    { property: "og:title", content: `${title} – Websmed` },
+    { property: "og:title", content: `${title} – NemWeb` },
     { property: "og:description", content: description },
   ],
 });

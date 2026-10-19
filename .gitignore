@@ -33,3 +33,7 @@ dist-ssr
 
 # Static single-file build for viewing as an artifact
 dist-artifact
+
+# Local embedded database and secrets
+.data
+.env

@@ -20,9 +20,9 @@ import { ART_STYLES, artDataUri, type ArtStyle } from "@/lib/design/art";
 export const Route = createFileRoute("/editor/$siteId")({
   head: () => ({
     meta: [
-      { title: "Editor – Websmed" },
-      { name: "description", content: "Rediger din hjemmeside i Websmed." },
-      { property: "og:title", content: "Editor – Websmed" },
+      { title: "Editor – NemWeb" },
+      { name: "description", content: "Rediger din hjemmeside i NemWeb." },
+      { property: "og:title", content: "Editor – NemWeb" },
       { property: "og:description", content: "Rediger din hjemmeside." },
       { name: "robots", content: "noindex" },
     ],
@@ -266,11 +266,11 @@ function Editor() {
             <TabsContent value="seo" className="space-y-4 px-4 pb-6">
               <F label="Sidetitel"><Input value={site.seo.title} onChange={(e) => update((s) => ({ ...s, seo: { ...s.seo, title: e.target.value } }))} /><Hint n={site.seo.title.length} max={60} /></F>
               <F label="Metabeskrivelse"><Textarea rows={3} value={site.seo.description} onChange={(e) => update((s) => ({ ...s, seo: { ...s.seo, description: e.target.value } }))} /><Hint n={site.seo.description.length} max={155} /></F>
-              <F label="Adresse"><div className="flex items-center gap-1 text-sm"><Input value={site.seo.slug} onChange={(e) => update((s) => ({ ...s, seo: { ...s.seo, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") } }))} /><span className="text-muted-foreground">.websmed.dk</span></div></F>
+              <F label="Adresse"><div className="flex items-center gap-1 text-sm"><Input value={site.seo.slug} onChange={(e) => update((s) => ({ ...s, seo: { ...s.seo, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") } }))} /><span className="text-muted-foreground">.nemweb.dk</span></div></F>
               <div className="rounded-lg border border-border p-3">
                 <div className="text-xs text-muted-foreground">Sådan kan den se ud i Google</div>
                 <div className="mt-1 truncate text-sm text-primary">{site.seo.title}</div>
-                <div className="text-xs text-muted-foreground">{site.seo.slug}.websmed.dk</div>
+                <div className="text-xs text-muted-foreground">{site.seo.slug}.nemweb.dk</div>
                 <div className="mt-1 line-clamp-2 text-xs">{site.seo.description}</div>
               </div>
             </TabsContent>
@@ -288,7 +288,7 @@ function Editor() {
             <DialogDescription>Gennemgå det sidste, før din side udgives.</DialogDescription>
           </DialogHeader>
           <ul className="space-y-2 text-sm">
-            <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />Adresse: <b>{site.seo.slug}.websmed.dk</b></li>
+            <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />Adresse: <b>{site.seo.slug}.nemweb.dk</b></li>
             <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />SEO-titel og beskrivelse udfyldt</li>
             <li className="flex gap-2"><Check className="h-4 w-4 text-primary" />Kontaktformular sender til {site.business.email || "(ingen e-mail angivet)"}</li>
             {missing.map((m) => (

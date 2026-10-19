@@ -1,0 +1,329 @@
+// Database schema (Postgres). Migrations are generated from this file with
+// `bun run db:generate` and live in /drizzle.
+import { sql } from "drizzle-orm";
+import { boolean, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ---------- Users, roles and authentication ---------- */
+
+export const roleEnum = pgEnum("role", ["superadmin", "customer"]);
+
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    // Only the superadmin logs in with a username; customers use their e-mail.
+    username: text("username"),
+    passwordHash: text("password_hash").notNull(),
+    role: roleEnum("role").notNull().default("customer"),
+    name: text("name"),
+    company: text("company"),
+    phone: text("phone"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    // Optional TOTP second factor (prepared; enforced once enabled).
+    totpSecret: text("totp_secret"),
+    totpEnabled: boolean("totp_enabled").notNull().default(false),
+    failedLogins: integer("failed_logins").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("users_email_idx").on(sql`lower(${t.email})`), uniqueIndex("users_username_idx").on(t.username)],
+);
+
+export const sessionAreaEnum = pgEnum("session_area", ["admin", "portal"]);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    // SHA-256 of the cookie token; the raw token is never stored.
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    area: sessionAreaEnum("area").notNull(),
+    // Set when a superadmin is logged in as a customer.
+    impersonatorId: uuid("impersonator_id").references(() => users.id, { onDelete: "cascade" }),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const tokenPurposeEnum = pgEnum("token_purpose", ["verify_email", "reset_password"]);
+
+export const authTokens = pgTable("auth_tokens", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  purpose: tokenPurposeEnum("purpose").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+// One row per login attempt; used for rate limiting by account and by IP.
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: id(),
+    area: sessionAreaEnum("area").notNull(),
+    identifier: text("identifier").notNull(),
+    ip: text("ip"),
+    success: boolean("success").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_attempts_lookup_idx").on(t.area, t.identifier, t.createdAt), index("login_attempts_ip_idx").on(t.ip, t.createdAt)],
+);
+
+/* ---------- Websites ---------- */
+
+export const siteStatusEnum = pgEnum("site_status", ["draft", "published-pending", "published"]);
+
+export const sites = pgTable(
+  "sites",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    slug: text("slug").notNull().unique(),
+    customDomain: text("custom_domain").unique(),
+    status: siteStatusEnum("status").notNull().default("draft"),
+    templateId: text("template_id").notNull(),
+    // The structured Site document rendered by src/components/site-renderer.tsx.
+    data: jsonb("data").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("sites_user_idx").on(t.userId)],
+);
+
+export const reviewSourceEnum = pgEnum("review_source", ["manual", "google"]);
+
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    author: text("author").notNull(),
+    text: text("text").notNull(),
+    rating: smallint("rating").notNull(),
+    reviewDate: date("review_date"),
+    hidden: boolean("hidden").notNull().default(false),
+    source: reviewSourceEnum("source").notNull().default("manual"),
+    externalId: text("external_id"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("reviews_site_idx").on(t.siteId), uniqueIndex("reviews_external_idx").on(t.siteId, t.source, t.externalId)],
+);
+
+/* ---------- Plans, subscriptions and add-ons ---------- */
+
+export const subscriptionStatusEnum = pgEnum("subscription_status", ["trial", "active", "past_due", "canceled"]);
+export const billingIntervalEnum = pgEnum("billing_interval", ["monthly", "yearly"]);
+
+export const subscriptions = pgTable("subscriptions", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  planId: text("plan_id").notNull(),
+  status: subscriptionStatusEnum("status").notNull().default("trial"),
+  interval: billingIntervalEnum("interval").notNull().default("monthly"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const addons = pgTable("addons", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  // Prices in øre to avoid rounding errors.
+  monthlyPriceOre: integer("monthly_price_ore").notNull(),
+  stripePriceId: text("stripe_price_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const addonStatusEnum = pgEnum("addon_status", ["active", "canceled"]);
+
+export const userAddons = pgTable(
+  "user_addons",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addonId: text("addon_id")
+      .notNull()
+      .references(() => addons.id),
+    status: addonStatusEnum("status").notNull().default("active"),
+    stripeSubscriptionItemId: text("stripe_subscription_item_id"),
+    activatedAt: timestamp("activated_at", { withTimezone: true }).notNull().defaultNow(),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("user_addons_unique_idx").on(t.userId, t.addonId)],
+);
+
+export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "open", "paid", "void"]);
+
+export const invoices = pgTable("invoices", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  number: text("number").notNull().unique(),
+  amountOre: integer("amount_ore").notNull(),
+  status: invoiceStatusEnum("status").notNull().default("open"),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+  pdfUrl: text("pdf_url"),
+  stripeInvoiceId: text("stripe_invoice_id"),
+});
+
+/* ---------- Chat support (add-on; feature built in a later phase) ---------- */
+
+export const chatStatusEnum = pgEnum("chat_status", ["open", "needs_human", "closed"]);
+
+export const chatConversations = pgTable(
+  "chat_conversations",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    visitorId: text("visitor_id").notNull(),
+    visitorEmail: text("visitor_email"),
+    status: chatStatusEnum("status").notNull().default("open"),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chat_conversations_site_idx").on(t.siteId, t.lastMessageAt)],
+);
+
+export const chatSenderEnum = pgEnum("chat_sender", ["visitor", "ai", "owner"]);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: id(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: "cascade" }),
+    sender: chatSenderEnum("sender").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chat_messages_conversation_idx").on(t.conversationId, t.createdAt)],
+);
+
+/* ---------- Sales tools ---------- */
+
+export const siteAnalyses = pgTable(
+  "site_analyses",
+  {
+    id: id(),
+    url: text("url").notNull(),
+    requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    performanceScore: smallint("performance_score"),
+    seoScore: smallint("seo_score"),
+    report: jsonb("report").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_analyses_url_idx").on(t.url, t.createdAt)],
+);
+
+export const leads = pgTable("leads", {
+  id: id(),
+  name: text("name").notNull(),
+  industry: text("industry"),
+  address: text("address"),
+  phone: text("phone"),
+  website: text("website"),
+  source: text("source").notNull().default("manual"),
+  externalId: text("external_id"),
+  hasWebsite: boolean("has_website"),
+  websiteOk: boolean("website_ok"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+});
+
+/* ---------- Administration ---------- */
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: id(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: roleEnum("actor_role"),
+    // The customer an admin acted as, when impersonating.
+    impersonatedUserId: uuid("impersonated_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    metadata: jsonb("metadata"),
+    ip: text("ip"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_actor_idx").on(t.actorId)],
+);
+
+// Global configuration editable from the admin (prices, feature flags, texts, e-mail templates).
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
+});
+
+export const emailStatusEnum = pgEnum("email_status", ["queued", "sent", "failed", "logged"]);
+
+// Every e-mail the platform sends. In development they are only logged here.
+export const emailOutbox = pgTable("email_outbox", {
+  id: id(),
+  to: text("to").notNull(),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  text: text("text").notNull(),
+  template: text("template"),
+  status: emailStatusEnum("status").notNull().default("queued"),
+  providerId: text("provider_id"),
+  error: text("error"),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+});
+
+// Proof of cookie consent (required to document consent under GDPR).
+export const cookieConsents = pgTable(
+  "cookie_consents",
+  {
+    id: id(),
+    // Null means nemweb.dk itself; otherwise the customer site.
+    siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
+    consentId: text("consent_id").notNull(),
+    categories: jsonb("categories").notNull(),
+    policyVersion: text("policy_version").notNull(),
+    // IP is stored hashed: enough to document consent, not to identify the visitor.
+    ipHash: text("ip_hash"),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cookie_consents_consent_idx").on(t.consentId)],
+);

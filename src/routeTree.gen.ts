@@ -10,18 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as MineSiderRouteImport } from './routes/mine-sider'
 import { Route as OpretRouteImport } from './routes/opret'
+import { Route as PortalRouteRouteImport } from './routes/portal/route'
 import { Route as PriserRouteImport } from './routes/priser'
 import { Route as PrivatlivRouteImport } from './routes/privatliv'
 import { Route as SkabelonerRouteImport } from './routes/skabeloner'
 import { Route as VilkaarRouteImport } from './routes/vilkaar'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as EditorSiteIdRouteImport } from './routes/editor.$siteId'
+import { Route as PortalIndexRouteImport } from './routes/portal/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRouteRoute = AdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CookiesRoute = CookiesRouteImport.update({
@@ -37,6 +46,11 @@ const MineSiderRoute = MineSiderRouteImport.update({
 const OpretRoute = OpretRouteImport.update({
   id: '/opret',
   path: '/opret',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRouteRoute = PortalRouteRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PriserRoute = PriserRouteImport.update({
@@ -59,14 +73,26 @@ const VilkaarRoute = VilkaarRouteImport.update({
   path: '/vilkaar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const EditorSiteIdRoute = EditorSiteIdRouteImport.update({
   id: '/editor/$siteId',
   path: '/editor/$siteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
+  '/portal': typeof PortalRouteRouteWithChildren
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -75,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,10 +114,14 @@ export interface FileRoutesByTo {
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/portal': typeof PortalIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
+  '/portal': typeof PortalRouteRouteWithChildren
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -98,11 +130,15 @@ export interface FileRoutesById {
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/portal/': typeof PortalIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
+    | '/portal'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -111,6 +147,8 @@ export interface FileRouteTypes {
     | '/skabeloner'
     | '/vilkaar'
     | '/editor/$siteId'
+    | '/admin/'
+    | '/portal/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,9 +160,13 @@ export interface FileRouteTypes {
     | '/skabeloner'
     | '/vilkaar'
     | '/editor/$siteId'
+    | '/admin'
+    | '/portal'
   id:
     | '__root__'
     | '/'
+    | '/admin'
+    | '/portal'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -133,10 +175,14 @@ export interface FileRouteTypes {
     | '/skabeloner'
     | '/vilkaar'
     | '/editor/$siteId'
+    | '/admin/'
+    | '/portal/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRouteRoute: typeof AdminRouteRouteWithChildren
+  PortalRouteRoute: typeof PortalRouteRouteWithChildren
   CookiesRoute: typeof CookiesRoute
   MineSiderRoute: typeof MineSiderRoute
   OpretRoute: typeof OpretRoute
@@ -154,6 +200,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cookies': {
@@ -175,6 +228,13 @@ declare module '@tanstack/react-router' {
       path: '/opret'
       fullPath: '/opret'
       preLoaderRoute: typeof OpretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/priser': {
@@ -205,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VilkaarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/editor/$siteId': {
       id: '/editor/$siteId'
       path: '/editor/$siteId'
@@ -212,11 +279,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditorSiteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
   }
 }
 
+interface AdminRouteRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
+  AdminRouteRouteChildren,
+)
+
+interface PortalRouteRouteChildren {
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteRouteChildren: PortalRouteRouteChildren = {
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteRouteWithChildren = PortalRouteRoute._addFileChildren(
+  PortalRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRouteRoute: AdminRouteRouteWithChildren,
+  PortalRouteRoute: PortalRouteRouteWithChildren,
   CookiesRoute: CookiesRoute,
   MineSiderRoute: MineSiderRoute,
   OpretRoute: OpretRoute,

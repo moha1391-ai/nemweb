@@ -366,12 +366,23 @@ export function missingContent(site: Site): string[] {
 
 /* ---------- Local persistence (prototype; swap for Cloud later) ---------- */
 
-const KEY = "websmed.sites.v1";
-export const WIZARD_KEY = "websmed.wizard.v1";
+const KEY = "nemweb.sites.v1";
+export const WIZARD_KEY = "nemweb.wizard.v1";
+
+// Drafts saved under the old brand name are moved over once.
+const LEGACY_KEYS = { sites: "websmed.sites.v1", wizard: "websmed.wizard.v1" };
+function migrateLegacyKeys() {
+  for (const [old, next] of [[LEGACY_KEYS.sites, KEY], [LEGACY_KEYS.wizard, WIZARD_KEY]] as const) {
+    const v = localStorage.getItem(old);
+    if (v !== null && localStorage.getItem(next) === null) localStorage.setItem(next, v);
+    localStorage.removeItem(old);
+  }
+}
 
 export function loadSites(): Site[] {
   if (typeof window === "undefined") return [];
   try {
+    migrateLegacyKeys();
     const raw = JSON.parse(localStorage.getItem(KEY) || "[]") as Site[];
     // Drafts saved before design DNA get the missing genes filled in.
     return raw.map((s) => ({ ...s, theme: normalizeDesign(s.theme, s.id) }));

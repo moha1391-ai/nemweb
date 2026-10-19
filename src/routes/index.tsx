@@ -16,9 +16,9 @@ import { PALETTES } from "@/lib/design/palette";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Websmed – en hjemmeside, der ligner jer" },
-      { name: "description", content: "Websmed designer en hjemmeside til din virksomhed ud fra jeres personlighed. Tre forslag, ingen skabelon. Hosting, SEO og ændringer inkluderet." },
-      { property: "og:title", content: "Websmed – din egen hjemmeside på få minutter" },
+      { title: "NemWeb – en hjemmeside, der ligner jer" },
+      { name: "description", content: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Tre forslag, ingen skabelon. Hosting, SEO og ændringer inkluderet." },
+      { property: "og:title", content: "NemWeb – din egen hjemmeside på få minutter" },
       { property: "og:description", content: "Professionelle hjemmesider til danske små virksomheder. Ingen to ens." },
     ],
   }),
@@ -31,7 +31,7 @@ const FAQ = [
   ["Skal jeg kunne kode?", "Nej. Du svarer på nogle få spørgsmål om din virksomhed, og så designer vi tre forslag. Alt kan redigeres med klik."],
   ["Kommer min side til at ligne konkurrentens?", "Nej. Designet sammensættes ud fra jeres personlighed og sammenlignes med de sider, vi allerede har lavet i jeres branche, så det skiller sig ud."],
   ["Hvad koster det?", "Der er ingen oprettelsesgebyr. Du betaler et fast månedligt beløb, som dækker hosting, SSL og løbende ændringer."],
-  ["Kan jeg bruge mit eget domæne?", "Ja. På Pro og Business kan du forbinde dit eget domæne eller bruge et gratis Websmed-subdomæne."],
+  ["Kan jeg bruge mit eget domæne?", "Ja. På Pro og Business kan du forbinde dit eget domæne eller bruge et gratis NemWeb-subdomæne."],
   ["Hvem ejer indholdet?", "Det gør du. Tekster og billeder er dine, og du kan altid eksportere dem."],
   ["Kan jeg opsige?", "Ja, månedlige abonnementer kan opsiges til udgangen af måneden."],
 ];
@@ -156,7 +156,7 @@ function Index() {
             <br />
             <span className="text-leaf">Seks forskellige hjemmesider.</span>
           </h2>
-          <p className="lede mx-auto mt-4 max-w-xl">Samme branche, forskellig personlighed. Alle seks sider er designet af Websmed, så ingen af dem ligner de andre.</p>
+          <p className="lede mx-auto mt-4 max-w-xl">Samme branche, forskellig personlighed. Alle seks sider er designet af NemWeb, så ingen af dem ligner de andre.</p>
         </div>
         <div className="container-page mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {ELECTRICIANS.map((s) => (
@@ -169,7 +169,7 @@ function Index() {
       <section className="container-page">
         <div className="rounded-[32px] bg-secondary px-6 py-14 md:px-14 md:py-20">
           <div className="text-center">
-            <Tag>Derfor Websmed</Tag>
+            <Tag>Derfor NemWeb</Tag>
             <h2 className="display-lg mt-4">Fakta om jeres nye hjemmeside</h2>
           </div>
           <div className="mt-12 grid gap-4 md:grid-cols-2">
@@ -203,10 +203,10 @@ function Index() {
 
       {/* Comparison: our card in brand green, the old way in white, "VS" between them. */}
       <section className="container-page pb-24">
-        <h2 className="display-lg mx-auto max-w-2xl text-center">Websmed sammenlignet med et traditionelt webbureau</h2>
+        <h2 className="display-lg mx-auto max-w-2xl text-center">NemWeb sammenlignet med et traditionelt webbureau</h2>
         <div className="relative mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
           {[
-            { title: "Websmed", dark: true, rows: [["Opbygning", "Designmotor + dig"], ["Første udkast", "Få minutter"], ["Ændringer", "Selv, når som helst"], ["Hosting & SSL", "Inkluderet"], ["Opstartspris", "0,-"]] },
+            { title: "NemWeb", dark: true, rows: [["Opbygning", "Designmotor + dig"], ["Første udkast", "Få minutter"], ["Ændringer", "Selv, når som helst"], ["Hosting & SSL", "Inkluderet"], ["Opstartspris", "0,-"]] },
             { title: "Traditionelt webbureau", dark: false, rows: [["Opbygning", "Manuelt arbejde"], ["Første udkast", "2–6 uger"], ["Ændringer", "Timepris"], ["Hosting & SSL", "Ofte tilkøb"], ["Opstartspris", "15.000–40.000,-"]] },
           ].map((col) => (
             <div key={col.title} className={`rounded-[26px] p-8 shadow-card ${col.dark ? "bg-ink text-ink-foreground" : "border border-border bg-card"}`}>
@@ -235,7 +235,7 @@ function Index() {
             <br />
             <span className="text-leaf">Vi har svarene.</span>
           </h2>
-          <p className="lede mt-4">Kan du ikke finde svaret? Skriv til <span className="font-semibold text-foreground">hej@websmed.dk</span>.</p>
+          <p className="lede mt-4">Kan du ikke finde svaret? Skriv til <span className="font-semibold text-foreground">hej@nemweb.dk</span>.</p>
         </div>
         <Accordion type="single" collapsible className="space-y-3">
           {FAQ.map(([q, a]) => (

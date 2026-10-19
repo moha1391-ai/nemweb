@@ -18,9 +18,9 @@ import { PALETTES } from "@/lib/design/palette";
 export const Route = createFileRoute("/opret")({
   head: () => ({
     meta: [
-      { title: "Opret din hjemmeside – Websmed" },
+      { title: "Opret din hjemmeside – NemWeb" },
       { name: "description", content: "Svar på få spørgsmål, og få en færdig hjemmeside til din virksomhed." },
-      { property: "og:title", content: "Opret din hjemmeside – Websmed" },
+      { property: "og:title", content: "Opret din hjemmeside – NemWeb" },
       { property: "og:description", content: "Få en færdig hjemmeside på få minutter." },
     ],
   }),

@@ -5,9 +5,9 @@ import { PricingTable } from "@/components/pricing-table";
 export const Route = createFileRoute("/priser")({
   head: () => ({
     meta: [
-      { title: "Priser – Websmed" },
+      { title: "Priser – NemWeb" },
       { name: "description", content: "Faste månedspriser uden oprettelse. Hosting, SSL og ændringer inkluderet." },
-      { property: "og:title", content: "Priser – Websmed" },
+      { property: "og:title", content: "Priser – NemWeb" },
       { property: "og:description", content: "Faste månedspriser uden oprettelse." },
     ],
   }),

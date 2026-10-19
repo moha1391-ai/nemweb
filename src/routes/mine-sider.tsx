@@ -8,9 +8,9 @@ import { deleteSite, loadSites, type Site } from "@/lib/site";
 export const Route = createFileRoute("/mine-sider")({
   head: () => ({
     meta: [
-      { title: "Mine hjemmesider – Websmed" },
-      { name: "description", content: "Overblik over dine hjemmesider i Websmed." },
-      { property: "og:title", content: "Mine hjemmesider – Websmed" },
+      { title: "Mine hjemmesider – NemWeb" },
+      { name: "description", content: "Overblik over dine hjemmesider i NemWeb." },
+      { property: "og:title", content: "Mine hjemmesider – NemWeb" },
       { property: "og:description", content: "Overblik over dine hjemmesider." },
       { name: "robots", content: "noindex" },
     ],
@@ -42,7 +42,7 @@ function MySites() {
             <div key={s.id} className="rounded-2xl border border-border bg-card p-5 shadow-card">
               <div className="h-2 w-12 rounded-full" style={{ background: s.theme.primary }} />
               <h3 className="mt-4 text-lg font-bold">{s.business.name}</h3>
-              <p className="text-sm text-muted-foreground">{s.seo.slug}.websmed.dk · {s.status === "draft" ? "Kladde" : "Afventer udgivelse"}</p>
+              <p className="text-sm text-muted-foreground">{s.seo.slug}.nemweb.dk · {s.status === "draft" ? "Kladde" : "Afventer udgivelse"}</p>
               <p className="mt-1 text-xs text-muted-foreground">Sidst ændret {new Date(s.updatedAt).toLocaleString("da-DK")}</p>
               <div className="mt-5 flex gap-2">
                 <Button asChild size="sm"><Link to="/editor/$siteId" params={{ siteId: s.id }}>Rediger</Link></Button>
