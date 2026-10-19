@@ -34,7 +34,9 @@ Superadmin oprettes kun via `bun run db:seed`, som læser `ADMIN_USERNAME`, `ADM
 
 | Variabel | Bruges til |
 | --- | --- |
-| `DATABASE_URL` | Postgres (`postgres://…`). Tom lokalt = indlejret PGlite. |
+| `DATABASE_URL` | Postgres (`postgres://…`), poolet forbindelse. Tom lokalt = indlejret PGlite. |
+| `DATABASE_URL_UNPOOLED` | Direkte forbindelse, bruges af migrationer (Neon). |
+| `DATABASE_DRIVER` | Tom = postgres.js over TCP. `neon-http` = Neons serverless-driver over HTTPS. |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Superadmin (seed-scriptet). |
 | `PUBLIC_BASE_URL` | Den offentlige adresse, som links i e-mails peger på. |
 | `VITE_PUBLIC_BASE_DOMAIN` | Fx `nemweb.dk`. Slår subdomænerne til. Bages ind ved build. |
@@ -46,10 +48,10 @@ Superadmin oprettes kun via `bun run db:seed`, som læser `ADMIN_USERNAME`, `ADM
 
 Begge har en gratis plan. Renders gratis plan går i dvale efter 15 minutters inaktivitet, så første besøg derefter tager op til et minut.
 
-1. **Database (Neon):** opret et projekt på [neon.tech](https://neon.tech) med regionen *Frankfurt*. Kopiér forbindelsesstrengen (`postgresql://…`).
+1. **Database (Neon):** projektet er sat op med Neon CLI'en (`neon.ts`, branch `production`, Frankfurt). `neon env pull` henter `DATABASE_URL` (poolet) og `DATABASE_URL_UNPOOLED` (direkte) til `.env`.
 2. **Server (Render):** på [render.com](https://render.com) log ind med GitHub, vælg **New → Blueprint** og repoet `nemweb`. `render.yaml` sætter resten op.
 3. Udfyld variablerne, Render spørger om:
-   - `DATABASE_URL`: strengen fra Neon
+   - `DATABASE_URL` og `DATABASE_URL_UNPOOLED`: fra Neon (Console → Connect, med og uden "Connection pooling")
    - `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`: din superadmin
    - `PUBLIC_BASE_URL`: adressen Render giver tjenesten, fx `https://nemweb.onrender.com`
    - `RESEND_API_KEY`: kan stå tom

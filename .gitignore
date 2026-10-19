@@ -37,3 +37,4 @@ dist-artifact
 # Local embedded database and secrets
 .data
 .env
+.neon

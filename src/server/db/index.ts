@@ -19,7 +19,18 @@ export function postgresUrl(url: string): string {
   return u.toString();
 }
 
+// DATABASE_DRIVER=neon-http talks to Neon over HTTPS (@neondatabase/serverless) instead
+// of a TCP connection: for serverless/edge hosts, or networks where port 5432 is closed.
+// It has no interactive transactions, which the app does not use. The long-running Node
+// server keeps the default, postgres.js over the pooled TCP connection.
+const useNeonHttp = () => env("DATABASE_DRIVER") === "neon-http";
+
 async function connect(url: string): Promise<Db> {
+  if (useNeonHttp()) {
+    const { neon } = await import("@neondatabase/serverless");
+    const { drizzle } = await import("drizzle-orm/neon-http");
+    return drizzle(neon(url), { schema }) as unknown as Db;
+  }
   if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
     const { default: postgres } = await import("postgres");
     const { drizzle } = await import("drizzle-orm/postgres-js");
@@ -51,6 +62,13 @@ export function getDb(): Promise<Db> {
 
 // Used by scripts/migrate.ts against a real Postgres database.
 export async function migrateProduction(url: string) {
+  if (useNeonHttp()) {
+    const { neon } = await import("@neondatabase/serverless");
+    const { drizzle } = await import("drizzle-orm/neon-http");
+    const { migrate } = await import("drizzle-orm/neon-http/migrator");
+    await migrate(drizzle(neon(url)), { migrationsFolder: MIGRATIONS });
+    return;
+  }
   const { default: postgres } = await import("postgres");
   const { drizzle } = await import("drizzle-orm/postgres-js");
   const { migrate } = await import("drizzle-orm/postgres-js/migrator");
