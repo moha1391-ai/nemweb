@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/marketing-shell";
 import { Button } from "@/components/ui/button";
@@ -61,7 +61,9 @@ function Wizard() {
     try {
       const saved = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
       if (saved.data) setD({ ...EMPTY, ...saved.data, business: { ...EMPTY.business, ...saved.data.business }, persona: { ...NEUTRAL_PERSONA, ...saved.data.persona } });
-      if (typeof saved.step === "number" && saved.step < 4) setStep(saved.step);
+      // The proposals themselves are not saved; after a reload the customer lands on the
+      // step before, one click away from new proposals.
+      if (typeof saved.step === "number") setStep(Math.min(saved.step, 3));
     } catch {}
     setLoaded(true);
   }, []);
@@ -264,13 +266,16 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
         </div>
         <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Tre nye forslag</Button>
       </div>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <ProposalCarousel count={previews.length}>
         {previews.map(({ c, site }, i) => (
-          <div key={c.design.seed} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-            <ScaledPreview height={1100} className="border-b border-border">
-              <SiteRenderer site={site} />
-            </ScaledPreview>
-            <div className="flex flex-1 flex-col gap-3 p-4">
+          <div key={c.design.seed} className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-card lg:grid-cols-[1fr_280px]">
+            {/* The whole proposed page; scroll inside it, swipe sideways for the next one. */}
+            <div className="max-h-[68vh] overflow-y-auto overscroll-contain border-b border-border lg:border-b-0 lg:border-r" tabIndex={-1}>
+              <ScaledPreview height={3400}>
+                <SiteRenderer site={site} />
+              </ScaledPreview>
+            </div>
+            <div className="flex flex-col gap-3 p-5">
               <div className="flex flex-wrap gap-1.5 text-xs">
                 <span className="rounded-full bg-foreground px-2.5 py-1 font-semibold text-background">Forslag {i + 1}</span>
                 <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground" title="Hvor godt designet passer til den personlighed, I har valgt">Match {Math.round(c.fit * 100)} %</span>
@@ -282,12 +287,64 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
                 <dt className="text-muted-foreground">Skrift</dt><dd>{FONTS[c.design.font].label}</dd>
                 <dt className="text-muted-foreground">Farver</dt><dd>{PALETTES[c.design.palette].label}</dd>
               </dl>
+              <p className="text-xs text-muted-foreground">Scroll i forhåndsvisningen for at se hele siden.</p>
               <Button className="mt-auto" onClick={() => choose(c)}>Vælg forslag {i + 1}</Button>
             </div>
           </div>
         ))}
-      </div>
+      </ProposalCarousel>
       <p className="rounded-lg bg-secondary px-4 py-3 text-xs text-muted-foreground">Demo: teksterne sammensættes ud fra branchen og jeres oplysninger. Ægte AI-skrevne tekster kobles på i fase 5.</p>
+    </div>
+  );
+}
+
+// One proposal at a time, side by side: swipe, arrows, the numbered tabs or the arrow keys.
+function ProposalCarousel({ count, children }: { count: number; children: React.ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const go = (i: number) => {
+    const el = track.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(count - 1, i));
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const onScroll = () => setActive(Math.round(el.scrollLeft / el.clientWidth));
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest("input, textarea")) return;
+      if (e.key === "ArrowRight") go(active + 1);
+      if (e.key === "ArrowLeft") go(active - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const arrow = "grid h-10 w-10 place-items-center rounded-full border border-border bg-card shadow-card transition hover:bg-secondary disabled:opacity-30";
+  return (
+    <div className="space-y-4" role="region" aria-roledescription="karrusel" aria-label="Designforslag">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex gap-1 rounded-full bg-secondary p-1" role="tablist">
+          {Array.from({ length: count }, (_, i) => (
+            <button key={i} type="button" role="tab" aria-selected={active === i} aria-label={`Forslag ${i + 1}`} onClick={() => go(i)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition sm:px-4 sm:text-sm ${active === i ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+              <span className="hidden sm:inline">Forslag </span>{i + 1}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className={arrow} onClick={() => go(active - 1)} disabled={active === 0} aria-label="Forrige forslag"><ArrowLeft className="h-4 w-4" /></button>
+          <button type="button" className={arrow} onClick={() => go(active + 1)} disabled={active === count - 1} aria-label="Næste forslag"><ArrowRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+      <div ref={track} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {(Array.isArray(children) ? children : [children]).map((child, i) => (
+          <div key={i} className="w-full shrink-0 snap-center px-0.5" aria-hidden={active !== i}>{child}</div>
+        ))}
+      </div>
     </div>
   );
 }

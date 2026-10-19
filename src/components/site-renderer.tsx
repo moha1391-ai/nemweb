@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
-import { Phone, Mail, MapPin, MessageSquareQuote, ChevronRight } from "lucide-react";
-import type { Section, Site } from "@/lib/site";
+import { Suspense, useRef, type CSSProperties, type ReactNode } from "react";
+import { Phone, Mail, MapPin, MessageSquareQuote, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { reviewsFromItems, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
@@ -23,6 +23,7 @@ interface Ctx {
   editing: boolean;
   pad: string;
   center: boolean;
+  reviews: Review[];
 }
 
 // Cards on a surface-colored section use the page background so they stay visible.
@@ -44,8 +45,14 @@ export function SiteRenderer({
   selectedId,
   onSelect,
   compact,
+  reviews,
+  footerExtra,
 }: {
   site: Site;
+  // Public site only: e.g. the "Cookieindstillinger" link.
+  footerExtra?: ReactNode;
+  // Reviews from the database (portal, public site). Drafts use the section's items.
+  reviews?: Review[] | undefined;
   selectedId?: string | undefined;
   onSelect?: ((id: string) => void) | undefined;
   compact?: boolean | undefined;
@@ -57,6 +64,7 @@ export function SiteRenderer({
     t,
     compact: !!compact,
     editing: !!onSelect,
+    reviews: reviews ?? reviewsFromItems(site.sections.find((x) => x.type === "testimonials")),
     center: t.align === "center",
     pad: compact
       ? "px-6 py-14"
@@ -82,12 +90,16 @@ export function SiteRenderer({
     color: t.foreground,
   } as CSSProperties;
   const nav = site.pages.filter((p) => p.enabled && p.title !== "Forside");
-  const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s));
+  const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
 
   return (
     <div style={vars} lang="da" className="site-root @container min-h-full">
-      {/* React hoists this into <head>; each site only loads its own font pair. */}
-      <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
+      {/* React hoists this into <head>; each site only loads its own font pair. Its own
+          Suspense boundary: while a new font loads only this link waits, instead of the
+          whole page (which made the wizard remount and lose its proposals). */}
+      <Suspense fallback={null}>
+        <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
+      </Suspense>
       <header
         className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b px-6 py-3.5 backdrop-blur-xl @3xl:px-12"
         style={{ background: "color-mix(in srgb, var(--s-bg) 82%, transparent)", borderColor: "color-mix(in srgb, var(--s-fg) 8%, transparent)" }}
@@ -119,15 +131,133 @@ export function SiteRenderer({
           <span className="s-head text-lg">{site.business.name}</span>
           <span className="opacity-60">{[site.business.location, site.business.phone, site.business.email].filter(Boolean).join(" · ")}</span>
         </div>
-        <p className="mt-6 opacity-50">© {new Date().getFullYear()} {site.business.name}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p className="opacity-50">© {new Date().getFullYear()} {site.business.name}</p>
+          {footerExtra}
+        </div>
       </footer>
     </div>
   );
 }
 
+function Stars({ rating, size = "h-4 w-4" }: { rating: number; size?: string }) {
+  return (
+    <span className="inline-flex gap-0.5" role="img" aria-label={`${rating} ud af 5 stjerner`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} className={size} fill={n <= Math.round(rating) ? "currentColor" : "none"} strokeWidth={1.5} />
+      ))}
+    </span>
+  );
+}
+
+const reviewDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" }) : "");
+
+function ReviewMeta({ r }: { r: Review }) {
+  return (
+    <figcaption className="mt-4 text-[13px]">
+      <span className="font-semibold">{r.author}</span>
+      {(r.date || r.source === "google") && <span className="opacity-60"> · {[reviewDate(r.date), r.source === "google" ? "via Google" : ""].filter(Boolean).join(" · ")}</span>}
+    </figcaption>
+  );
+}
+
+function ReviewCard({ r, t, className = "" }: { r: Review; t: Design; className?: string }) {
+  return (
+    <figure className={`flex flex-col rounded-[var(--s-radius)] p-7 ${className}`} style={cardStyle(t)}>
+      <span style={{ color: "var(--s-primary)" }}><Stars rating={r.rating} /></span>
+      <blockquote className="mt-3 flex-1 text-lg leading-snug">“{r.text}”</blockquote>
+      <ReviewMeta r={r} />
+    </figure>
+  );
+}
+
+// Three looks for the same reviews; the layout is a design gene (theme.reviewsLayout).
+function Testimonials({ s, ctx }: { s: Section; ctx: Ctx }) {
+  const { pad, t } = ctx;
+  const reveal = ctx.editing || ctx.compact ? "" : "reveal";
+  const items = ctx.reviews;
+  const layout = t.reviewsLayout ?? "featured";
+  if (!items.length)
+    return (
+      <section className={pad}>
+        <Heading ctx={ctx} s={s} eyebrow="Anmeldelser" />
+        <div className="mt-8">
+          <Placeholder icon={<MessageSquareQuote className="h-5 w-5 shrink-0" />}>
+            Tilføj rigtige anmeldelser fra jeres kunder. Sektionen vises ikke på den udgivne side, før der er mindst én.
+          </Placeholder>
+        </div>
+      </section>
+    );
+  const avg = items.reduce((a, r) => a + r.rating, 0) / items.length;
+  const summary = (
+    <p className="mt-3 flex items-center gap-2 text-sm opacity-80" style={ctx.center ? { justifyContent: "center" } : {}}>
+      <Stars rating={avg} /> <span>{avg.toLocaleString("da-DK", { maximumFractionDigits: 1 })} ud af 5 · {items.length} {items.length === 1 ? "anmeldelse" : "anmeldelser"}</span>
+    </p>
+  );
+  if (layout === "grid")
+    return (
+      <section className={pad}>
+        <Heading ctx={ctx} s={s} eyebrow="Anmeldelser" />
+        {summary}
+        <div className="mt-10 grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3">
+          {items.map((r) => <ReviewCard key={r.id} r={r} t={t} />)}
+        </div>
+      </section>
+    );
+  if (layout === "carousel") return <ReviewCarousel s={s} ctx={ctx} summary={summary} />;
+  const [first, ...rest] = items;
+  // The strongest quote gets the whole width, the rest follow as cards.
+  return (
+    <section>
+      <div className={`${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
+        <Eyebrow light>{s.heading}</Eyebrow>
+        <Stars rating={first!.rating} size="h-5 w-5" />
+        <blockquote className={`s-head mx-auto mt-6 max-w-4xl text-3xl leading-[1.15] @3xl:text-5xl ${reveal}`}>“{first!.text}”</blockquote>
+        <p className="mt-8 text-[12px] uppercase tracking-[0.22em] opacity-80">{first!.author}{first!.source === "google" ? " · via Google" : ""}</p>
+      </div>
+      {rest.length > 0 && (
+        <div className={`${pad} grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3`}>
+          {rest.map((r) => <ReviewCard key={r.id} r={r} t={t} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReviewCarousel({ s, ctx, summary }: { s: Section; ctx: Ctx; summary: ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const step = (dir: 1 | -1) => {
+    const el = track.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  const btn = "grid h-10 w-10 place-items-center rounded-full border transition hover:opacity-80";
+  return (
+    <section className={ctx.pad}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Heading ctx={ctx} s={s} eyebrow="Anmeldelser" />
+          {summary}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" aria-label="Forrige anmeldelse" className={btn} style={{ borderColor: "color-mix(in srgb, var(--s-fg) 20%, transparent)" }} onClick={(e) => { e.stopPropagation(); step(-1); }}><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" aria-label="Næste anmeldelse" className={btn} style={{ borderColor: "color-mix(in srgb, var(--s-fg) 20%, transparent)" }} onClick={(e) => { e.stopPropagation(); step(1); }}><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+      <div ref={track} className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {ctx.reviews.map((r) => <ReviewCard key={r.id} r={r} t={ctx.t} className="w-[85%] shrink-0 snap-start @2xl:w-[46%] @4xl:w-[31%]" />)}
+      </div>
+    </section>
+  );
+}
+
+// Galleries made before multi-photo upload kept a single photo in `image`.
+function galleryImages(s: Section): string[] {
+  return s.images?.length ? s.images : s.image ? [s.image] : [];
+}
+
 // Sections that would only show placeholders are left out of the public site.
-function isEmptyPublic(s: Section) {
-  return s.type === "testimonials" && !s.items?.length;
+function isEmptyPublic(s: Section, ctx: Ctx) {
+  return s.type === "testimonials" && !ctx.reviews.length;
 }
 
 function Btn({ children, small, variant = "solid" }: { children: ReactNode; small?: boolean; variant?: "solid" | "inverse" | "outline" | "outline-light" }) {
@@ -225,47 +355,16 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
         <section className={pad}>
           <Heading ctx={ctx} s={s} eyebrow="Galleri" />
           <div className="mt-12 columns-2 gap-3 @3xl:columns-4">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Visual key={i} ctx={ctx} s={s} slot={10 + i} w={600} h={[760, 600, 680, 820, 560, 700][i]!} className="mb-3 break-inside-avoid" style={s.image ? { objectPosition: `${i * 20}% 50%` } : {}} />
-            ))}
+            {galleryImages(s).length
+              ? galleryImages(s).map((src, i) => (
+                  <img key={i} src={src} alt={`${s.heading} ${i + 1}`} loading="lazy" className="mb-3 w-full break-inside-avoid object-cover" style={{ borderRadius: "var(--s-radius)" }} />
+                ))
+              : [0, 1, 2, 3, 4, 5].map((i) => <Visual key={i} ctx={ctx} s={s} slot={10 + i} w={600} h={[760, 600, 680, 820, 560, 700][i]!} className="mb-3 break-inside-avoid" />)}
           </div>
         </section>
       );
-    case "testimonials": {
-      const items = s.items ?? [];
-      if (!items.length)
-        return (
-          <section className={pad}>
-            <Heading ctx={ctx} s={s} eyebrow="Anmeldelser" />
-            <div className="mt-8">
-              <Placeholder icon={<MessageSquareQuote className="h-5 w-5 shrink-0" />}>
-                Tilføj rigtige udtalelser fra jeres kunder under "Punkter". Sektionen vises ikke på den udgivne side, før der er mindst én.
-              </Placeholder>
-            </div>
-          </section>
-        );
-      const [first, ...rest] = items;
-      // The strongest real quote gets the whole width, the rest follow as cards.
-      return (
-        <section>
-          <div className={`${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
-            <Eyebrow light>{s.heading}</Eyebrow>
-            <blockquote className={`s-head mx-auto max-w-4xl text-3xl leading-[1.15] @3xl:text-5xl ${reveal}`}>“{first!.text}”</blockquote>
-            <p className="mt-8 text-[12px] uppercase tracking-[0.22em] opacity-80">{first!.title}</p>
-          </div>
-          {rest.length > 0 && (
-            <div className={`${pad} grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3`}>
-              {rest.map((it, i) => (
-                <figure key={i} className="rounded-[var(--s-radius)] p-7" style={cardStyle(t)}>
-                  <blockquote className="text-lg leading-snug">“{it.text}”</blockquote>
-                  <figcaption className="mt-4 text-[13px] opacity-60">{it.title}</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
-        </section>
-      );
-    }
+    case "testimonials":
+      return <Testimonials s={s} ctx={ctx} />;
     case "pricing":
       return (
         <section className={pad}>

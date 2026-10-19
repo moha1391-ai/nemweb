@@ -108,6 +108,26 @@ export const sites = pgTable(
   (t) => [index("sites_user_idx").on(t.userId)],
 );
 
+// Images customers upload for their sites. Stored in Postgres (base64, already
+// compressed to WebP/JPEG in the browser) so there is no extra storage service to run;
+// served from /media/<id> by src/server.ts. Swap for object storage when volume grows.
+export const media = pgTable(
+  "media",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    mime: text("mime").notNull(),
+    dataB64: text("data_b64").notNull(),
+    bytes: integer("bytes").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_user_idx").on(t.userId)],
+);
+
 export const reviewSourceEnum = pgEnum("review_source", ["manual", "google"]);
 
 export const reviews = pgTable(

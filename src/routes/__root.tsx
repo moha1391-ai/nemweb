@@ -4,11 +4,14 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { CookieConsent } from "@/components/cookie-consent";
+import { getPublicConfig } from "@/functions/public";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
@@ -121,6 +124,18 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// nemweb.dk's own banner. Customer sites (/site/…) show their own; the admin and the
+// portal only use necessary cookies (login), which need no consent.
+function NemwebCookieConsent() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const [version, setVersion] = useState<string | null>(null);
+  const show = !/^\/(admin|portal|site|editor)(\/|$)/.test(path);
+  useEffect(() => {
+    if (show && !version) getPublicConfig().then((c) => setVersion(c.cookiePolicyVersion)).catch(() => {});
+  }, [show, version]);
+  return show && version ? <CookieConsent scope="nemweb" version={version} policyHref="/cookies" /> : null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -128,6 +143,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <NemwebCookieConsent />
       <Toaster />
     </QueryClientProvider>
   );

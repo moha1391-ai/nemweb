@@ -4,6 +4,8 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Check, Dices, Monitor, Plus, Redo2, Smartphone, Sparkles, Tablet, Trash2, Undo2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
+import { GalleryPicker, ImagePicker, type UploadImage } from "@/components/image-picker";
+import { blobToDataUrl, compressImage } from "@/lib/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS } from "@/lib/plans";
-import { applyInstruction, designInput, generateSections, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
-import { ELEVATION_LABELS, HERO_LABELS, SERVICES_LABELS, minDistance, remixDesign, type Design, type RemixTarget } from "@/lib/design/dna";
+import { type Review, applyInstruction, designInput, generateSections, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { ELEVATION_LABELS, HERO_LABELS, REVIEWS_LABELS, SERVICES_LABELS, minDistance, remixDesign, type Design, type RemixTarget } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { FONTS, type FontId } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -28,6 +30,7 @@ const REMIX: [RemixTarget, string][] = [
   ["art", "Grafik"],
   ["shape", "Former"],
   ["elevation", "Kort-stil"],
+  ["reviewsLayout", "Anmeldelser"],
 ];
 const DEVICES = { desktop: { w: "100%", icon: Monitor }, tablet: { w: "820px", icon: Tablet }, mobile: { w: "390px", icon: Smartphone } } as const;
 
@@ -38,9 +41,20 @@ export interface SiteEditorProps {
   // Designs of the customer's other sites in the same industry, for the uniqueness score.
   others: Design[];
   back: ReactNode;
+  // Stores a picked photo and returns its URL. Defaults to a compressed data URL kept
+  // inside the site (drafts in the browser); the portal uploads to the server instead.
+  uploadImage?: UploadImage;
+  // Portal: reviews come from the database and are managed on their own page.
+  reviews?: Review[];
+  reviewsLink?: ReactNode;
 }
 
-export function SiteEditor({ initial, save, others: otherDesigns, back }: SiteEditorProps) {
+const draftUpload: UploadImage = async (file) => {
+  const { blob } = await compressImage(file, 1200, 0.78);
+  return blobToDataUrl(blob);
+};
+
+export function SiteEditor({ initial, save, others: otherDesigns, back, uploadImage = draftUpload, reviews, reviewsLink }: SiteEditorProps) {
   const [site, setSite] = useState<Site>(initial);
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
@@ -82,7 +96,8 @@ export function SiteEditor({ initial, save, others: otherDesigns, back }: SiteEd
   const uniqueness = Math.round(minDistance(site.theme, others) * 100);
   const remix = (target: RemixTarget) => update((s) => ({ ...s, theme: remixDesign(designInput({ ...asWizard([]), primary: "" }), s.theme, target, uid()) }));
   const missing = missingContent(site);
-  const setSection = (patch: Partial<Section>) => update((s) => ({ ...s, sections: s.sections.map((x) => (x.id === sel ? { ...x, ...patch } : x)) }));
+  const patchSection = (id: string | undefined, patch: Partial<Section>) => update((s) => ({ ...s, sections: s.sections.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const setSection = (patch: Partial<Section>) => patchSection(sel, patch);
   const move = (id: string, dir: -1 | 1) => update((s) => { const i = s.sections.findIndex((x) => x.id === id); const j = i + dir; if (j < 0 || j >= s.sections.length) return s; const a = [...s.sections]; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...s, sections: a }; });
   const remove = (id: string) => { update((s) => ({ ...s, sections: s.sections.filter((x) => x.id !== id) })); if (sel === id) setSel(undefined); };
   const add = (type: SectionType) => {
@@ -153,7 +168,7 @@ export function SiteEditor({ initial, save, others: otherDesigns, back }: SiteEd
         {/* Preview */}
         <main className="min-w-0 flex-1 overflow-y-auto p-4">
           <div className="mx-auto overflow-hidden rounded-xl bg-card shadow-card transition-all" style={{ maxWidth: DEVICES[device].w }}>
-            <SiteRenderer site={site} selectedId={sel} onSelect={setSel} compact={device === "mobile"} />
+            <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={setSel} compact={device === "mobile"} />
           </div>
         </main>
 
@@ -178,15 +193,21 @@ export function SiteEditor({ initial, save, others: otherDesigns, back }: SiteEd
                   <F label="Overskrift"><Input value={section.heading} onChange={(e) => setSection({ heading: e.target.value })} /></F>
                   <F label="Tekst"><Textarea rows={4} value={section.body} onChange={(e) => setSection({ body: e.target.value })} /></F>
                   {section.ctaLabel !== undefined && <F label="Knaptekst"><Input value={section.ctaLabel} onChange={(e) => setSection({ ctaLabel: e.target.value })} /></F>}
-                  {section.image !== undefined && (
+                  {section.type === "gallery" ? (
+                    <F label="Billeder">
+                      <GalleryPicker images={section.images ?? (section.image ? [section.image] : [])} onChange={(images) => patchSection(section.id, { images, image: "" })} upload={uploadImage} />
+                    </F>
+                  ) : section.image !== undefined && (
                     <F label="Billede">
-                      <img src={section.image || artDataUri(site.theme.art, site.theme, `${site.theme.seed}|${section.type}|0`, 800, 450)} alt="" className="aspect-video w-full rounded-md object-cover" />
-                      <p className="text-xs text-muted-foreground">{section.image ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>
-                      {section.image && <Button size="sm" variant="outline" onClick={() => setSection({ image: "" })}>Brug genereret grafik</Button>}
-                      <Input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 1.5e6) return toast.error("Billedet er for stort (maks 1,5 MB i denne version)."); const r = new FileReader(); r.onload = () => setSection({ image: String(r.result) }); r.readAsDataURL(f); return undefined; }} />
+                      <ImagePicker value={section.image} fallback={artDataUri(site.theme.art, site.theme, `${site.theme.seed}|${section.type}|0`, 800, 450)} onChange={(image) => patchSection(section.id, { image })} upload={uploadImage} />
                     </F>
                   )}
-                  {section.items && (
+                  {section.type === "testimonials" && reviews ? (
+                    <div className="space-y-2 rounded-lg bg-secondary p-3 text-sm">
+                      <p>{reviews.length ? `${reviews.length} anmeldelser vises på siden.` : "Ingen anmeldelser endnu."} Tilføj, ret og skjul dem under Anmeldelser. Udseendet vælger du under Design.</p>
+                      {reviewsLink}
+                    </div>
+                  ) : section.items && (
                     <div className="space-y-3">
                       <Label>Punkter</Label>
                       {section.items.map((it, i) => (
@@ -221,6 +242,9 @@ export function SiteEditor({ initial, save, others: otherDesigns, back }: SiteEd
               </F>
               <F label="Topsektion">
                 <Pick value={site.theme.heroLayout} options={HERO_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, heroLayout: v } }))} />
+              </F>
+              <F label="Anmeldelser">
+                <Pick value={site.theme.reviewsLayout} options={REVIEWS_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, reviewsLayout: v } }))} />
               </F>
               <F label="Ydelser">
                 <Pick value={site.theme.servicesLayout} options={SERVICES_LABELS} onChange={(v) => update((s) => ({ ...s, theme: { ...s.theme, servicesLayout: v } }))} />

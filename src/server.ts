@@ -47,6 +47,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Uploaded images are served straight from the database, outside the app router.
+      if (new URL(request.url).pathname.startsWith("/media/")) {
+        const { serveMedia } = await import("./server/media");
+        const res = await serveMedia(request);
+        if (res) return res;
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

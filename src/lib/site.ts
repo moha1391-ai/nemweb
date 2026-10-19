@@ -32,8 +32,25 @@ export interface Section {
   heading: string;
   body: string;
   image?: string | undefined;
+  // Galleri: the customer's own photos, in order.
+  images?: string[] | undefined;
   ctaLabel?: string | undefined;
   items?: SectionItem[] | undefined;
+}
+
+// A customer review shown in the "Udtalelser" section. In the portal they live in the
+// reviews table; drafts in the browser keep them as the section's items.
+export interface Review {
+  id: string;
+  author: string;
+  text: string;
+  rating: number;
+  date?: string | null | undefined;
+  source: "manual" | "google";
+}
+
+export function reviewsFromItems(s: Section | undefined): Review[] {
+  return (s?.items ?? []).map((it, i) => ({ id: `item-${i}`, author: it.title, text: it.text, rating: 5, source: "manual" }));
 }
 
 // A site's theme is its design DNA (layout, type, colors, shape, imagery); see src/lib/design/dna.ts.
@@ -53,6 +70,8 @@ export interface Business {
   phone: string;
   email: string;
   website?: string | undefined;
+  // For importing Google reviews (Places API).
+  googlePlaceId?: string | undefined;
 }
 
 export interface Site {

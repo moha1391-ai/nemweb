@@ -16,6 +16,7 @@ export type Elevation = "flat" | "shadow" | "outline" | "brutal";
 export type Density = "airy" | "balanced" | "compact";
 export type Align = "left" | "center";
 export type HeadCase = "normal" | "upper";
+export type ReviewsLayout = "featured" | "carousel" | "grid";
 
 export interface Design {
   primary: string;
@@ -33,6 +34,7 @@ export interface Design {
   align: Align;
   art: ArtStyle;
   headCase: HeadCase;
+  reviewsLayout: ReviewsLayout;
   seed: string;
 }
 
@@ -61,6 +63,11 @@ export const HERO_LABELS: Record<HeroLayout, string> = {
   giant: "Kæmpetypografi",
   editorial: "Editorial",
   collage: "Collage",
+};
+export const REVIEWS_LABELS: Record<ReviewsLayout, string> = {
+  featured: "Fremhævet citat",
+  carousel: "Karrusel",
+  grid: "Gitter",
 };
 export const SERVICES_LABELS: Record<ServicesLayout, string> = {
   cards: "Kort",
@@ -152,6 +159,14 @@ export const GENES = {
   },
   align: { weight: 1, options: { left: P(0.7, 0.4, 0.6, 0.6), center: P(0.4, 0.5, 0.3, 0.5) } },
   headCase: { weight: 1, options: { normal: P(0.4, 0.5, 0.4, 0.6), upper: P(0.7, 0.3, 0.8, 0.5) } },
+  reviewsLayout: {
+    weight: 1,
+    options: {
+      featured: P(0.5, 0.4, 0.8, 0.7),
+      carousel: P(0.8, 0.7, 0.6, 0.4),
+      grid: P(0.4, 0.4, 0.3, 0.5),
+    },
+  },
 } as const;
 
 export type Gene = keyof typeof GENES;
@@ -230,6 +245,8 @@ export function sampleDesign(
   const profile = profileFor(input.industry);
   const g = {} as Record<Gene, GeneValue>;
   for (const gene of GENE_NAMES) {
+    // Added later: drawn from its own stream below, so existing seeds keep their looks.
+    if (gene === "reviewsLayout") continue;
     const f = forced[gene];
     if (f) {
       g[gene] = f;
@@ -264,6 +281,7 @@ export function sampleDesign(
     align: g.align as Align,
     art: g.art as ArtStyle,
     headCase: g.headCase as HeadCase,
+    reviewsLayout: (forced.reviewsLayout ?? sampleGene("reviewsLayout", persona, createRng(`${seed}|reviews`))) as ReviewsLayout,
     seed,
   };
   return { design, persona, fit: scoreFit(design, persona), novelty: 1 };
@@ -380,6 +398,7 @@ export function normalizeDesign(
     align: t.align ?? "left",
     art: t.art ?? "geometric",
     headCase: t.headCase ?? "normal",
+    reviewsLayout: t.reviewsLayout ?? "featured",
     seed: t.seed ?? fallbackSeed,
   };
 }

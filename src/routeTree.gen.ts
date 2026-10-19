@@ -29,6 +29,7 @@ import { Route as PortalLoginRouteImport } from './routes/portal/login'
 import { Route as PortalNytKodeordRouteImport } from './routes/portal/nyt-kodeord'
 import { Route as PortalOpretKontoRouteImport } from './routes/portal/opret-konto'
 import { Route as PortalSomKundeRouteImport } from './routes/portal/som-kunde'
+import { Route as SiteSlugRouteImport } from './routes/site.$slug'
 import { Route as AdminAppIndexRouteImport } from './routes/admin/_app/index'
 import { Route as AdminAppAuditRouteImport } from './routes/admin/_app/audit'
 import { Route as AdminAppDatabaseRouteImport } from './routes/admin/_app/database'
@@ -40,6 +41,7 @@ import { Route as AdminAppTilkoebRouteImport } from './routes/admin/_app/tilkoeb
 import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websites'
 import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
+import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/anmeldelser'
 import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
 import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
@@ -144,6 +146,11 @@ const PortalSomKundeRoute = PortalSomKundeRouteImport.update({
   path: '/som-kunde',
   getParentRoute: () => PortalRouteRoute,
 } as any)
+const SiteSlugRoute = SiteSlugRouteImport.update({
+  id: '/site/$slug',
+  path: '/site/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAppIndexRoute = AdminAppIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -199,6 +206,11 @@ const PortalAppAbonnementRoute = PortalAppAbonnementRouteImport.update({
   path: '/abonnement',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppAnmeldelserRoute = PortalAppAnmeldelserRouteImport.update({
+  id: '/anmeldelser',
+  path: '/anmeldelser',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const PortalAppProfilRoute = PortalAppProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
@@ -244,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
   '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/admin/audit': typeof AdminAppAuditRoute
   '/admin/database': typeof AdminAppDatabaseRoute
   '/admin/emails': typeof AdminAppEmailsRoute
@@ -253,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/': typeof AdminAppIndexRoute
@@ -280,6 +294,7 @@ export interface FileRoutesByTo {
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
   '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/admin/audit': typeof AdminAppAuditRoute
   '/admin/database': typeof AdminAppDatabaseRoute
   '/admin/emails': typeof AdminAppEmailsRoute
@@ -289,6 +304,7 @@ export interface FileRoutesByTo {
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
@@ -317,6 +333,7 @@ export interface FileRoutesById {
   '/portal/nyt-kodeord': typeof PortalNytKodeordRoute
   '/portal/opret-konto': typeof PortalOpretKontoRoute
   '/portal/som-kunde': typeof PortalSomKundeRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/admin/_app/audit': typeof AdminAppAuditRoute
   '/admin/_app/database': typeof AdminAppDatabaseRoute
   '/admin/_app/emails': typeof AdminAppEmailsRoute
@@ -326,6 +343,7 @@ export interface FileRoutesById {
   '/admin/_app/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/_app/websites': typeof AdminAppWebsitesRoute
   '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/_app/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/_app/profil': typeof PortalAppProfilRoute
   '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/_app/': typeof AdminAppIndexRoute
@@ -355,6 +373,7 @@ export interface FileRouteTypes {
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
     | '/portal/som-kunde'
+    | '/site/$slug'
     | '/admin/audit'
     | '/admin/database'
     | '/admin/emails'
@@ -364,6 +383,7 @@ export interface FileRouteTypes {
     | '/admin/tilkoeb'
     | '/admin/websites'
     | '/portal/abonnement'
+    | '/portal/anmeldelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/admin/'
@@ -391,6 +411,7 @@ export interface FileRouteTypes {
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
     | '/portal/som-kunde'
+    | '/site/$slug'
     | '/admin/audit'
     | '/admin/database'
     | '/admin/emails'
@@ -400,6 +421,7 @@ export interface FileRouteTypes {
     | '/admin/tilkoeb'
     | '/admin/websites'
     | '/portal/abonnement'
+    | '/portal/anmeldelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/admin/kunder/$id'
@@ -427,6 +449,7 @@ export interface FileRouteTypes {
     | '/portal/nyt-kodeord'
     | '/portal/opret-konto'
     | '/portal/som-kunde'
+    | '/site/$slug'
     | '/admin/_app/audit'
     | '/admin/_app/database'
     | '/admin/_app/emails'
@@ -436,6 +459,7 @@ export interface FileRouteTypes {
     | '/admin/_app/tilkoeb'
     | '/admin/_app/websites'
     | '/portal/_app/abonnement'
+    | '/portal/_app/anmeldelser'
     | '/portal/_app/profil'
     | '/portal/_app/tilkoeb'
     | '/admin/_app/'
@@ -457,6 +481,7 @@ export interface RootRouteChildren {
   SkabelonerRoute: typeof SkabelonerRoute
   VilkaarRoute: typeof VilkaarRoute
   EditorSiteIdRoute: typeof EditorSiteIdRoute
+  SiteSlugRoute: typeof SiteSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -601,6 +626,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalSomKundeRouteImport
       parentRoute: typeof PortalRouteRoute
     }
+    '/site/$slug': {
+      id: '/site/$slug'
+      path: '/site/$slug'
+      fullPath: '/site/$slug'
+      preLoaderRoute: typeof SiteSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/_app/': {
       id: '/admin/_app/'
       path: '/'
@@ -676,6 +708,13 @@ declare module '@tanstack/react-router' {
       path: '/abonnement'
       fullPath: '/portal/abonnement'
       preLoaderRoute: typeof PortalAppAbonnementRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/anmeldelser': {
+      id: '/portal/_app/anmeldelser'
+      path: '/anmeldelser'
+      fullPath: '/portal/anmeldelser'
+      preLoaderRoute: typeof PortalAppAnmeldelserRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
     '/portal/_app/profil': {
@@ -764,6 +803,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 
 interface PortalAppRouteRouteChildren {
   PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
+  PortalAppAnmeldelserRoute: typeof PortalAppAnmeldelserRoute
   PortalAppProfilRoute: typeof PortalAppProfilRoute
   PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
@@ -772,6 +812,7 @@ interface PortalAppRouteRouteChildren {
 
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppAbonnementRoute: PortalAppAbonnementRoute,
+  PortalAppAnmeldelserRoute: PortalAppAnmeldelserRoute,
   PortalAppProfilRoute: PortalAppProfilRoute,
   PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
@@ -818,6 +859,7 @@ const rootRouteChildren: RootRouteChildren = {
   SkabelonerRoute: SkabelonerRoute,
   VilkaarRoute: VilkaarRoute,
   EditorSiteIdRoute: EditorSiteIdRoute,
+  SiteSlugRoute: SiteSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { areaHref } from "@/lib/areas";
+import { openCookieSettings } from "@/lib/consent";
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -76,6 +77,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <div className="pt-4 font-display font-bold">Juridisk</div>
             <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
             <Link to="/cookies" className="block opacity-75 hover:opacity-100">Cookiepolitik</Link>
+            <button type="button" onClick={openCookieSettings} className="block text-left opacity-75 hover:opacity-100">Cookieindstillinger</button>
             <Link to="/vilkaar" className="block opacity-75 hover:opacity-100">Handelsbetingelser</Link>
           </div>
         </div>

@@ -61,7 +61,10 @@ function Overview() {
             <h3 className="mt-3 font-display text-lg">{s.name}</h3>
             <p className="flex items-center gap-1.5 text-[14px] text-muted-foreground"><Globe className="h-3.5 w-3.5" />{s.customDomain ?? `${s.slug}.nemweb.dk`}</p>
             <p className="mt-1 text-[12px] text-muted-foreground">Ændret {new Date(s.updatedAt).toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" })}</p>
-            <Button className="mt-5 w-fit" size="sm" onClick={() => nav({ to: "/portal/sites/$siteId", params: { siteId: s.id } })}>Redigér <ArrowRight className="h-4 w-4" /></Button>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button size="sm" onClick={() => nav({ to: "/portal/sites/$siteId", params: { siteId: s.id } })}>Redigér <ArrowRight className="h-4 w-4" /></Button>
+              {s.status === "published" && <a href={`/site/${s.slug}`} target="_blank" rel="noreferrer" className="text-[14px] font-semibold text-primary hover:underline">Se siden</a>}
+            </div>
           </div>
         ))}
         {!d.sites.length && (

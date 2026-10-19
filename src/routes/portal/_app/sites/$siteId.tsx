@@ -3,7 +3,8 @@ import { useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { Button } from "@/components/ui/button";
-import { portalGetSite, portalSaveSite } from "@/functions/portal";
+import { portalGetSite, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
 
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
@@ -13,12 +14,21 @@ export const Route = createFileRoute("/portal/_app/sites/$siteId")({
 });
 
 function PortalEditor() {
-  const { site, others } = Route.useLoaderData();
+  const { site, others, reviews } = Route.useLoaderData();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
+  const uploadImage = useCallback(async (file: File) => {
+    const { blob, width, height } = await compressImage(file);
+    const res = await portalUploadImage({ data: { data: await blobToBase64(blob), width, height } });
+    if (!res.ok) throw new Error(res.error);
+    return res.url;
+  }, []);
   return (
     <SiteEditor
+      uploadImage={uploadImage}
+      reviews={reviews}
+      reviewsLink={<Link to="/portal/anmeldelser" search={{ site: site.id }} className="font-semibold text-primary hover:underline">Gå til Anmeldelser</Link>}
       initial={site}
       save={save}
       others={others}

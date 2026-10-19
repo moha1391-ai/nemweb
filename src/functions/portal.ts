@@ -8,6 +8,8 @@ import { audit } from "@/server/audit";
 import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
+import { saveImage } from "@/server/media";
+import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
 import { createOwnedSite, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
 import type { Site } from "@/lib/site";
@@ -64,7 +66,8 @@ export const portalGetSite = createServerFn({ method: "GET" })
     if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
     const site = rowToSite(row);
     const others = (await listOwnedSites(user.id)).filter((s) => s.id !== row.id && (s.data as Site).business.industry === site.business.industry).map((s) => rowToSite(s).theme);
-    return { site, others };
+    const reviews = await listSiteReviews(row.id, { includeHidden: false });
+    return { site, others, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r) };
   });
 
 export const portalSaveSite = createServerFn({ method: "POST" })
@@ -100,6 +103,82 @@ export const portalImportDrafts = createServerFn({ method: "POST" })
     }
     await audit({ ...actor(session), action: "site.drafts_imported", metadata: { count: ids.length } });
     return { ids };
+  });
+
+/* ---------- Reviews ---------- */
+
+export const portalListReviews = createServerFn({ method: "GET" })
+  .validator(z.object({ siteId: siteId.optional() }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const sites = (await listOwnedSites(user.id)).map((r) => ({ id: r.id, name: (r.data as Site).business.name, googlePlaceId: (r.data as Site).business.googlePlaceId ?? "" }));
+    const current = sites.find((s) => s.id === data.siteId) ?? sites[0] ?? null;
+    return { sites, current, reviews: current ? await listSiteReviews(current.id, { includeHidden: true }) : [], googleEnabled: googleImportEnabled() };
+  });
+
+const reviewInput = z.object({
+  id: z.string().uuid().optional(),
+  author: z.string().trim().min(1, "Skriv et navn.").max(120),
+  text: z.string().trim().min(1, "Skriv selve anmeldelsen.").max(2000),
+  rating: z.number().int().min(1).max(5),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  hidden: z.boolean(),
+});
+
+export const portalSaveReview = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, review: reviewInput }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const saved = await saveReview(session.user.id, data.siteId, data.review);
+    if (!saved) throw new HttpError(404, "Anmeldelsen findes ikke.");
+    if (session.impersonator) await audit({ ...actor(session), action: "review.saved", targetType: "site", targetId: data.siteId });
+    return saved;
+  });
+
+export const portalDeleteReview = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const ok = await deleteReview(session.user.id, data.siteId, data.id);
+    if (ok && session.impersonator) await audit({ ...actor(session), action: "review.deleted", targetType: "site", targetId: data.siteId });
+    return { ok };
+  });
+
+export const portalMoveReview = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, id: z.string().uuid(), dir: z.union([z.literal(-1), z.literal(1)]) }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    return { ok: await moveReview(user.id, data.siteId, data.id, data.dir) };
+  });
+
+// Google's Place ID is kept on the site so the import can be repeated.
+export const portalImportGoogleReviews = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, placeId: z.string().trim().min(10).max(300).regex(/^[A-Za-z0-9_-]+$/, "Place ID ser forkert ud.") }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const row = await getOwnedSite(session.user.id, data.siteId);
+    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    const doc = rowToSite(row);
+    await saveOwnedSite(session.user.id, { ...doc, business: { ...doc.business, googlePlaceId: data.placeId } });
+    try {
+      const count = await importGoogleReviews(session.user.id, data.siteId, data.placeId);
+      await audit({ ...actor(session), action: "review.google_import", targetType: "site", targetId: data.siteId, metadata: { count } });
+      return { ok: true as const, count: count ?? 0 };
+    } catch (e) {
+      return { ok: false as const, error: e instanceof Error ? e.message : "Importen fejlede." };
+    }
+  });
+
+/* ---------- Images ---------- */
+
+// The browser has already compressed the image (src/lib/image.ts); base64 keeps the
+// request plain JSON. 3 MB of image is ~4 MB of base64.
+export const portalUploadImage = createServerFn({ method: "POST" })
+  .validator(z.object({ data: z.string().min(1).max(4_200_000), width: z.number().int().min(1).max(10000), height: z.number().int().min(1).max(10000) }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const res = await saveImage(user.id, data.data, { width: data.width, height: data.height });
+    return res.ok ? { ok: true as const, url: `/media/${res.id}` } : res;
   });
 
 /* ---------- Profile ---------- */

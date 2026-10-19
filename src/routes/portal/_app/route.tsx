@@ -15,6 +15,7 @@ export const Route = createFileRoute("/portal/_app")({
 
 const NAV = [
   { to: "/portal", label: "Oversigt", exact: true },
+  { to: "/portal/anmeldelser", label: "Anmeldelser" },
   { to: "/portal/tilkoeb", label: "Tilkøb" },
   { to: "/portal/abonnement", label: "Abonnement" },
   { to: "/portal/profil", label: "Profil" },

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb, schema } from "./db";
 import { slugify, type Site } from "@/lib/site";
 import { normalizeDesign } from "@/lib/design/dna";
+import { importItemsAsReviews } from "./reviews";
 
 // The site document is rendered by our own components, so a loose structural check is
 // enough to keep out garbage; the size cap keeps uploaded images within reason.
@@ -62,10 +63,14 @@ export async function createOwnedSite(userId: string, site: Site): Promise<Row> 
   const [clash] = await db.select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.id, site.id));
   const id = clash ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : site.id;
   const slug = await uniqueSlug(site.seo.slug || site.business.name);
+  // Reviews typed into the draft move to the reviews table, which the portal manages.
+  const testimonials = site.sections.find((s) => s.type === "testimonials");
+  const sections = site.sections.map((s) => (s.type === "testimonials" ? { ...s, items: [] } : s));
   const [row] = await db
     .insert(schema.sites)
-    .values({ id, userId, slug, templateId: site.templateId, status: "draft", data: { ...site, id, status: "draft", seo: { ...site.seo, slug } } })
+    .values({ id, userId, slug, templateId: site.templateId, status: "draft", data: { ...site, id, sections, status: "draft", seo: { ...site.seo, slug } } })
     .returning();
+  await importItemsAsReviews(id, testimonials?.items ?? []);
   return row!;
 }
 
@@ -83,4 +88,10 @@ export async function saveOwnedSite(userId: string, site: Site): Promise<Row | n
     .where(and(eq(schema.sites.id, site.id), eq(schema.sites.userId, userId)))
     .returning();
   return row ?? null;
+}
+
+export async function getPublishedSite(slug: string): Promise<Site | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(schema.sites).where(and(eq(schema.sites.slug, slug), eq(schema.sites.status, "published")));
+  return row ? rowToSite(row) : null;
 }

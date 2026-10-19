@@ -54,7 +54,7 @@ function Websites() {
                 <select value={s.status} onChange={(e) => setStatus(s.id, e.target.value as Status)} className="rounded-md border border-input bg-background px-1.5 py-1 text-[13px]" aria-label={`Status for ${s.name}`}>
                   {(Object.keys(STATUS) as Status[]).map((k) => <option key={k} value={k}>{STATUS[k]}</option>)}
                 </select>
-                {s.status === "published" && <span className="ml-2"><Badge tone="good">Live</Badge></span>}
+                {s.status === "published" && <a href={`/site/${s.slug}`} target="_blank" rel="noreferrer" className="ml-2"><Badge tone="good">Live ↗</Badge></a>}
               </Td>
             </tr>
           ))}
