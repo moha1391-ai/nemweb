@@ -39,8 +39,12 @@ import { Route as AdminAppSkabelonerRouteImport } from './routes/admin/_app/skab
 import { Route as AdminAppTilkoebRouteImport } from './routes/admin/_app/tilkoeb'
 import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websites'
 import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
+import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
+import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
+import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
 import { Route as AdminAppKunderIdRouteImport } from './routes/admin/_app/kunder/$id'
+import { Route as PortalAppSitesSiteIdRouteImport } from './routes/portal/_app/sites/$siteId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -190,6 +194,21 @@ const PortalAppIndexRoute = PortalAppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppAbonnementRoute = PortalAppAbonnementRouteImport.update({
+  id: '/abonnement',
+  path: '/abonnement',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppProfilRoute = PortalAppProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppTilkoebRoute = PortalAppTilkoebRouteImport.update({
+  id: '/tilkoeb',
+  path: '/tilkoeb',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const AdminAppKunderIndexRoute = AdminAppKunderIndexRouteImport.update({
   id: '/kunder/',
   path: '/kunder/',
@@ -199,6 +218,11 @@ const AdminAppKunderIdRoute = AdminAppKunderIdRouteImport.update({
   id: '/kunder/$id',
   path: '/kunder/$id',
   getParentRoute: () => AdminAppRouteRoute,
+} as any)
+const PortalAppSitesSiteIdRoute = PortalAppSitesSiteIdRouteImport.update({
+  id: '/sites/$siteId',
+  path: '/sites/$siteId',
+  getParentRoute: () => PortalAppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -228,9 +252,13 @@ export interface FileRoutesByFullPath {
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
+  '/portal/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/profil': typeof PortalAppProfilRoute
+  '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/': typeof AdminAppIndexRoute
   '/portal/': typeof PortalAppIndexRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
+  '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
   '/admin/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesByTo {
@@ -260,7 +288,11 @@ export interface FileRoutesByTo {
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
+  '/portal/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/profil': typeof PortalAppProfilRoute
+  '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
+  '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
   '/admin/kunder': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesById {
@@ -293,9 +325,13 @@ export interface FileRoutesById {
   '/admin/_app/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/_app/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/_app/websites': typeof AdminAppWebsitesRoute
+  '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
+  '/portal/_app/profil': typeof PortalAppProfilRoute
+  '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/_app/': typeof AdminAppIndexRoute
   '/portal/_app/': typeof PortalAppIndexRoute
   '/admin/_app/kunder/$id': typeof AdminAppKunderIdRoute
+  '/portal/_app/sites/$siteId': typeof PortalAppSitesSiteIdRoute
   '/admin/_app/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRouteTypes {
@@ -327,9 +363,13 @@ export interface FileRouteTypes {
     | '/admin/skabeloner'
     | '/admin/tilkoeb'
     | '/admin/websites'
+    | '/portal/abonnement'
+    | '/portal/profil'
+    | '/portal/tilkoeb'
     | '/admin/'
     | '/portal/'
     | '/admin/kunder/$id'
+    | '/portal/sites/$siteId'
     | '/admin/kunder/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -359,7 +399,11 @@ export interface FileRouteTypes {
     | '/admin/skabeloner'
     | '/admin/tilkoeb'
     | '/admin/websites'
+    | '/portal/abonnement'
+    | '/portal/profil'
+    | '/portal/tilkoeb'
     | '/admin/kunder/$id'
+    | '/portal/sites/$siteId'
     | '/admin/kunder'
   id:
     | '__root__'
@@ -391,9 +435,13 @@ export interface FileRouteTypes {
     | '/admin/_app/skabeloner'
     | '/admin/_app/tilkoeb'
     | '/admin/_app/websites'
+    | '/portal/_app/abonnement'
+    | '/portal/_app/profil'
+    | '/portal/_app/tilkoeb'
     | '/admin/_app/'
     | '/portal/_app/'
     | '/admin/_app/kunder/$id'
+    | '/portal/_app/sites/$siteId'
     | '/admin/_app/kunder/'
   fileRoutesById: FileRoutesById
 }
@@ -623,6 +671,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppIndexRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/abonnement': {
+      id: '/portal/_app/abonnement'
+      path: '/abonnement'
+      fullPath: '/portal/abonnement'
+      preLoaderRoute: typeof PortalAppAbonnementRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/profil': {
+      id: '/portal/_app/profil'
+      path: '/profil'
+      fullPath: '/portal/profil'
+      preLoaderRoute: typeof PortalAppProfilRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/tilkoeb': {
+      id: '/portal/_app/tilkoeb'
+      path: '/tilkoeb'
+      fullPath: '/portal/tilkoeb'
+      preLoaderRoute: typeof PortalAppTilkoebRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/admin/_app/kunder/': {
       id: '/admin/_app/kunder/'
       path: '/kunder'
@@ -636,6 +705,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/kunder/$id'
       preLoaderRoute: typeof AdminAppKunderIdRouteImport
       parentRoute: typeof AdminAppRouteRoute
+    }
+    '/portal/_app/sites/$siteId': {
+      id: '/portal/_app/sites/$siteId'
+      path: '/sites/$siteId'
+      fullPath: '/portal/sites/$siteId'
+      preLoaderRoute: typeof PortalAppSitesSiteIdRouteImport
+      parentRoute: typeof PortalAppRouteRoute
     }
   }
 }
@@ -687,11 +763,19 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 interface PortalAppRouteRouteChildren {
+  PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
+  PortalAppProfilRoute: typeof PortalAppProfilRoute
+  PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
+  PortalAppSitesSiteIdRoute: typeof PortalAppSitesSiteIdRoute
 }
 
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
+  PortalAppAbonnementRoute: PortalAppAbonnementRoute,
+  PortalAppProfilRoute: PortalAppProfilRoute,
+  PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
+  PortalAppSitesSiteIdRoute: PortalAppSitesSiteIdRoute,
 }
 
 const PortalAppRouteRouteWithChildren = PortalAppRouteRoute._addFileChildren(

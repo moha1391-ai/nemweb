@@ -12,6 +12,8 @@ import { ScaledPreview } from "@/components/scaled-preview";
 import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA, PERSONA_AXES } from "@/lib/design/persona";
 import { getPublicConfig } from "@/functions/public";
+import { getCustomerMe } from "@/functions/auth";
+import { portalCreateSite } from "@/functions/portal";
 import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -185,7 +187,7 @@ function Wizard() {
               </div>
             </div>
           )}
-          {step === 4 && <Generate data={d} onDone={(id) => { localStorage.removeItem(WIZARD_KEY); nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
+          {step === 4 && <Generate data={d} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
         </div>
 
         {err && <p className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{err}</p>}
@@ -201,7 +203,7 @@ function Wizard() {
   );
 }
 
-function Generate({ data, onDone }: { data: WizardData; onDone: (id: string) => void }) {
+function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, saved: boolean) => void }) {
   const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", "Tegner grafik i hvert forslags egen stil"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
@@ -223,10 +225,17 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string) => 
   }, [round]);
 
   const { templateOverrides } = Route.useLoaderData();
-  const choose = (c: Candidate) => {
+  // Logged-in customers get the site saved on their account; otherwise it is a draft in
+  // this browser, which the portal offers to import after signup.
+  const choose = async (c: Candidate) => {
     const site = buildSite(data, c.design, templateOverrides);
+    const me = await getCustomerMe().catch(() => null);
+    if (me) {
+      const { id } = await portalCreateSite({ data: { site: site as never } });
+      return onDone(id, true);
+    }
     saveSite(site);
-    onDone(site.id);
+    onDone(site.id, false);
   };
 
   if (!proposals)

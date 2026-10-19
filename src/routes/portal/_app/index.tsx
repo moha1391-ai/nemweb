@@ -1,21 +1,90 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowRight, Download, Globe, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { customerLogout } from "@/functions/auth";
+import { portalImportDrafts, portalOverview } from "@/functions/portal";
+import { clearDrafts, loadSites, type Site } from "@/lib/site";
 
 export const Route = createFileRoute("/portal/_app/")({
-  component: PortalHome,
+  loader: () => portalOverview(),
+  head: () => ({ meta: [{ title: "Oversigt – NemWeb" }] }),
+  component: Overview,
 });
 
-function PortalHome() {
+const STATUS = {
+  draft: { label: "Kladde", cls: "bg-secondary text-muted-foreground" },
+  "published-pending": { label: "Venter på udgivelse", cls: "bg-amber-500/15 text-amber-800" },
+  published: { label: "Udgivet", cls: "bg-emerald-500/15 text-emerald-800" },
+} as const;
+
+function Overview() {
+  const d = Route.useLoaderData();
   const { me } = Route.useRouteContext();
+  const router = useRouter();
   const nav = useNavigate();
+  // Sites made in this browser before the account existed.
+  const [drafts, setDrafts] = useState<Site[]>([]);
+  useEffect(() => setDrafts(loadSites()), []);
+
+  const importDrafts = async () => {
+    const { ids } = await portalImportDrafts({ data: { sites: drafts as never } });
+    clearDrafts();
+    setDrafts([]);
+    toast.success(ids.length === 1 ? "Hjemmesiden er gemt på din konto." : `${ids.length} hjemmesider er gemt på din konto.`);
+    router.invalidate();
+  };
+
   return (
-    <div className="grid min-h-[80vh] place-items-center p-6 text-center">
-      <div>
-        <h1 className="font-display text-3xl">Hej {me.user.name ?? me.user.email}</h1>
-        <p className="mt-2 text-muted-foreground">Din oversigt bygges i fase 3.</p>
-        <Button className="mt-6" variant="outline" onClick={async () => { await customerLogout(); nav({ to: "/portal/login" }); }}>Log ud</Button>
+    <div className="container-page py-10">
+      <h1 className="font-display text-3xl">Hej {me.user.name?.split(" ")[0] ?? "der"}</h1>
+      <p className="mt-2 max-w-2xl text-muted-foreground">{d.welcome}</p>
+
+      {drafts.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent bg-accent/15 p-5">
+          <div>
+            <div className="font-semibold">Du har {drafts.length === 1 ? "en hjemmeside" : `${drafts.length} hjemmesider`} i denne browser, som ikke er gemt på din konto</div>
+            <p className="text-[14px] text-muted-foreground">{drafts.map((s) => s.business.name).join(", ")}</p>
+          </div>
+          <Button onClick={importDrafts}><Download className="h-4 w-4" /> Gem på min konto</Button>
+        </div>
+      )}
+
+      <div className="mt-8 flex items-center justify-between gap-4">
+        <h2 className="font-display text-xl">Mine hjemmesider</h2>
+        <Button asChild variant="outline" size="sm"><Link to="/opret"><Plus className="h-4 w-4" /> Ny hjemmeside</Link></Button>
       </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {d.sites.map((s) => (
+          <div key={s.id} className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-card">
+            <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+            <h3 className="mt-3 font-display text-lg">{s.name}</h3>
+            <p className="flex items-center gap-1.5 text-[14px] text-muted-foreground"><Globe className="h-3.5 w-3.5" />{s.customDomain ?? `${s.slug}.nemweb.dk`}</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">Ændret {new Date(s.updatedAt).toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" })}</p>
+            <Button className="mt-5 w-fit" size="sm" onClick={() => nav({ to: "/portal/sites/$siteId", params: { siteId: s.id } })}>Redigér <ArrowRight className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        {!d.sites.length && (
+          <div className="rounded-2xl border border-dashed border-border p-8 text-center md:col-span-2 lg:col-span-3">
+            <p className="text-muted-foreground">Du har ingen hjemmesider endnu.</p>
+            <Button asChild className="mt-4"><Link to="/opret">Lav din første hjemmeside</Link></Button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-display text-lg">Abonnement</h2>
+          <p className="mt-1 text-[14px] text-muted-foreground">{d.subscription ? `${d.subscription.planName}, ${d.subscription.interval === "yearly" ? "årlig" : "månedlig"} betaling` : "Du har ikke valgt en plan endnu."}</p>
+          <Link to="/portal/abonnement" className="mt-3 inline-block text-[14px] font-semibold text-primary hover:underline">Se abonnement og fakturaer</Link>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-display text-lg">Tilkøb</h2>
+          <p className="mt-1 text-[14px] text-muted-foreground">{d.addons.filter((a) => a.active).map((a) => a.name).join(", ") || "Ingen tilkøb endnu."}</p>
+          <Link to="/portal/tilkoeb" className="mt-3 inline-block text-[14px] font-semibold text-primary hover:underline">Se tilkøbsmoduler</Link>
+        </div>
+      </div>
+      <p className="mt-10 text-[14px] text-muted-foreground">Brug for hjælp? Skriv til <span className="font-semibold text-foreground">{d.supportEmail}</span>.</p>
     </div>
   );
 }

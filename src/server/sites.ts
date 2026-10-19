@@ -1,0 +1,86 @@
+// Customer sites stored in the database. Every function takes the owner's user id and
+// only ever touches that customer's rows.
+import { and, desc, eq, ne } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, schema } from "./db";
+import { slugify, type Site } from "@/lib/site";
+import { normalizeDesign } from "@/lib/design/dna";
+
+// The site document is rendered by our own components, so a loose structural check is
+// enough to keep out garbage; the size cap keeps uploaded images within reason.
+const MAX_SITE_BYTES = 8 * 1024 * 1024;
+export const siteDocSchema = z
+  .object({
+    id: z.string().min(4).max(64),
+    templateId: z.string().max(40),
+    business: z.object({ name: z.string().min(1).max(120), industry: z.string().max(40) }).passthrough(),
+    theme: z.object({}).passthrough(),
+    sections: z.array(z.object({ id: z.string().max(64), type: z.string().max(40) }).passthrough()).max(40),
+    pages: z.array(z.object({}).passthrough()).max(20),
+    seo: z.object({ slug: z.string().max(80) }).passthrough(),
+  })
+  .passthrough()
+  .refine((s) => JSON.stringify(s).length <= MAX_SITE_BYTES, "Siden er for stor. Brug mindre billeder.");
+
+type Status = "draft" | "published-pending" | "published";
+type Row = typeof schema.sites.$inferSelect;
+
+// The status column is the truth; the copy inside the document follows it.
+export function rowToSite(row: Row): Site {
+  const site = row.data as Site;
+  return { ...site, id: row.id, theme: normalizeDesign(site.theme, row.id), status: row.status, seo: { ...site.seo, slug: row.slug } };
+}
+
+async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
+  const db = await getDb();
+  const root = slugify(base).slice(0, 50) || "min-side";
+  for (let i = 0; i < 50; i++) {
+    const candidate = i === 0 ? root : `${root}-${i + 1}`;
+    const [taken] = await db
+      .select({ id: schema.sites.id })
+      .from(schema.sites)
+      .where(exceptId ? and(eq(schema.sites.slug, candidate), ne(schema.sites.id, exceptId)) : eq(schema.sites.slug, candidate));
+    if (!taken) return candidate;
+  }
+  return `${root}-${crypto.randomUUID().slice(0, 6)}`;
+}
+
+export async function listOwnedSites(userId: string) {
+  const db = await getDb();
+  return db.select().from(schema.sites).where(eq(schema.sites.userId, userId)).orderBy(desc(schema.sites.updatedAt));
+}
+
+export async function getOwnedSite(userId: string, id: string): Promise<Row | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(schema.sites).where(and(eq(schema.sites.id, id), eq(schema.sites.userId, userId)));
+  return row ?? null;
+}
+
+export async function createOwnedSite(userId: string, site: Site): Promise<Row> {
+  const db = await getDb();
+  // A draft id from the browser is kept when free, so links keep working after import.
+  const [clash] = await db.select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.id, site.id));
+  const id = clash ? crypto.randomUUID().replace(/-/g, "").slice(0, 12) : site.id;
+  const slug = await uniqueSlug(site.seo.slug || site.business.name);
+  const [row] = await db
+    .insert(schema.sites)
+    .values({ id, userId, slug, templateId: site.templateId, status: "draft", data: { ...site, id, status: "draft", seo: { ...site.seo, slug } } })
+    .returning();
+  return row!;
+}
+
+// Customers may move a draft to "klar til udgivelse"; only an admin publishes.
+export async function saveOwnedSite(userId: string, site: Site): Promise<Row | null> {
+  const current = await getOwnedSite(userId, site.id);
+  if (!current) return null;
+  let status: Status = current.status;
+  if (current.status === "draft" && site.status === "published-pending") status = "published-pending";
+  const slug = site.seo.slug && site.seo.slug !== current.slug ? await uniqueSlug(site.seo.slug, current.id) : current.slug;
+  const db = await getDb();
+  const [row] = await db
+    .update(schema.sites)
+    .set({ data: { ...site, seo: { ...site.seo, slug } }, slug, status, templateId: site.templateId, updatedAt: new Date() })
+    .where(and(eq(schema.sites.id, site.id), eq(schema.sites.userId, userId)))
+    .returning();
+  return row ?? null;
+}

@@ -1,8 +1,25 @@
-// Server functions for the customer portal. Each handler checks the session itself.
+// Server functions for the customer portal. Each handler checks the session itself
+// (requireCustomer) and only reads or writes the logged-in customer's own data.
 import { createServerFn } from "@tanstack/react-start";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { getDb, schema } from "@/server/db";
+import { audit } from "@/server/audit";
 import { claimImpersonation } from "@/server/auth/service";
-import { requestInfo, setSessionCookie } from "@/server/request";
+import { sendEmail } from "@/server/email";
+import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
+import { getAllSettings } from "@/server/settings";
+import { createOwnedSite, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
+import type { Site } from "@/lib/site";
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const siteId = z.string().min(4).max(64);
+
+// Who did it: the customer, or an admin acting as the customer.
+const actor = (s: Awaited<ReturnType<typeof requireCustomer>>) =>
+  s.impersonator
+    ? { actorId: s.impersonator.id, actorRole: "superadmin" as const, impersonatedUserId: s.user.id }
+    : { actorId: s.user.id, actorRole: "customer" as const };
 
 // Second half of "log ind som kunde": turns the one-minute link from the admin into a
 // portal session on the portal's own host.
@@ -13,4 +30,136 @@ export const portalClaimImpersonation = createServerFn({ method: "POST" })
     if (!token) return { ok: false as const };
     setSessionCookie("portal", token);
     return { ok: true as const };
+  });
+
+/* ---------- Overview ---------- */
+
+export const portalOverview = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  const db = await getDb();
+  const settings = await getAllSettings();
+  const [sites, subs, addons, owned] = await Promise.all([
+    listOwnedSites(user.id),
+    db.select().from(schema.subscriptions).where(eq(schema.subscriptions.userId, user.id)).orderBy(desc(schema.subscriptions.createdAt)).limit(1),
+    db.select().from(schema.addons).where(eq(schema.addons.active, true)),
+    db.select().from(schema.userAddons).where(eq(schema.userAddons.userId, user.id)),
+  ]);
+  const sub = subs[0];
+  return {
+    welcome: settings["texts.portalWelcome"],
+    supportEmail: settings["texts.supportEmail"],
+    sites: sites.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug, status: s.status, updatedAt: iso(s.updatedAt)!, customDomain: s.customDomain })),
+    subscription: sub ? { planId: sub.planId, planName: settings["pricing.plans"].find((p) => p.id === sub.planId)?.name ?? sub.planId, status: sub.status, interval: sub.interval, currentPeriodEnd: iso(sub.currentPeriodEnd) } : null,
+    addons: addons.map((a) => ({ id: a.id, name: a.name, description: a.description, monthlyPriceOre: a.monthlyPriceOre, active: owned.some((o) => o.addonId === a.id && o.status === "active") })),
+  };
+});
+
+/* ---------- Sites ---------- */
+
+export const portalGetSite = createServerFn({ method: "GET" })
+  .validator(z.object({ id: siteId }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const row = await getOwnedSite(user.id, data.id);
+    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    const site = rowToSite(row);
+    const others = (await listOwnedSites(user.id)).filter((s) => s.id !== row.id && (s.data as Site).business.industry === site.business.industry).map((s) => rowToSite(s).theme);
+    return { site, others };
+  });
+
+export const portalSaveSite = createServerFn({ method: "POST" })
+  .validator(z.object({ site: siteDocSchema }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const before = await getOwnedSite(session.user.id, data.site.id);
+    const row = await saveOwnedSite(session.user.id, data.site as unknown as Site);
+    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    if (before && before.status !== row.status) await audit({ ...actor(session), action: "site.publish_requested", targetType: "site", targetId: row.id });
+    else if (session.impersonator) await audit({ ...actor(session), action: "site.edited", targetType: "site", targetId: row.id });
+    return { ok: true, status: row.status };
+  });
+
+export const portalCreateSite = createServerFn({ method: "POST" })
+  .validator(z.object({ site: siteDocSchema }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const row = await createOwnedSite(session.user.id, data.site as unknown as Site);
+    await audit({ ...actor(session), action: "site.created", targetType: "site", targetId: row.id });
+    return { id: row.id };
+  });
+
+// Drafts made in this browser before the customer had an account.
+export const portalImportDrafts = createServerFn({ method: "POST" })
+  .validator(z.object({ sites: z.array(siteDocSchema).max(10) }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const ids: string[] = [];
+    for (const s of data.sites) {
+      const row = await createOwnedSite(session.user.id, s as unknown as Site);
+      ids.push(row.id);
+    }
+    await audit({ ...actor(session), action: "site.drafts_imported", metadata: { count: ids.length } });
+    return { ids };
+  });
+
+/* ---------- Profile ---------- */
+
+export const portalUpdateProfile = createServerFn({ method: "POST" })
+  .validator(z.object({ name: z.string().trim().max(120), company: z.string().trim().max(120), phone: z.string().trim().max(30) }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const db = await getDb();
+    await db
+      .update(schema.users)
+      .set({ name: data.name || null, company: data.company || null, phone: data.phone || null, updatedAt: new Date() })
+      .where(eq(schema.users.id, session.user.id));
+    if (session.impersonator) await audit({ ...actor(session), action: "customer.profile_updated", targetType: "user", targetId: session.user.id });
+    return { ok: true };
+  });
+
+/* ---------- Billing and add-ons ---------- */
+
+export const portalBilling = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  const db = await getDb();
+  const [settings, subs, invoices] = await Promise.all([
+    getAllSettings(),
+    db.select().from(schema.subscriptions).where(eq(schema.subscriptions.userId, user.id)).orderBy(desc(schema.subscriptions.createdAt)),
+    db.select().from(schema.invoices).where(eq(schema.invoices.userId, user.id)).orderBy(desc(schema.invoices.issuedAt)),
+  ]);
+  return {
+    plans: settings["pricing.plans"],
+    supportEmail: settings["texts.supportEmail"],
+    subscriptions: subs.map((s) => ({ id: s.id, planId: s.planId, status: s.status, interval: s.interval, currentPeriodEnd: iso(s.currentPeriodEnd) })),
+    invoices: invoices.map((i) => ({ id: i.id, number: i.number, amountOre: i.amountOre, status: i.status, issuedAt: iso(i.issuedAt)!, pdfUrl: i.pdfUrl })),
+  };
+});
+
+// Until online payment (Stripe) is connected, buying an add-on or a plan sends a request
+// to NemWeb instead of activating anything for free.
+export const portalRequestPurchase = createServerFn({ method: "POST" })
+  .validator(z.object({ kind: z.enum(["addon", "plan"]), id: z.string().max(40), interval: z.enum(["monthly", "yearly"]).optional() }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const db = await getDb();
+    const settings = await getAllSettings();
+    let label: string;
+    if (data.kind === "addon") {
+      const [addon] = await db.select().from(schema.addons).where(and(eq(schema.addons.id, data.id), eq(schema.addons.active, true)));
+      if (!addon) throw new HttpError(404, "Modulet findes ikke.");
+      label = `tilkøbsmodulet "${addon.name}"`;
+    } else {
+      const plan = settings["pricing.plans"].find((p) => p.id === data.id);
+      if (!plan) throw new HttpError(404, "Planen findes ikke.");
+      label = `planen "${plan.name}" (${data.interval === "yearly" ? "årlig" : "månedlig"} betaling)`;
+    }
+    const u = session.user;
+    await sendEmail({
+      to: settings["texts.supportEmail"],
+      subject: `Bestilling: ${label} – ${u.email}`,
+      template: "purchase_request",
+      text: `${u.name ?? u.email} (${u.email}${u.company ? `, ${u.company}` : ""}) vil gerne have ${label}.\n\nAktivér det under Abonnementer & tilkøb i admin, når betalingen er på plads.`,
+    });
+    await audit({ ...actor(session), action: "purchase.requested", targetType: data.kind, targetId: data.id, metadata: { interval: data.interval ?? null } });
+    return { ok: true };
   });

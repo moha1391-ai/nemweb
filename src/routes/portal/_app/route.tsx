@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 
@@ -13,9 +13,19 @@ export const Route = createFileRoute("/portal/_app")({
   component: PortalLayout,
 });
 
+const NAV = [
+  { to: "/portal", label: "Oversigt", exact: true },
+  { to: "/portal/tilkoeb", label: "Tilkøb" },
+  { to: "/portal/abonnement", label: "Abonnement" },
+  { to: "/portal/profil", label: "Profil" },
+] as const;
+
 function PortalLayout() {
   const { me } = Route.useRouteContext();
   const nav = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // The editor uses the whole screen, so it gets no portal header.
+  const inEditor = /^\/portal\/sites\/[^/]+/.test(path);
   return (
     <div className="min-h-screen bg-background">
       {me.impersonatedBy && (
@@ -34,8 +44,37 @@ function PortalLayout() {
           </button>
         </div>
       )}
+      {!inEditor && (
+        <header className="border-b border-border bg-card">
+          <div className="container-page flex h-16 items-center justify-between gap-4">
+            <Link to="/portal" className="flex items-center gap-2 font-display text-lg font-bold">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm text-accent-foreground">N</span>
+              <span className="hidden sm:inline">NemWeb</span>
+            </Link>
+            <nav className="flex items-center gap-1 overflow-x-auto text-[14px] font-semibold">
+              {NAV.map((n) => {
+                const active = "exact" in n ? path === n.to || path === `${n.to}/` : path.startsWith(n.to);
+                return (
+                  <Link key={n.to} to={n.to} className={`whitespace-nowrap rounded-full px-3 py-1.5 ${active ? "bg-accent/30 text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                    {n.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              className="whitespace-nowrap text-[14px] font-semibold text-muted-foreground hover:text-foreground"
+              onClick={async () => {
+                await customerLogout();
+                nav({ to: "/portal/login" });
+              }}
+            >
+              Log ud
+            </button>
+          </div>
+        </header>
+      )}
       <Outlet />
-      <span hidden>{String(!!nav)}</span>
     </div>
   );
 }

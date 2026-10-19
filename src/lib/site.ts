@@ -65,7 +65,7 @@ export interface Site {
   pages: PageEntry[];
   sections: Section[];
   seo: { title: string; description: string; slug: string };
-  status: "draft" | "published-pending";
+  status: "draft" | "published-pending" | "published";
   createdAt: number;
   updatedAt: number;
 }
@@ -412,6 +412,10 @@ export function loadSite(id: string) {
 export function saveSite(site: Site) {
   const all = loadSites().filter((s) => s.id !== site.id);
   localStorage.setItem(KEY, JSON.stringify([site, ...all]));
+}
+// After the drafts have been saved to the customer's account.
+export function clearDrafts() {
+  localStorage.removeItem(KEY);
 }
 export function deleteSite(id: string) {
   localStorage.setItem(KEY, JSON.stringify(loadSites().filter((s) => s.id !== id)));

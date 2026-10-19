@@ -151,5 +151,5 @@ export const changePasswordFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { user, impersonator } = await requireCustomer();
     if (impersonator) return { ok: false as const, error: "Kodeordet kan ikke ændres, mens du er logget ind som kunden." };
-    return changePassword(user, data.current, data.next);
+    return changePassword(user, data.current, data.next, sessionToken("portal"));
   });

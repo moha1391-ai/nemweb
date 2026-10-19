@@ -1,6 +1,6 @@
 // Authentication rules, independent of the web framework so they can be tested directly.
 // The server functions in src/server/functions/auth.ts wrap these with cookies.
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { audit } from "../audit";
 import { layout, portalUrl, sendEmail } from "../email";
@@ -285,11 +285,14 @@ export async function resetPassword(token: string, password: string): Promise<{ 
   return { ok: true };
 }
 
-export async function changePassword(user: User, current: string, next: string): Promise<{ ok: true } | { ok: false; error: string }> {
+// Changing the password signs out every other device; the current session (keepToken) stays.
+export async function changePassword(user: User, current: string, next: string, keepToken?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await verifyPassword(current, user.passwordHash))) return { ok: false, error: "Det nuværende kodeord er forkert." };
   const problem = passwordProblem(next);
   if (problem) return { ok: false, error: problem };
   const db = await getDb();
   await db.update(schema.users).set({ passwordHash: await hashPassword(next), updatedAt: new Date() }).where(eq(schema.users.id, user.id));
+  const keep = keepToken ? await sha256(keepToken) : null;
+  await db.delete(schema.sessions).where(keep ? and(eq(schema.sessions.userId, user.id), ne(schema.sessions.id, keep)) : eq(schema.sessions.userId, user.id));
   return { ok: true };
 }
