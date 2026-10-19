@@ -1,5 +1,5 @@
-import { Suspense, useRef, type CSSProperties, type ReactNode } from "react";
-import { Phone, Mail, MapPin, MessageSquareQuote, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
 import { reviewsFromItems, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { readableOn } from "@/lib/design/color";
@@ -89,8 +89,11 @@ export function SiteRenderer({
     background: t.background,
     color: t.foreground,
   } as CSSProperties;
-  const nav = site.pages.filter((p) => p.enabled && p.title !== "Forside");
   const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
+  // Menu items that have a section to jump to (Blog has none yet).
+  const nav = site.pages
+    .filter((p) => p.enabled && PAGE_SECTION[p.title] && sections.some((s) => s.type === PAGE_SECTION[p.title]))
+    .map((p) => ({ id: p.id, title: p.title, target: `s-${PAGE_SECTION[p.title]}` }));
 
   return (
     <div style={vars} lang="da" className="site-root @container min-h-full">
@@ -100,18 +103,7 @@ export function SiteRenderer({
       <Suspense fallback={null}>
         <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
       </Suspense>
-      <header
-        className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b px-6 py-3.5 backdrop-blur-xl @3xl:px-12"
-        style={{ background: "color-mix(in srgb, var(--s-bg) 82%, transparent)", borderColor: "color-mix(in srgb, var(--s-fg) 8%, transparent)" }}
-      >
-        <span className="s-head text-[1.15rem]">{site.business.name}</span>
-        <nav className="hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex">
-          {nav.map((p) => (
-            <span key={p.id}>{p.title}</span>
-          ))}
-        </nav>
-        <Btn small>{site.business.phone ? <><Phone className="h-3.5 w-3.5" />{site.business.phone}</> : "Kontakt"}</Btn>
-      </header>
+      <SiteHeader site={site} nav={nav} />
       {sections.map((s, i) => (
         <div
           key={s.id}
@@ -122,7 +114,9 @@ export function SiteRenderer({
               : ""
           }
         >
-          <SectionView s={s} ctx={ctx} index={i} />
+          <div id={`s-${s.type}`} className="scroll-mt-16">
+            <SectionView s={s} ctx={ctx} index={i} />
+          </div>
           {s.type === "hero" && <FactsStrip ctx={ctx} />}
         </div>
       ))}
@@ -247,6 +241,61 @@ function ReviewCarousel({ s, ctx, summary }: { s: Section; ctx: Ctx; summary: Re
         {ctx.reviews.map((r) => <ReviewCard key={r.id} r={r} t={ctx.t} className="w-[85%] shrink-0 snap-start @2xl:w-[46%] @4xl:w-[31%]" />)}
       </div>
     </section>
+  );
+}
+
+const PAGE_SECTION: Record<string, Section["type"]> = {
+  "Om os": "about",
+  Ydelser: "services",
+  Galleri: "gallery",
+  Udtalelser: "testimonials",
+  Priser: "pricing",
+  Kontakt: "contact",
+};
+
+type NavItem = { id: string; title: string; target: string };
+
+// Scrolls inside whatever scrolls the site (the page, or the editor's preview pane).
+function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
+  e.preventDefault();
+  e.stopPropagation();
+  e.currentTarget.closest(".site-root")?.querySelector(`#${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function SiteHeader({ site, nav }: { site: Site; nav: NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const line = "color-mix(in srgb, var(--s-fg) 8%, transparent)";
+  return (
+    <header className="sticky top-0 z-20 border-b backdrop-blur-xl" style={{ background: "color-mix(in srgb, var(--s-bg) 88%, transparent)", borderColor: line }}>
+      <div className="flex items-center justify-between gap-4 px-6 py-3.5 @3xl:px-12">
+        <span className="s-head text-[1.15rem]">{site.business.name}</span>
+        <nav className="hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex">
+          {nav.map((p) => (
+            <a key={p.id} href={`#${p.target}`} onClick={(e) => jump(e, p.target)} className="hover:opacity-100">{p.title}</a>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          <span className="hidden @md:inline-flex"><Btn small>{site.business.phone ? <><Phone className="h-3.5 w-3.5" />{site.business.phone}</> : "Kontakt"}</Btn></span>
+          {nav.length > 0 && (
+            <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          )}
+        </div>
+      </div>
+      {open && (
+        <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
+          {nav.map((p) => (
+            <a key={p.id} href={`#${p.target}`} onClick={(e) => { jump(e, p.target); setOpen(false); }} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
+          ))}
+          {site.business.phone && (
+            <a href={`tel:${site.business.phone.replace(/\s/g, "")}`} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
+              <Phone className="h-4 w-4" /> Ring {site.business.phone}
+            </a>
+          )}
+        </nav>
+      )}
+    </header>
   );
 }
 

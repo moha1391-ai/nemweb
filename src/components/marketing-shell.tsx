@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
 import { openCookieSettings } from "@/lib/consent";
 
@@ -22,18 +22,19 @@ const NAV = [
 // Lime pill used for the main call to action across the marketing pages.
 export function CtaPill({ to = "/opret", children, className = "" }: { to?: "/opret" | "/priser" | "/skabeloner"; children: ReactNode; className?: string }) {
   return (
-    <Link to={to} className={`inline-flex items-center gap-1 rounded-full bg-accent px-6 py-3.5 font-display text-[15px] font-bold text-accent-foreground shadow-card transition hover:brightness-105 ${className}`}>
+    <Link to={to} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-accent px-6 py-3.5 font-display text-[15px] font-bold text-accent-foreground shadow-card transition hover:brightness-105 ${className}`}>
       {children} <ChevronRight className="h-4 w-4" />
     </Link>
   );
 }
 
 export function MarketingShell({ children }: { children: ReactNode }) {
+  const [menu, setMenu] = useState(false);
   return (
     <div className="min-h-screen bg-background">
       {/* Floating rounded bar that stays in view. */}
       <div className="sticky top-3 z-40 px-3">
-        <header className="container-page flex h-16 items-center justify-between gap-6 rounded-full border border-border/70 bg-card/95 !px-5 shadow-card backdrop-blur md:!px-7">
+        <header className="container-page flex h-16 items-center justify-between gap-3 rounded-full border border-border/70 bg-card/95 !px-5 shadow-card backdrop-blur md:!px-7">
           <Logo />
           <nav className="hidden items-center gap-8 text-[15px] font-semibold text-muted-foreground md:flex">
             {NAV.map((n) => (
@@ -42,12 +43,26 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             {/* Plain link: the portal lives on its own subdomain in production. */}
             <a href={areaHref("portal", "/login")} className="hidden text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:block">Log ind</a>
-            <CtaPill className="!px-5 !py-2.5 !text-[14px]">Prøv gratis</CtaPill>
+            <CtaPill className="hidden !px-5 !py-2.5 !text-[14px] min-[400px]:inline-flex">Prøv gratis</CtaPill>
+            <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-secondary md:hidden" aria-label={menu ? "Luk menu" : "Åbn menu"} aria-expanded={menu} aria-controls="mobile-menu" onClick={() => setMenu((m) => !m)}>
+              {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </header>
+        {menu && (
+          <nav id="mobile-menu" className="container-page mt-2 rounded-3xl border border-border/70 bg-card p-3 shadow-card md:hidden">
+            {NAV.map((n) => (
+              <Link key={n.to} to={n.to} onClick={() => setMenu(false)} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary" activeProps={{ className: "bg-secondary" }}>
+                {n.label}
+              </Link>
+            ))}
+            <a href={areaHref("portal", "/login")} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary">Log ind</a>
+            <div className="p-2"><CtaPill className="w-full justify-center">Prøv gratis</CtaPill></div>
+          </nav>
+        )}
       </div>
       <main>{children}</main>
       <footer className="mt-24 bg-ink text-ink-foreground">
