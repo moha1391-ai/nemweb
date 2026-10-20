@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
-import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type WizardData } from "@/lib/site";
+import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA, PERSONA_AXES } from "@/lib/design/persona";
 import { getPublicConfig } from "@/functions/public";
 import { getCustomerMe } from "@/functions/auth";
@@ -34,7 +34,8 @@ export const Route = createFileRoute("/opret")({
 const STEPS = ["Virksomhed", "Mål", "Udtryk", "Sider", "Byg"];
 
 const EMPTY: WizardData = {
-  business: { name: "", industry: "elektriker", description: "", location: "", phone: "", email: "", website: "" },
+  // No preselected industry: a salon that skipped it got an electrician's texts.
+  business: { name: "", industry: "" as IndustryId, description: "", location: "", phone: "", email: "", website: "" },
   goals: ["Få flere henvendelser"],
   persona: NEUTRAL_PERSONA,
   mode: "any",
@@ -78,6 +79,7 @@ function Wizard() {
     setErr(null);
     if (step === 0) {
       if (!d.business.name.trim()) return setErr("Skriv virksomhedens navn.");
+      if (!d.business.industry) return setErr("Vælg jeres branche, så teksterne passer til jer.");
       if (!d.business.location.trim()) return setErr("Skriv by eller område.");
       if (!d.business.phone.trim() && !d.business.email.trim()) return setErr("Angiv mindst telefon eller e-mail.");
       if (d.business.email && !/^\S+@\S+\.\S+$/.test(d.business.email)) return setErr("E-mailadressen ser forkert ud.");
@@ -109,7 +111,7 @@ function Wizard() {
             <div className="space-y-5">
               <h1 className="text-4xl font-bold">Fortæl om din virksomhed</h1>
               <Field label="Virksomhedens navn *"><Input value={d.business.name} onChange={(e) => setB("name", e.target.value)} placeholder="Fx Jensens El" /></Field>
-              <Field label="Branche">
+              <Field label="Branche *">
                 <div className="flex flex-wrap gap-2">
                   {INDUSTRIES.map((i) => (
                     <Chip key={i.id} on={d.business.industry === i.id} onClick={() => setB("industry", i.id)}>{i.label}</Chip>

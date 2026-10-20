@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CookieConsent } from "@/components/cookie-consent";
 import { SiteRenderer } from "@/components/site-renderer";
-import { getPublicSite } from "@/functions/public";
+import { getPublicSite, sendContactMessage } from "@/functions/public";
 import { openCookieSettings } from "@/lib/consent";
 import { siteJsonLd } from "@/lib/structured-data";
 
@@ -42,6 +42,7 @@ function PublicSite() {
       <SiteRenderer
         site={site}
         reviews={reviews}
+        onContact={(m) => sendContactMessage({ data: { siteId: site.id, ...m } })}
         footerExtra={<button type="button" className="opacity-60 underline hover:opacity-100" onClick={openCookieSettings}>Cookieindstillinger</button>}
       />
       <CookieConsent scope={site.id} siteId={site.id} version={cookiePolicyVersion} accent={site.theme.primary} />

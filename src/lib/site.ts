@@ -72,6 +72,8 @@ export interface Business {
   website?: string | undefined;
   // For importing Google reviews (Places API).
   googlePlaceId?: string | undefined;
+  // Link to the business's own booking system (Planway, Fresha, DinnerBooking …).
+  bookingUrl?: string | undefined;
 }
 
 export interface Site {
@@ -389,13 +391,16 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
 }
 
 // Content the customer still has to supply before the site should go live.
-export function missingContent(site: Site): string[] {
+// `reviews`: how many reviews the portal has for the site (drafts keep them as items).
+// `accountEmail`: the portal falls back to the login e-mail for contact messages.
+export function missingContent(site: Site, opts: { reviews?: number | undefined; accountEmail?: boolean } = {}): string[] {
   const out: string[] = [];
   for (const s of site.sections) {
-    if (s.type === "testimonials" && !s.items?.length) out.push("Udtalelser: tilføj rigtige kundeudtalelser, ellers skjules sektionen.");
+    const reviews = opts.reviews ?? s.items?.length ?? 0;
+    if (s.type === "testimonials" && !reviews) out.push("Anmeldelser: tilføj rigtige anmeldelser, ellers skjules sektionen.");
     if (s.type === "pricing" && s.items?.some((i) => !i.text.trim())) out.push("Priser: udfyld priserne, ellers vises \"Pris efter aftale\".");
   }
-  if (!site.business.email) out.push("Kontakt: tilføj en e-mail, så kontaktformularen har en modtager.");
+  if (!site.business.email && !opts.accountEmail) out.push("Kontakt: tilføj en e-mail under Indstillinger, så beskeder fra kontaktformularen kan nå jer.");
   return out;
 }
 
@@ -484,4 +489,15 @@ export function applyInstruction(site: Site, text: string): { site: Site; applie
   }
   if (!applied.length) next = site;
   return { site: next, applied };
+}
+
+// Only plain web links may become hrefs on a site (no javascript:, data: …).
+export function safeUrl(u: string | undefined | null): string | undefined {
+  if (!u) return undefined;
+  try {
+    const url = new URL(u.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }

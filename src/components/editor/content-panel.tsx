@@ -1,0 +1,200 @@
+import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Copy, LayoutTemplate, Image as ImageIcon, MessageSquareQuote, Megaphone, Phone, Plus, RefreshCw, Tag, Trash2, Users, Wrench, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { GalleryPicker, ImagePicker, type UploadImage } from "@/components/image-picker";
+import { safeUrl, type Review, type Section, type SectionType, type Site } from "@/lib/site";
+import { HERO_LABELS, REVIEWS_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
+import { artDataUri } from "@/lib/design/art";
+import { HERO_THUMBS, REVIEWS_THUMBS, SERVICES_THUMBS, ThumbPicker } from "./layout-thumbs";
+
+type Update = (fn: (s: Site) => Site) => void;
+
+export const SECTION_INFO: Record<SectionType, { label: string; text: string; icon: typeof Plus }> = {
+  hero: { label: "Topsektion", text: "Stor overskrift og knap øverst", icon: LayoutTemplate },
+  services: { label: "Ydelser", text: "Hvad I tilbyder", icon: Wrench },
+  about: { label: "Om os", text: "Hvem I er, med billede", icon: Users },
+  gallery: { label: "Galleri", text: "Jeres egne billeder", icon: ImageIcon },
+  testimonials: { label: "Anmeldelser", text: "Hvad kunderne siger", icon: MessageSquareQuote },
+  pricing: { label: "Priser", text: "Pakker eller prisliste", icon: Tag },
+  cta: { label: "Opfordring", text: "Kort budskab med en knap", icon: Megaphone },
+  contact: { label: "Kontakt", text: "Formular og kontaktoplysninger", icon: Phone },
+};
+
+// The menu entry that belongs to a section ("Vis i menuen").
+export const SECTION_PAGE: Partial<Record<SectionType, string>> = { about: "Om os", services: "Ydelser", gallery: "Galleri", testimonials: "Udtalelser", pricing: "Priser", contact: "Kontakt" };
+
+export function SectionList({ site, onOpen, onMove, onAdd }: { site: Site; onOpen: (id: string) => void; onMove: (id: string, dir: -1 | 1) => void; onAdd: (t: SectionType) => void }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Klik på en sektion her eller direkte på siden for at redigere den.</p>
+      <ul className="space-y-1.5">
+        {site.sections.map((s, i) => {
+          const info = SECTION_INFO[s.type];
+          return (
+            <li key={s.id} className="group flex items-center gap-2 rounded-xl border border-border bg-card pr-1 transition hover:border-foreground/30">
+              <button type="button" onClick={() => onOpen(s.id)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
+                <info.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{info.label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{s.heading || info.text}</span>
+                </span>
+              </button>
+              <span className="flex opacity-60 transition group-hover:opacity-100">
+                <IconBtn label="Flyt op" disabled={i === 0} onClick={() => onMove(s.id, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
+                <IconBtn label="Flyt ned" disabled={i === site.sections.length - 1} onClick={() => onMove(s.id, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </li>
+          );
+        })}
+      </ul>
+      {adding ? (
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="mb-2 flex items-center justify-between text-sm font-semibold">Tilføj en sektion <IconBtn label="Luk" onClick={() => setAdding(false)}><X className="h-4 w-4" /></IconBtn></div>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(SECTION_INFO) as SectionType[]).map((t) => {
+              const info = SECTION_INFO[t];
+              return (
+                <button key={t} type="button" onClick={() => { onAdd(t); setAdding(false); }} className="rounded-lg border border-border p-2.5 text-left transition hover:border-primary hover:bg-primary/5">
+                  <info.icon className="h-4 w-4 text-primary" />
+                  <div className="mt-1.5 text-sm font-semibold">{info.label}</div>
+                  <div className="text-[11px] leading-snug text-muted-foreground">{info.text}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <Button variant="outline" className="w-full border-dashed" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Tilføj sektion</Button>
+      )}
+    </div>
+  );
+}
+
+interface EditorProps {
+  site: Site;
+  section: Section;
+  update: Update;
+  patch: (p: Partial<Section>) => void;
+  upload: UploadImage;
+  reviews?: Review[] | undefined;
+  reviewsLink?: ReactNode;
+  onBack: () => void;
+  onMove: (dir: -1 | 1) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onRewrite: () => void;
+  onOpenSettings: () => void;
+}
+
+export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, onOpenSettings }: EditorProps) {
+  const info = SECTION_INFO[section.type];
+  const pageTitle = SECTION_PAGE[section.type];
+  const page = pageTitle ? site.pages.find((p) => p.title === pageTitle) : undefined;
+  const index = site.sections.findIndex((s) => s.id === section.id);
+  const theme = (p: Partial<Site["theme"]>) => update((s) => ({ ...s, theme: { ...s.theme, ...p } }));
+  const setInMenu = (on: boolean) =>
+    update((s) => {
+      const exists = s.pages.some((p) => p.title === pageTitle);
+      return { ...s, pages: exists ? s.pages.map((p) => (p.title === pageTitle ? { ...p, enabled: on } : p)) : [...s.pages, { id: crypto.randomUUID().slice(0, 8), title: pageTitle!, enabled: on }] };
+    });
+  const items = section.items;
+  const isReviews = section.type === "testimonials";
+  const booking = safeUrl(site.business.bookingUrl);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <IconBtn label="Tilbage til alle sektioner" onClick={onBack}><ArrowLeft className="h-4 w-4" /></IconBtn>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs text-muted-foreground">Sektion {index + 1} af {site.sections.length}</div>
+          <h2 className="truncate font-display text-lg font-bold">{info.label}</h2>
+        </div>
+        <IconBtn label="Flyt op" disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" /></IconBtn>
+        <IconBtn label="Flyt ned" disabled={index === site.sections.length - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" /></IconBtn>
+      </div>
+
+      <Field label="Overskrift"><Input value={section.heading} onChange={(e) => patch({ heading: e.target.value })} /></Field>
+      <Field label="Tekst"><Textarea rows={4} value={section.body} onChange={(e) => patch({ body: e.target.value })} /></Field>
+      {section.ctaLabel !== undefined && (
+        <Field label="Tekst på knappen">
+          <Input value={section.ctaLabel} onChange={(e) => patch({ ctaLabel: e.target.value })} />
+          <p className="text-xs text-muted-foreground">
+            Knappen fører til {booking ? "jeres booking-link" : site.sections.some((s) => s.type === "contact") ? "kontaktformularen" : "jeres telefon"}.{" "}
+            <button type="button" className="font-semibold text-primary hover:underline" onClick={onOpenSettings}>{booking ? "Skift link" : "Tilføj booking-link"}</button>
+          </p>
+        </Field>
+      )}
+
+      {section.type === "gallery" ? (
+        <Field label="Billeder">
+          <GalleryPicker images={section.images ?? (section.image ? [section.image] : [])} onChange={(images) => patch({ images, image: "" })} upload={upload} />
+        </Field>
+      ) : section.image !== undefined && (
+        <Field label="Billede">
+          <ImagePicker value={section.image} fallback={artDataUri(site.theme.art, site.theme, `${site.theme.seed}|${section.type}|0`, 800, 450)} onChange={(image) => patch({ image })} upload={upload} />
+        </Field>
+      )}
+
+      {isReviews && reviews ? (
+        <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm">
+          <p>{reviews.length ? `${reviews.length} anmeldelser vises på siden.` : "Ingen anmeldelser endnu."} Du tilføjer, retter og skjuler dem under Anmeldelser.</p>
+          {reviewsLink}
+        </div>
+      ) : items && (
+        <Field label={isReviews ? "Anmeldelser" : section.type === "pricing" ? "Priser" : "Punkter"}>
+          <div className="space-y-2">
+            {items.map((it, i) => (
+              <div key={i} className="relative space-y-2 rounded-xl border border-border p-3">
+                <button type="button" aria-label="Fjern" onClick={() => patch({ items: items.filter((_, j) => j !== i) })} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                <Input value={it.title} placeholder={isReviews ? "Navn" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
+                <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+              </div>
+            ))}
+            <Button size="sm" variant="outline" onClick={() => patch({ items: [...items, isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" }] })}><Plus className="h-3.5 w-3.5" /> {isReviews ? "Tilføj anmeldelse" : "Tilføj punkt"}</Button>
+          </div>
+        </Field>
+      )}
+
+      {section.type === "hero" && (
+        <Field label="Udseende"><ThumbPicker value={site.theme.heroLayout} options={HERO_THUMBS} labels={HERO_LABELS} onChange={(v) => theme({ heroLayout: v })} /></Field>
+      )}
+      {section.type === "services" && (
+        <Field label="Udseende"><ThumbPicker value={site.theme.servicesLayout} options={SERVICES_THUMBS} labels={SERVICES_LABELS} onChange={(v) => theme({ servicesLayout: v })} /></Field>
+      )}
+      {isReviews && (
+        <Field label="Udseende"><ThumbPicker value={site.theme.reviewsLayout} options={REVIEWS_THUMBS} labels={REVIEWS_LABELS} onChange={(v) => theme({ reviewsLayout: v })} /></Field>
+      )}
+
+      {pageTitle && (
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
+          <span><span className="font-semibold">Vis i menuen</span><br /><span className="text-xs text-muted-foreground">Et link til sektionen i sidens topmenu.</span></span>
+          <Switch checked={page?.enabled ?? false} onCheckedChange={setInMenu} />
+        </label>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
+        <Button variant="outline" size="sm" onClick={onRewrite}><RefreshCw className="h-3.5 w-3.5" /> Skriv ny tekst</Button>
+        <Button variant="outline" size="sm" onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /> Kopiér</Button>
+        <Button variant="ghost" size="sm" className="col-span-2 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /> Slet sektionen</Button>
+      </div>
+    </div>
+  );
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
+}
+
+export function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-30">
+      {children}
+    </button>
+  );
+}

@@ -4,17 +4,21 @@ import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { Button } from "@/components/ui/button";
 import { portalGetSite, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
 
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
-  loader: ({ params }) => portalGetSite({ data: { id: params.siteId } }),
+  loader: async ({ params }) => {
+    const [data, config] = await Promise.all([portalGetSite({ data: { id: params.siteId } }), getPublicConfig()]);
+    return { ...data, plans: config.plans };
+  },
   head: () => ({ meta: [{ title: "Redigér hjemmeside – NemWeb" }] }),
   component: PortalEditor,
 });
 
 function PortalEditor() {
-  const { site, others, reviews } = Route.useLoaderData();
+  const { site, others, reviews, plans } = Route.useLoaderData();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
@@ -27,6 +31,7 @@ function PortalEditor() {
   return (
     <SiteEditor
       uploadImage={uploadImage}
+      plans={plans}
       reviews={reviews}
       reviewsLink={<Link to="/portal/anmeldelser" search={{ site: site.id }} className="font-semibold text-primary hover:underline">Gå til Anmeldelser</Link>}
       initial={site}

@@ -50,6 +50,13 @@ function Overview() {
         </div>
       )}
 
+      {d.unreadMessages > 0 && (
+        <Link to="/portal/henvendelser" className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-accent bg-accent/15 p-5 font-semibold hover:bg-accent/25">
+          <span>Du har {d.unreadMessages === 1 ? "en ny henvendelse" : `${d.unreadMessages} nye henvendelser`} fra din hjemmeside</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      )}
+
       <div className="mt-8 flex items-center justify-between gap-4">
         <h2 className="font-display text-xl">Mine hjemmesider</h2>
         <Button asChild variant="outline" size="sm"><Link to="/opret"><Plus className="h-4 w-4" /> Ny hjemmeside</Link></Button>

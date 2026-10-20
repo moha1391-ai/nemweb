@@ -46,7 +46,7 @@ export function PricingTable({ plans = PLANS }: { plans?: Plan[] }) {
           );
         })}
       </div>
-      <p className="mt-8 text-center text-[13px] text-muted-foreground">Priserne er illustrative. Betaling er endnu ikke aktiveret – du kan bygge og se din side gratis.</p>
+      <p className="mt-8 text-center text-[13px] text-muted-foreground">Betaling er endnu ikke aktiveret – du kan bygge og se din side gratis.</p>
     </div>
   );
 }

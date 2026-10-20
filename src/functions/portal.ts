@@ -9,6 +9,7 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { saveImage } from "@/server/media";
+import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
 import { createOwnedSite, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
@@ -48,6 +49,7 @@ export const portalOverview = createServerFn({ method: "GET" }).handler(async ()
   ]);
   const sub = subs[0];
   return {
+    unreadMessages: await unreadCount(user.id),
     welcome: settings["texts.portalWelcome"],
     supportEmail: settings["texts.supportEmail"],
     sites: sites.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug, status: s.status, updatedAt: iso(s.updatedAt)!, customDomain: s.customDomain })),
@@ -103,6 +105,29 @@ export const portalImportDrafts = createServerFn({ method: "POST" })
     }
     await audit({ ...actor(session), action: "site.drafts_imported", metadata: { count: ids.length } });
     return { ids };
+  });
+
+/* ---------- Contact form messages ---------- */
+
+export const portalMessages = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  return listMessages(user.id);
+});
+
+export const portalMarkMessagesRead = createServerFn({ method: "POST" })
+  .validator(z.object({ ids: z.array(z.string().uuid()).max(200) }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    // An admin looking in as the customer should not hide new messages from them.
+    if (!session.impersonator) await markMessagesRead(session.user.id, data.ids);
+    return { ok: true };
+  });
+
+export const portalDeleteMessage = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    return { ok: await deleteMessage(user.id, data.id) };
   });
 
 /* ---------- Reviews ---------- */

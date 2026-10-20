@@ -128,6 +128,24 @@ export const media = pgTable(
   (t) => [index("media_user_idx").on(t.userId)],
 );
 
+// Messages sent through the contact form on a published customer site.
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    contact: text("contact").notNull(),
+    message: text("message").notNull(),
+    ipHash: text("ip_hash"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("contact_messages_site_idx").on(t.siteId, t.createdAt)],
+);
+
 export const reviewSourceEnum = pgEnum("review_source", ["manual", "google"]);
 
 export const reviews = pgTable(

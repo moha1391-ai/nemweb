@@ -128,7 +128,7 @@ describe("generated content", () => {
   });
 
   it("lists what the customer must fill in before publishing", () => {
-    expect(missingContent(site).join(" ")).toMatch(/Udtalelser/);
+    expect(missingContent(site).join(" ")).toMatch(/Anmeldelser/);
   });
 
   it("uses generated graphics instead of a shared stock photo", () => {

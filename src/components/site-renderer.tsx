@@ -1,6 +1,6 @@
 import { Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
-import { reviewsFromItems, type Review, type Section, type Site } from "@/lib/site";
+import { reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
@@ -24,7 +24,10 @@ interface Ctx {
   pad: string;
   center: boolean;
   reviews: Review[];
+  onContact?: ContactHandler | undefined;
 }
+
+export type ContactHandler = (m: { name: string; contact: string; message: string; website: string; elapsedMs: number }) => Promise<{ ok: true } | { ok: false; error: string }>;
 
 // Cards on a surface-colored section use the page background so they stay visible.
 function cardStyle(t: Design, onSurface = false): CSSProperties {
@@ -47,7 +50,13 @@ export function SiteRenderer({
   compact,
   reviews,
   footerExtra,
+  onContact,
+  sectionTools,
 }: {
+  // Editor only: buttons shown on the selected section (move, copy, delete).
+  sectionTools?: ((s: Section, index: number) => ReactNode) | undefined;
+  // Public site only: sends the contact form. Without it the form is a preview.
+  onContact?: ContactHandler | undefined;
   site: Site;
   // Public site only: e.g. the "Cookieindstillinger" link.
   footerExtra?: ReactNode;
@@ -64,6 +73,7 @@ export function SiteRenderer({
     t,
     compact: !!compact,
     editing: !!onSelect,
+    onContact,
     reviews: reviews ?? reviewsFromItems(site.sections.find((x) => x.type === "testimonials")),
     center: t.align === "center",
     pad: compact
@@ -103,7 +113,7 @@ export function SiteRenderer({
       <Suspense fallback={null}>
         <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
       </Suspense>
-      <SiteHeader site={site} nav={nav} />
+      <SiteHeader site={site} nav={nav} links={actions(ctx)} />
       {sections.map((s, i) => (
         <div
           key={s.id}
@@ -118,6 +128,12 @@ export function SiteRenderer({
             <SectionView s={s} ctx={ctx} index={i} />
           </div>
           {s.type === "hero" && <FactsStrip ctx={ctx} />}
+          {onSelect && selectedId === s.id && sectionTools && (
+            // Counter-scaled, so the tools keep their size when the editor shrinks the page.
+            <div className="absolute right-3 top-3 z-30 origin-top-right" style={{ transform: "scale(calc(1 / var(--canvas-scale, 1)))" }} onClick={(e) => e.stopPropagation()}>
+              {sectionTools(s, i)}
+            </div>
+          )}
         </div>
       ))}
       <footer className="px-6 py-10 text-[13px] @3xl:px-12" style={{ borderTop: "1px solid color-mix(in srgb, var(--s-fg) 10%, transparent)" }}>
@@ -244,6 +260,17 @@ function ReviewCarousel({ s, ctx, summary }: { s: Section; ctx: Ctx; summary: Re
   );
 }
 
+// Where the site's buttons lead. In the editor they stay inert, so a click selects the
+// section instead of leaving the editor.
+function actions(ctx: Ctx) {
+  if (ctx.editing) return { main: undefined, phone: undefined };
+  const b = ctx.site.business;
+  const booking = safeUrl(b.bookingUrl);
+  const hasContact = ctx.site.sections.some((s) => s.type === "contact");
+  const phone = b.phone ? `tel:${b.phone.replace(/[^\d+]/g, "")}` : undefined;
+  return { main: booking ?? (hasContact ? "#s-contact" : phone), phone };
+}
+
 const PAGE_SECTION: Record<string, Section["type"]> = {
   "Om os": "about",
   Ydelser: "services",
@@ -262,7 +289,7 @@ function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
   e.currentTarget.closest(".site-root")?.querySelector(`#${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function SiteHeader({ site, nav }: { site: Site; nav: NavItem[] }) {
+function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions> }) {
   const [open, setOpen] = useState(false);
   const line = "color-mix(in srgb, var(--s-fg) 8%, transparent)";
   return (
@@ -275,7 +302,7 @@ function SiteHeader({ site, nav }: { site: Site; nav: NavItem[] }) {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <span className="hidden @md:inline-flex"><Btn small>{site.business.phone ? <><Phone className="h-3.5 w-3.5" />{site.business.phone}</> : "Kontakt"}</Btn></span>
+          <span className="hidden @md:inline-flex"><Btn small href={site.business.phone ? links.phone : links.main}>{site.business.phone ? <><Phone className="h-3.5 w-3.5" />{site.business.phone}</> : "Kontakt"}</Btn></span>
           {nav.length > 0 && (
             <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
               {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -289,7 +316,7 @@ function SiteHeader({ site, nav }: { site: Site; nav: NavItem[] }) {
             <a key={p.id} href={`#${p.target}`} onClick={(e) => { jump(e, p.target); setOpen(false); }} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
           ))}
           {site.business.phone && (
-            <a href={`tel:${site.business.phone.replace(/\s/g, "")}`} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
+            <a href={links.phone ?? "#"} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
               <Phone className="h-4 w-4" /> Ring {site.business.phone}
             </a>
           )}
@@ -309,15 +336,24 @@ function isEmptyPublic(s: Section, ctx: Ctx) {
   return s.type === "testimonials" && !ctx.reviews.length;
 }
 
-function Btn({ children, small, variant = "solid" }: { children: ReactNode; small?: boolean; variant?: "solid" | "inverse" | "outline" | "outline-light" }) {
+function Btn({ children, small, variant = "solid", href }: { children: ReactNode; small?: boolean; variant?: "solid" | "inverse" | "outline" | "outline-light"; href?: string | undefined }) {
   const style: CSSProperties = {
     solid: { background: "var(--s-primary)", color: "var(--s-on-primary)" },
     inverse: { background: "var(--s-on-primary)", color: "var(--s-primary)" },
     outline: { border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" },
     "outline-light": { border: "1px solid rgb(255 255 255 / .6)", color: "#fff" },
   }[variant];
+  const cls = `inline-flex items-center gap-2 rounded-[var(--s-btn-radius)] font-semibold ${small ? "px-4 py-2 text-[13px]" : "px-6 py-3 text-[15px]"}`;
+  if (href) {
+    const external = /^https?:/.test(href);
+    return (
+      <a href={href} className={`${cls} transition hover:brightness-110`} style={style} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <span className={`inline-flex items-center gap-2 rounded-[var(--s-btn-radius)] font-semibold ${small ? "px-4 py-2 text-[13px]" : "px-6 py-3 text-[15px]"}`} style={style}>
+    <span className={cls} style={style}>
       {children}
     </span>
   );
@@ -441,14 +477,14 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
           <div className="rounded-[var(--s-radius)] p-10 @3xl:p-16" style={{ background: "var(--s-accent2)", color: "var(--s-on-accent2)" }}>
             <h2 className="s-head max-w-2xl text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
             <p className="mt-4 max-w-lg opacity-85">{s.body}</p>
-            {s.ctaLabel && <div className="mt-8"><Btn>{s.ctaLabel}</Btn></div>}
+            {s.ctaLabel && <div className="mt-8"><Btn href={actions(ctx).main}>{s.ctaLabel}</Btn></div>}
           </div>
         </section>
       ) : (
         <section className={`${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
           <h2 className={`s-head mx-auto max-w-3xl text-4xl leading-[1.05] @3xl:text-6xl ${reveal}`}>{s.heading}</h2>
           <p className="mx-auto mt-5 max-w-lg text-lg opacity-85">{s.body}</p>
-          {s.ctaLabel && <div className="mt-9"><Btn variant="inverse">{s.ctaLabel}</Btn></div>}
+          {s.ctaLabel && <div className="mt-9"><Btn variant="inverse" href={actions(ctx).main}>{s.ctaLabel}</Btn></div>}
         </section>
       );
     case "contact":
@@ -459,28 +495,71 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
             <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
             <p className="mt-4 opacity-70">{s.body}</p>
             <ul className="mt-8 space-y-4 text-lg">
-              {ctx.site.business.phone && <li className="flex items-center gap-3"><Phone className="h-4 w-4 opacity-60" />{ctx.site.business.phone}</li>}
-              {ctx.site.business.email && <li className="flex items-center gap-3"><Mail className="h-4 w-4 opacity-60" />{ctx.site.business.email}</li>}
+              {ctx.site.business.phone && <li className="flex items-center gap-3"><Phone className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.phone : <a href={actions(ctx).phone} className="hover:underline">{ctx.site.business.phone}</a>}</li>}
+              {ctx.site.business.email && <li className="flex items-center gap-3"><Mail className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.email : <a href={`mailto:${ctx.site.business.email}`} className="hover:underline">{ctx.site.business.email}</a>}</li>}
               {ctx.site.business.location && <li className="flex items-center gap-3"><MapPin className="h-4 w-4 opacity-60" />{ctx.site.business.location}</li>}
             </ul>
           </div>
-          <div className="space-y-3 rounded-[var(--s-radius)] p-7" style={cardStyle(t)}>
-            {["Navn", "Telefon eller e-mail", "Besked"].map((f) => (
-              <div key={f} className={`border px-4 py-3 text-sm opacity-60 ${f === "Besked" ? "h-28 rounded-[min(var(--s-radius),14px)]" : "rounded-[min(var(--s-radius),12px)]"}`} style={{ borderColor: "color-mix(in srgb, currentColor 20%, transparent)", background: "var(--s-bg)", color: "var(--s-fg)" }}>{f}</div>
-            ))}
-            <Btn>Send besked</Btn>
-          </div>
+          <ContactForm ctx={ctx} />
         </section>
       );
   }
+}
+
+function ContactForm({ ctx }: { ctx: Ctx }) {
+  const opened = useRef(Date.now());
+  const [state, setState] = useState<{ status: "idle" | "sending" | "sent" | "error"; error?: string }>({ status: "idle" });
+  const field = "w-full border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[var(--s-primary)]";
+  const fieldStyle = { borderColor: "color-mix(in srgb, currentColor 20%, transparent)", background: "var(--s-bg)", color: "var(--s-fg)" } as CSSProperties;
+  const live = !!ctx.onContact && !ctx.editing;
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!ctx.onContact) return;
+    const f = new FormData(e.currentTarget);
+    setState({ status: "sending" });
+    const res = await ctx.onContact({
+      name: String(f.get("name") ?? ""),
+      contact: String(f.get("contact") ?? ""),
+      message: String(f.get("message") ?? ""),
+      website: String(f.get("website") ?? ""),
+      elapsedMs: Date.now() - opened.current,
+    }).catch(() => ({ ok: false as const, error: "Beskeden kunne ikke sendes. Prøv igen, eller ring til os." }));
+    setState(res.ok ? { status: "sent" } : { status: "error", error: res.error });
+  };
+  if (state.status === "sent")
+    return (
+      <div className="grid place-items-center rounded-[var(--s-radius)] p-10 text-center" style={cardStyle(ctx.t)} role="status">
+        <div>
+          <p className="s-head text-2xl">Tak for din besked!</p>
+          <p className="mt-2 opacity-70">Vi vender tilbage hurtigst muligt.</p>
+        </div>
+      </div>
+    );
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-[var(--s-radius)] p-7" style={cardStyle(ctx.t)} aria-label="Kontaktformular">
+      <input name="name" required maxLength={120} placeholder="Navn" aria-label="Navn" autoComplete="name" disabled={!live} className={`${field} rounded-[min(var(--s-radius),12px)]`} style={fieldStyle} />
+      <input name="contact" required maxLength={200} placeholder="Telefon eller e-mail" aria-label="Telefon eller e-mail" autoComplete="email" disabled={!live} className={`${field} rounded-[min(var(--s-radius),12px)]`} style={fieldStyle} />
+      <textarea name="message" required maxLength={5000} rows={4} placeholder="Besked" aria-label="Besked" disabled={!live} className={`${field} rounded-[min(var(--s-radius),14px)]`} style={fieldStyle} />
+      {/* Honeypot: invisible to people, tempting for bots. */}
+      <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 opacity-0" />
+      {state.status === "error" && <p className="text-sm" role="alert" style={{ color: "#b42318" }}>{state.error}</p>}
+      {live ? (
+        <button type="submit" disabled={state.status === "sending"} className="inline-flex items-center gap-2 rounded-[var(--s-btn-radius)] px-6 py-3 text-[15px] font-semibold transition hover:brightness-110 disabled:opacity-60" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
+          {state.status === "sending" ? "Sender…" : "Send besked"}
+        </button>
+      ) : (
+        <Btn>Send besked</Btn>
+      )}
+    </form>
+  );
 }
 
 function HeroActions({ s, ctx, light, center }: { s: Section; ctx: Ctx; light?: boolean; center?: boolean }) {
   const phone = ctx.site.business.phone;
   return (
     <div className={`mt-9 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
-      {s.ctaLabel && <Btn>{s.ctaLabel}</Btn>}
-      <Btn variant={light ? "outline-light" : "outline"}>{phone ? <><Phone className="h-4 w-4" />Ring {phone}</> : <>Se ydelser <ChevronRight className="h-4 w-4" /></>}</Btn>
+      {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
+      <Btn variant={light ? "outline-light" : "outline"} href={phone ? actions(ctx).phone : ctx.editing ? undefined : "#s-services"}>{phone ? <><Phone className="h-4 w-4" />Ring {phone}</> : <>Se ydelser <ChevronRight className="h-4 w-4" /></>}</Btn>
     </div>
   );
 }

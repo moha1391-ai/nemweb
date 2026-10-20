@@ -42,6 +42,7 @@ import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websit
 import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
 import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/anmeldelser'
+import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/henvendelser'
 import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
 import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
@@ -211,6 +212,11 @@ const PortalAppAnmeldelserRoute = PortalAppAnmeldelserRouteImport.update({
   path: '/anmeldelser',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppHenvendelserRoute = PortalAppHenvendelserRouteImport.update({
+  id: '/henvendelser',
+  path: '/henvendelser',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const PortalAppProfilRoute = PortalAppProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/': typeof AdminAppIndexRoute
@@ -305,6 +312,7 @@ export interface FileRoutesByTo {
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
@@ -344,6 +352,7 @@ export interface FileRoutesById {
   '/admin/_app/websites': typeof AdminAppWebsitesRoute
   '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
   '/portal/_app/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/_app/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/_app/profil': typeof PortalAppProfilRoute
   '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
   '/admin/_app/': typeof AdminAppIndexRoute
@@ -384,6 +393,7 @@ export interface FileRouteTypes {
     | '/admin/websites'
     | '/portal/abonnement'
     | '/portal/anmeldelser'
+    | '/portal/henvendelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/admin/'
@@ -422,6 +432,7 @@ export interface FileRouteTypes {
     | '/admin/websites'
     | '/portal/abonnement'
     | '/portal/anmeldelser'
+    | '/portal/henvendelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/admin/kunder/$id'
@@ -460,6 +471,7 @@ export interface FileRouteTypes {
     | '/admin/_app/websites'
     | '/portal/_app/abonnement'
     | '/portal/_app/anmeldelser'
+    | '/portal/_app/henvendelser'
     | '/portal/_app/profil'
     | '/portal/_app/tilkoeb'
     | '/admin/_app/'
@@ -717,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppAnmeldelserRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/henvendelser': {
+      id: '/portal/_app/henvendelser'
+      path: '/henvendelser'
+      fullPath: '/portal/henvendelser'
+      preLoaderRoute: typeof PortalAppHenvendelserRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/portal/_app/profil': {
       id: '/portal/_app/profil'
       path: '/profil'
@@ -804,6 +823,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 interface PortalAppRouteRouteChildren {
   PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
   PortalAppAnmeldelserRoute: typeof PortalAppAnmeldelserRoute
+  PortalAppHenvendelserRoute: typeof PortalAppHenvendelserRoute
   PortalAppProfilRoute: typeof PortalAppProfilRoute
   PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
@@ -813,6 +833,7 @@ interface PortalAppRouteRouteChildren {
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppAbonnementRoute: PortalAppAbonnementRoute,
   PortalAppAnmeldelserRoute: PortalAppAnmeldelserRoute,
+  PortalAppHenvendelserRoute: PortalAppHenvendelserRoute,
   PortalAppProfilRoute: PortalAppProfilRoute,
   PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
