@@ -246,6 +246,71 @@ export async function signupCustomer(input: { email: string; password: string; n
   return { ok: true };
 }
 
+/* ---------- Account from the wizard ----------
+ * The wizard asks for name and e-mail before it shows any proposals. A new e-mail gets
+ * a customer account without a password and is logged in straight away, so the site is
+ * saved on the account; the mail holds a link to choose a password (which also proves
+ * the address). An e-mail that already has an account is never logged in: that would
+ * let anyone take over an account by typing its address. Both cases look the same to
+ * the visitor, so the form cannot be used to find out who is a customer. */
+
+export const WIZARD_SIGNUPS_PER_HOUR = 5;
+const WIZARD_LINK_TTL_MS = 7 * 24 * 3600_000;
+
+export async function startWizardAccount(
+  input: { name: string; email: string; phone: string; company: string },
+  req: RequestInfo,
+): Promise<{ ok: true; token: string | null } | { ok: false; error: string }> {
+  const db = await getDb();
+  const email = normEmail(input.email);
+  if (req.ip) {
+    const [recent] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "portal.wizard_signup"), eq(schema.auditLog.ip, req.ip), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
+    if ((recent?.n ?? 0) >= WIZARD_SIGNUPS_PER_HOUR) return { ok: false, error: "Der er oprettet mange sider herfra. Prøv igen om lidt." };
+  }
+  const [existing] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
+  if (existing) {
+    if (existing.role === "customer" && !existing.disabledAt) {
+      const url = portalUrl("/login");
+      await sendEmail({
+        to: existing.email,
+        subject: "Log ind for at gemme din nye hjemmeside",
+        template: "wizard_existing",
+        text: `Hej${existing.name ? ` ${existing.name}` : ""}\n\nDu har allerede en konto hos NemWeb. Log ind, så gemmer vi din nye hjemmeside på kontoen: ${url}`,
+        html: layout("Log ind for at gemme din nye hjemmeside", [`Hej${existing.name ? ` ${existing.name}` : ""}`, "Du har allerede en konto hos NemWeb. Log ind, så gemmer vi din nye hjemmeside på kontoen."], { label: "Log ind", url }),
+      });
+    }
+    await audit({ actorId: null, actorRole: null, action: "portal.wizard_signup", ip: req.ip, metadata: { existing: true } });
+    return { ok: true, token: null };
+  }
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      email,
+      name: input.name.trim() || null,
+      phone: input.phone.trim() || null,
+      company: input.company.trim() || null,
+      // No password yet: nobody can log in with it until one is chosen via the mail.
+      passwordHash: await hashPassword(newToken()),
+      role: "customer",
+    })
+    .returning();
+  const link = await issueToken(user!.id, "reset_password", WIZARD_LINK_TTL_MS);
+  const url = portalUrl(`/nyt-kodeord?token=${encodeURIComponent(link)}`);
+  const first = input.name.trim().split(" ")[0] ?? "";
+  await sendEmail({
+    to: email,
+    subject: "Din hjemmeside er gemt – vælg et kodeord",
+    template: "wizard_welcome",
+    text: `Hej ${first}\n\nDin nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den: ${url}\n\nLinket virker i 7 dage.`,
+    html: layout("Din hjemmeside er gemt", [`Hej ${first}`, "Din nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den.", "Linket virker i 7 dage."], { label: "Vælg kodeord", url }),
+  });
+  await audit({ actorId: user!.id, actorRole: "customer", action: "portal.wizard_signup", ip: req.ip });
+  return { ok: true, token: await createSession(user!.id, "portal", req) };
+}
+
 export async function resendVerification(email: string) {
   const db = await getDb();
   const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normEmail(email)}`);

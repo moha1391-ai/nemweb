@@ -212,7 +212,7 @@ export function SiteEditor({ initial, save, others, back, uploadImage = draftUpl
           <SectionList site={site} onOpen={select} onMove={move} onAdd={add} />
         ))}
       {tab === "design" && <DesignPanel site={site} update={update} input={input} others={others} />}
-      {tab === "settings" && <SettingsPanel site={site} update={update} />}
+      {tab === "settings" && <SettingsPanel site={site} update={update} upload={uploadImage} />}
     </>
   );
 

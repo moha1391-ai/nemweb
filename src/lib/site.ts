@@ -49,6 +49,37 @@ export interface Review {
   source: "manual" | "google";
 }
 
+/* ---------- Opening hours ---------- */
+
+// Monday first, as Danes read a week.
+export const WEEKDAYS = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"];
+export interface DayHours {
+  closed: boolean;
+  open: string;
+  close: string;
+}
+export type OpeningHours = DayHours[];
+
+export const DEFAULT_HOURS: OpeningHours = WEEKDAYS.map((_, i) =>
+  i < 5 ? { closed: false, open: "09:00", close: "17:30" } : i === 5 ? { closed: false, open: "10:00", close: "14:00" } : { closed: true, open: "10:00", close: "14:00" },
+);
+
+// "Man–fre 09:00–17:30 · Lør 10:00–14:00 · Søn lukket": consecutive days with the same hours are grouped.
+export function hoursSummary(h: OpeningHours): { days: string; time: string }[] {
+  const short = WEEKDAYS.map((d) => d.slice(0, 3).toLowerCase());
+  const key = (d: DayHours) => (d.closed ? "lukket" : `${d.open}–${d.close}`);
+  const out: { days: string; time: string }[] = [];
+  let start = 0;
+  for (let i = 1; i <= 7; i++) {
+    if (i === 7 || key(h[i]!) !== key(h[start]!)) {
+      const days = i - 1 === start ? short[start]! : `${short[start]}–${short[i - 1]}`;
+      out.push({ days: days.charAt(0).toUpperCase() + days.slice(1), time: key(h[start]!) });
+      start = i;
+    }
+  }
+  return out;
+}
+
 export function reviewsFromItems(s: Section | undefined): Review[] {
   return (s?.items ?? []).map((it, i) => ({ id: `item-${i}`, author: it.title, text: it.text, rating: 5, source: "manual" }));
 }
@@ -74,6 +105,13 @@ export interface Business {
   googlePlaceId?: string | undefined;
   // Link to the business's own booking system (Planway, Fresha, DinnerBooking …).
   bookingUrl?: string | undefined;
+  // The customer's own logo (uploaded image URL); without it the name is shown.
+  logo?: string | undefined;
+  // A place customers can visit (shop, salon, restaurant), with opening hours.
+  address?: string | undefined;
+  hours?: OpeningHours | undefined;
+  // "Anden virksomhed": what they actually do, in their own words.
+  trade?: string | undefined;
 }
 
 export interface Site {
@@ -283,6 +321,12 @@ export const slugify = (s: string) =>
 export interface WizardData {
   business: Business;
   goals: string[];
+  // What the business offers, picked in the wizard (becomes the services section).
+  specialties?: SectionItem[] | undefined;
+  // The customer's own photos: first is the top image, second "Om os", the rest the gallery.
+  images?: string[] | undefined;
+  // What visitors should do: get in touch, book, or ask for a quote.
+  cta?: "contact" | "booking" | "quote" | undefined;
   persona: Persona;
   mode: "any" | "light" | "dark";
   primary: string;
@@ -302,8 +346,9 @@ export function generateSections(d: WizardData, seed = d.business.name, override
   const tagline = createRng(`${seed}|tagline`).pick(t.taglines);
   const b = d.business;
   const loc = b.location || "dit område";
-  const wantsQuote = d.goals.includes("Modtage tilbudsforespørgsler");
-  const wantsBooking = d.goals.includes("Online booking");
+  const wantsQuote = d.cta ? d.cta === "quote" : d.goals.includes("Modtage tilbudsforespørgsler");
+  const wantsBooking = d.cta ? d.cta === "booking" : d.goals.includes("Online booking");
+  const images = d.images ?? [];
   const cta = wantsBooking ? "Book tid" : wantsQuote ? "Få et uforpligtende tilbud" : "Kontakt os";
   const s: Section[] = [
     {
@@ -312,7 +357,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       heading: tagline,
       body: b.description || `Vi hjælper ${d.audience || "kunder"} i ${loc} med kvalitet, ærlige priser og personlig service.`,
       // Empty image = generated graphics in the site's own style; the customer can upload a photo.
-      image: "",
+      image: images[0] ?? "",
       ctaLabel: cta,
     },
     {
@@ -320,17 +365,17 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       type: "services",
       heading: "Det hjælper vi med",
       body: `Udvalgte ydelser fra ${b.name}.`,
-      items: t.services.map((x) => ({ ...x })),
+      items: (d.specialties?.length ? d.specialties : t.services).map((x) => ({ ...x })),
     },
     {
       id: uid(),
       type: "about",
       heading: `Om ${b.name}`,
       body: `${b.name} er en lokal virksomhed med base i ${loc}. Vi går op i ordentligt arbejde, klar kommunikation og at overholde aftaler. ${d.audience ? `Vores kunder er typisk ${d.audience.toLowerCase()}.` : ""}`.trim(),
-      image: "",
+      image: images[1] ?? "",
     },
   ];
-  if (d.pages.includes("Galleri")) s.push({ id: uid(), type: "gallery", heading: "Udvalgte projekter", body: "Et lille udsnit af vores arbejde.", image: "" });
+  if (d.pages.includes("Galleri")) s.push({ id: uid(), type: "gallery", heading: "Udvalgte projekter", body: "Et lille udsnit af vores arbejde.", image: "", images: images.slice(2) });
   if (d.pages.includes("Udtalelser"))
     s.push({
       id: uid(),

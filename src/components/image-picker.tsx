@@ -52,10 +52,10 @@ export function ImagePicker({ value, fallback, onChange, upload }: { value: stri
   const { busy, run } = useUploader(upload);
   return (
     <div className="space-y-2">
-      <img src={value || fallback} alt="" className="aspect-video w-full rounded-md object-cover" />
-      <p className="text-xs text-muted-foreground">{value ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>
+      {(value || fallback) && <img src={value || fallback} alt="" className={`aspect-video w-full rounded-md ${fallback ? "object-cover" : "bg-secondary object-contain p-4"}`} />}
+      {fallback && <p className="text-xs text-muted-foreground">{value ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>}
       <DropZone busy={busy} label={value ? "Skift billede" : "Upload billede"} onFiles={(f) => f[0] && run([f[0]], onChange)} />
-      {value && <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => onChange("")}>Brug genereret grafik i stedet</button>}
+      {value && <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => onChange("")}>{fallback ? "Brug genereret grafik i stedet" : "Fjern"}</button>}
     </div>
   );
 }

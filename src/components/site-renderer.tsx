@@ -1,6 +1,6 @@
-import { Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
-import { reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import { hoursSummary, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
@@ -138,7 +138,7 @@ export function SiteRenderer({
       ))}
       <footer className="px-6 py-10 text-[13px] @3xl:px-12" style={{ borderTop: "1px solid color-mix(in srgb, var(--s-fg) 10%, transparent)" }}>
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <span className="s-head text-lg">{site.business.name}</span>
+          <BrandMark site={site} className="text-lg" height="h-8" />
           <span className="opacity-60">{[site.business.location, site.business.phone, site.business.email].filter(Boolean).join(" · ")}</span>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -271,6 +271,12 @@ function actions(ctx: Ctx) {
   return { main: booking ?? (hasContact ? "#s-contact" : phone), phone };
 }
 
+// The business's own logo when it has one, otherwise its name in the site's heading font.
+function BrandMark({ site, className, height }: { site: Site; className: string; height: string }) {
+  const logo = site.business.logo;
+  return logo ? <img src={logo} alt={site.business.name} className={`${height} w-auto max-w-[200px] object-contain`} /> : <span className={`s-head ${className}`}>{site.business.name}</span>;
+}
+
 const PAGE_SECTION: Record<string, Section["type"]> = {
   "Om os": "about",
   Ydelser: "services",
@@ -295,7 +301,7 @@ function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: R
   return (
     <header className="sticky top-0 z-20 border-b backdrop-blur-xl" style={{ background: "color-mix(in srgb, var(--s-bg) 88%, transparent)", borderColor: line }}>
       <div className="flex items-center justify-between gap-4 px-6 py-3.5 @3xl:px-12">
-        <span className="s-head text-[1.15rem]">{site.business.name}</span>
+        <BrandMark site={site} className="text-[1.15rem]" height="h-9" />
         <nav className="hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex">
           {nav.map((p) => (
             <a key={p.id} href={`#${p.target}`} onClick={(e) => jump(e, p.target)} className="hover:opacity-100">{p.title}</a>
@@ -497,7 +503,27 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
             <ul className="mt-8 space-y-4 text-lg">
               {ctx.site.business.phone && <li className="flex items-center gap-3"><Phone className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.phone : <a href={actions(ctx).phone} className="hover:underline">{ctx.site.business.phone}</a>}</li>}
               {ctx.site.business.email && <li className="flex items-center gap-3"><Mail className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.email : <a href={`mailto:${ctx.site.business.email}`} className="hover:underline">{ctx.site.business.email}</a>}</li>}
-              {ctx.site.business.location && <li className="flex items-center gap-3"><MapPin className="h-4 w-4 opacity-60" />{ctx.site.business.location}</li>}
+              {(ctx.site.business.address || ctx.site.business.location) && (
+                <li className="flex items-start gap-3">
+                  <MapPin className="mt-1.5 h-4 w-4 shrink-0 opacity-60" />
+                  <span>
+                    {ctx.site.business.address || ctx.site.business.location}
+                    {ctx.site.business.address && !ctx.editing && (
+                      <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ctx.site.business.name}, ${ctx.site.business.address}`)}`} target="_blank" rel="noopener" className="block text-sm font-semibold underline opacity-80">Find vej</a>
+                    )}
+                  </span>
+                </li>
+              )}
+              {ctx.site.business.hours && (
+                <li className="flex items-start gap-3">
+                  <Clock className="mt-1.5 h-4 w-4 shrink-0 opacity-60" />
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 text-base">
+                    {hoursSummary(ctx.site.business.hours).map((r) => (
+                      <Fragment key={r.days}><dt className="opacity-70">{r.days}</dt><dd>{r.time}</dd></Fragment>
+                    ))}
+                  </dl>
+                </li>
+              )}
             </ul>
           </div>
           <ContactForm ctx={ctx} />

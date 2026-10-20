@@ -1,6 +1,9 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { safeUrl, type Site } from "@/lib/site";
+import { Switch } from "@/components/ui/switch";
+import { HoursEditor } from "@/components/hours-editor";
+import { ImagePicker, type UploadImage } from "@/components/image-picker";
+import { DEFAULT_HOURS, safeUrl, type Site } from "@/lib/site";
 import { Field } from "./content-panel";
 
 type Update = (fn: (s: Site) => Site) => void;
@@ -19,7 +22,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 
 const Count = ({ n, max }: { n: number; max: number }) => <div className={`text-right text-xs ${n > max ? "text-destructive" : "text-muted-foreground"}`}>{n}/{max}</div>;
 
-export function SettingsPanel({ site, update }: { site: Site; update: Update }) {
+export function SettingsPanel({ site, update, upload }: { site: Site; update: Update; upload: UploadImage }) {
   const b = site.business;
   const setB = (patch: Partial<Site["business"]>) => update((s) => ({ ...s, business: { ...s.business, ...patch } }));
   const setSeo = (patch: Partial<Site["seo"]>) => update((s) => ({ ...s, seo: { ...s.seo, ...patch } }));
@@ -34,6 +37,23 @@ export function SettingsPanel({ site, update }: { site: Site; update: Update }) 
           <p className="text-xs text-muted-foreground">Beskeder fra kontaktformularen sendes hertil{b.email ? "" : " (ellers til din login-mail)"}.</p>
         </Field>
         <Field label="By eller område"><Input value={b.location} onChange={(e) => setB({ location: e.target.value })} /></Field>
+      </Group>
+
+      <Group title="Logo" hint="Vises i toppen og bunden af siden. Uden logo skrives navnet i sidens skrift.">
+        <ImagePicker value={b.logo ?? ""} fallback="" onChange={(url) => setB({ logo: url || undefined })} upload={upload} />
+      </Group>
+
+      <Group title="Butik eller salon" hint="Har I et sted, kunderne kan besøge? Så vises adresse, “Find vej” og åbningstider.">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          Kunderne kan besøge os
+          <Switch checked={!!b.hours || !!b.address} onCheckedChange={(on) => setB(on ? { hours: b.hours ?? DEFAULT_HOURS } : { hours: undefined, address: undefined })} />
+        </label>
+        {(b.hours || b.address !== undefined) && (
+          <>
+            <Field label="Adresse"><Input value={b.address ?? ""} placeholder="Fx Storegade 10, 8700 Horsens" onChange={(e) => setB({ address: e.target.value })} /></Field>
+            <Field label="Åbningstider"><HoursEditor value={b.hours ?? DEFAULT_HOURS} onChange={(h) => setB({ hours: h })} /></Field>
+          </>
+        )}
       </Group>
 
       <Group title="Booking" hint="Har I et bookingsystem? Så fører knapperne som “Book tid” og “Book bord” direkte dertil.">

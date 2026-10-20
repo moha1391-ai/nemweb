@@ -16,6 +16,7 @@ import {
   signupCustomer,
   verifyEmail,
   type User,
+  startWizardAccount,
 } from "@/server/auth/service";
 import { newTotpSecret, totpUri, verifyTotp } from "@/server/auth/totp";
 import { clearSessionCookie, requestInfo, requireAdmin, requireCustomer, sessionToken, setSessionCookie } from "@/server/request";
@@ -152,4 +153,21 @@ export const changePasswordFn = createServerFn({ method: "POST" })
     const { user, impersonator } = await requireCustomer();
     if (impersonator) return { ok: false as const, error: "Kodeordet kan ikke ændres, mens du er logget ind som kunden." };
     return changePassword(user, data.current, data.next, sessionToken("portal"));
+  });
+
+// Last step of the wizard: name and e-mail before any proposals are shown.
+export const wizardSignup = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      name: z.string().trim().min(1, "Skriv dit navn.").max(120),
+      email,
+      phone: z.string().trim().max(30),
+      company: z.string().trim().max(120),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const res = await startWizardAccount(data, requestInfo());
+    if (!res.ok) return res;
+    if (res.token) setSessionCookie("portal", res.token);
+    return { ok: true as const };
   });

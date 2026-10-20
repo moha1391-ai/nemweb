@@ -10,6 +10,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     // Database tests start an embedded Postgres and hash passwords with argon2id.
     testTimeout: 30_000,
+    hookTimeout: 30_000,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {

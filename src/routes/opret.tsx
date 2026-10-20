@@ -1,19 +1,23 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, FileText, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { Logo } from "@/components/marketing-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
-import { GOALS, INDUSTRIES, PAGE_OPTIONS, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type WizardData } from "@/lib/site";
-import { NEUTRAL_PERSONA, PERSONA_AXES } from "@/lib/design/persona";
+import { DictateButton } from "@/components/dictate-button";
+import { HoursEditor } from "@/components/hours-editor";
+import { DEFAULT_HOURS, INDUSTRIES, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SectionItem, type Site, type WizardData } from "@/lib/site";
+import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
+import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
+import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
 import { getPublicConfig } from "@/functions/public";
-import { getCustomerMe } from "@/functions/auth";
-import { portalCreateSite } from "@/functions/portal";
+import { getCustomerMe, wizardSignup } from "@/functions/auth";
+import { portalCreateSite, portalUploadImage } from "@/functions/portal";
 import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -31,12 +35,19 @@ export const Route = createFileRoute("/opret")({
   component: Wizard,
 });
 
-const STEPS = ["Virksomhed", "Mål", "Udtryk", "Sider", "Byg"];
+// Same order as moneyweb's wizard: who you are, what you do, where, the look, then the
+// extras, and the e-mail last, before any proposal is shown.
+const STEPS = ["Velkommen", "Branche", "Virksomhed", "Områder", "Stil", "Sidste valg", "Funktioner", "Logo", "Billeder", "Kontakt", "Forslag"];
+const S = { welcome: 0, industry: 1, business: 2, areas: 3, style: 4, choice: 5, features: 6, logo: 7, photos: 8, gate: 9, proposals: 10 } as const;
+const REGIONS = ["Nordjylland", "Midtjylland", "Sønderjylland", "Fyn", "Sjælland", "Hovedstaden", "Lolland-Falster", "Bornholm", "Hele landet"];
 
 const EMPTY: WizardData = {
   // No preselected industry: a salon that skipped it got an electrician's texts.
   business: { name: "", industry: "" as IndustryId, description: "", location: "", phone: "", email: "", website: "" },
   goals: ["Få flere henvendelser"],
+  specialties: [],
+  images: [],
+  cta: "contact",
   persona: NEUTRAL_PERSONA,
   mode: "any",
   primary: "",
@@ -44,165 +55,655 @@ const EMPTY: WizardData = {
   pages: [],
 };
 
-const MODES: { id: WizardData["mode"]; label: string }[] = [
-  { id: "any", label: "Overrask mig" },
-  { id: "light", label: "Lys" },
-  { id: "dark", label: "Mørk" },
+const ICONS: Record<IndustryId, LucideIcon> = { elektriker: Zap, vvs: Droplets, restaurant: UtensilsCrossed, rengoering: Sparkles, skoenhed: Scissors, fitness: Dumbbell, konsulent: Briefcase, byggeri: Wrench, andet: Store };
+
+// Moods instead of abstract sliders: each sets the personality the designs are picked for.
+const P = (modern: number, playful: number, expressive: number, premium: number): Persona => ({ modern, playful, expressive, premium });
+const MOODS: { id: string; label: string; text: string; persona: Persona; mode: WizardData["mode"]; swatch: [string, string, string] }[] = [
+  { id: "rolig", label: "Rolig og klassisk", text: "Tidløs, luftig og troværdig", persona: P(0.3, 0.3, 0.3, 0.75), mode: "light", swatch: ["#f6f1ea", "#2b2620", "#9a7b4f"] },
+  { id: "moderne", label: "Moderne og enkel", text: "Rene linjer og meget luft", persona: P(0.85, 0.3, 0.4, 0.55), mode: "light", swatch: ["#ffffff", "#111111", "#1f4fd1"] },
+  { id: "venlig", label: "Varm og venlig", text: "Bløde former og lune farver", persona: P(0.5, 0.8, 0.5, 0.4), mode: "light", swatch: ["#fff4ea", "#3a2a20", "#e07a3f"] },
+  { id: "markant", label: "Markant og kreativ", text: "Stor typografi og kontraster", persona: P(0.85, 0.7, 0.95, 0.4), mode: "any", swatch: ["#f2f2ec", "#111111", "#e5342b"] },
+  { id: "eksklusiv", label: "Eksklusiv og mørk", text: "Elegant og stemningsfuld", persona: P(0.5, 0.2, 0.6, 0.95), mode: "dark", swatch: ["#16130f", "#f3ebdd", "#c8a25a"] },
+  { id: "overrask", label: "Overrask mig", text: "Vi vælger frit for jer", persona: NEUTRAL_PERSONA, mode: "any", swatch: ["#ffe9d6", "#2c1d14", "#7c3aed"] },
 ];
-const SWATCHES = ["", "#1f4fd1", "#2f8f6b", "#c2372f", "#d4651c", "#111111", "#b5615a", "#c8a25a"];
+const SWATCHES = ["#1f4fd1", "#2f8f6b", "#c2372f", "#d4651c", "#7c3aed", "#0f766e", "#b5615a", "#111111"];
+
+const FEATURES: { page: string; label: string; text: string; icon: LucideIcon; fixed?: boolean }[] = [
+  { page: "Forside", label: "Forside", text: "Topsektion med jeres budskab", icon: Building2, fixed: true },
+  { page: "Ydelser", label: "Ydelser", text: "Det, I tilbyder", icon: Wrench, fixed: true },
+  { page: "Om os", label: "Om os", text: "Hvem I er", icon: Users },
+  { page: "Kontakt", label: "Kontaktformular", text: "Beskeder direkte på mail", icon: Phone },
+  { page: "Galleri", label: "Galleri", text: "Jeres billeder", icon: ImageIcon },
+  { page: "Udtalelser", label: "Anmeldelser", text: "Hvad kunderne siger", icon: MessageSquareQuote },
+  { page: "Priser", label: "Priser", text: "Pakker eller prisliste", icon: Tag },
+];
+
+const MAX_IMAGES = { draft: 12, account: 20 };
+
+// "Storegade 10, 8700 Horsens" -> "Horsens", used in the site's texts.
+const cityFrom = (address: string) => /\b\d{4}\s+([A-Za-zÆØÅæøå .-]+)$/.exec(address.trim())?.[1]?.trim() ?? "";
 
 function Wizard() {
   const nav = useNavigate();
   const [step, setStep] = useState(0);
   const [d, setD] = useState<WizardData>(EMPTY);
+  const [owner, setOwner] = useState("");
+  const [regions, setRegions] = useState<string[]>([]);
+  const [visit, setVisit] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [account, setAccount] = useState(false);
+  const [logoColor, setLogoColor] = useState<string | null>(null);
+  const [mood, setMood] = useState("overrask");
 
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
       if (saved.data) setD({ ...EMPTY, ...saved.data, business: { ...EMPTY.business, ...saved.data.business }, persona: { ...NEUTRAL_PERSONA, ...saved.data.persona } });
+      if (typeof saved.visit === "boolean") setVisit(saved.visit);
+      if (typeof saved.mood === "string") setMood(saved.mood);
+      if (typeof saved.owner === "string") setOwner(saved.owner);
+      if (Array.isArray(saved.regions)) setRegions(saved.regions);
       // The proposals themselves are not saved; after a reload the customer lands on the
-      // step before, one click away from new proposals.
-      if (typeof saved.step === "number") setStep(Math.min(saved.step, 3));
+      // last step before them.
+      if (typeof saved.step === "number") setStep(Math.min(saved.step, S.gate));
     } catch {}
     setLoaded(true);
+    // Logged-in customers upload straight to their account; drafts keep images in the browser.
+    getCustomerMe().then((me) => setAccount(!!me)).catch(() => {});
   }, []);
   useEffect(() => {
-    if (loaded) localStorage.setItem(WIZARD_KEY, JSON.stringify({ step, data: d }));
-  }, [d, step, loaded]);
-
-  const setB = (k: keyof WizardData["business"], v: string) => setD((p) => ({ ...p, business: { ...p.business, [k]: v } }));
-  const toggle = (k: "goals" | "pages", v: string) => setD((p) => ({ ...p, [k]: p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v] }));
-
-  const next = () => {
-    setErr(null);
-    if (step === 0) {
-      if (!d.business.name.trim()) return setErr("Skriv virksomhedens navn.");
-      if (!d.business.industry) return setErr("Vælg jeres branche, så teksterne passer til jer.");
-      if (!d.business.location.trim()) return setErr("Skriv by eller område.");
-      if (!d.business.phone.trim() && !d.business.email.trim()) return setErr("Angiv mindst telefon eller e-mail.");
-      if (d.business.email && !/^\S+@\S+\.\S+$/.test(d.business.email)) return setErr("E-mailadressen ser forkert ud.");
+    if (!loaded) return;
+    try {
+      localStorage.setItem(WIZARD_KEY, JSON.stringify({ step: Math.min(step, S.gate), data: d, visit, mood, owner, regions }));
+    } catch {
+      toast.error("Browseren har ikke plads til flere billeder. Fjern nogle, eller fortsæt uden.");
     }
-    if (step === 1 && !d.goals.length) return setErr("Vælg mindst ét mål.");
-    if (step === 2 && !d.pages.length) setD((p) => ({ ...p, pages: recommendPages(p.business.industry, p.goals) }));
-    if (step === 3 && !d.pages.includes("Forside")) return setErr("Forsiden skal være med.");
-    setStep((s) => s + 1);
+  }, [d, step, visit, mood, owner, regions, loaded]);
+
+  const setB = <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => setD((p) => ({ ...p, business: { ...p.business, [k]: v } }));
+  const b = d.business;
+
+  const upload = async (file: File, kind: "logo" | "photo") => {
+    const { blob, width, height } = kind === "logo" ? await compressLogo(file) : await compressImage(file, account ? 1600 : 1000, account ? 0.82 : 0.72);
+    if (!account) return blobToDataUrl(blob);
+    const res = await portalUploadImage({ data: { data: await blobToBase64(blob), width, height } });
+    if (!res.ok) throw new Error(res.error);
+    return res.url;
   };
 
+  const go = (to: number) => { setErr(null); setStep(to); window.scrollTo({ top: 0 }); };
+  const next = () => {
+    setErr(null);
+    if (step === S.welcome && !owner.trim()) return setErr("Skriv dit navn.");
+    if (step === S.industry) {
+      if (!b.industry) return setErr("Vælg jeres branche, så teksterne passer til jer.");
+      if (b.industry === "andet" && !b.trade?.trim()) return setErr("Skriv kort, hvad I laver.");
+    }
+    if (step === S.business) {
+      if (!b.name.trim()) return setErr("Skriv virksomhedens navn.");
+      if (visit === null) return setErr("Fortæl, om kunderne kan besøge jer.");
+      if (visit && !b.address?.trim()) return setErr("Skriv adressen, så kunderne kan finde jer.");
+    }
+    if (step === S.areas && !regions.length && !b.location.trim()) return setErr("Vælg mindst ét område, eller skriv hvor I arbejder.");
+    // Pages follow the industry and goal until the customer changes them.
+    if (step === S.style && !d.pages.length) setD((p) => ({ ...p, pages: recommendPages(p.business.industry, p.goals) }));
+    // The e-mail is the last step; a logged-in customer goes straight to the proposals.
+    if (step === S.photos) return go(account ? S.proposals : S.gate);
+    go(step + 1);
+  };
+  const back = () => go(step === S.gate && !d.pages.length ? S.choice : Math.max(0, step - 1));
+  const skippable = step === S.features || step === S.logo || step === S.photos;
+
+  // What goes into the site: goals follow the chosen call to action, and enough photos get a gallery.
+  const finalData = useMemo<WizardData>(() => {
+    const goals = d.cta === "booking" ? ["Online booking"] : d.cta === "quote" ? ["Modtage tilbudsforespørgsler"] : ["Få flere henvendelser"];
+    const pages = d.pages.length ? d.pages : recommendPages(b.industry, goals);
+    const withGallery = (d.images?.length ?? 0) >= 3 && !pages.includes("Galleri") ? [...pages, "Galleri"] : pages;
+    const location = b.location.trim() || (b.address ? cityFrom(b.address) : "") || regions.filter((r) => r !== "Hele landet").join(", ") || "hele landet";
+    return { ...d, goals, pages: withGallery, business: { ...b, location, hours: visit ? b.hours ?? DEFAULT_HOURS : undefined, address: visit ? b.address : undefined } };
+  }, [d, b, visit, regions]);
+
+  const wide = step === S.proposals ? "max-w-6xl" : step === S.gate ? "max-w-5xl" : [S.industry, S.features, S.choice].includes(step as 1) ? "max-w-4xl" : "max-w-2xl";
   return (
     <div className="min-h-screen bg-background">
       <header className="container-page flex h-16 items-center justify-between">
         <Logo />
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">Afbryd</Link>
       </header>
-      <div className={`container-page pb-20 pt-6 ${step === 4 ? "max-w-6xl" : "max-w-2xl"}`}>
-        <ol className="mb-10 flex gap-2">
-          {STEPS.map((s, i) => (
-            <li key={s} className="flex-1">
+      {/* The progress row has its own width: eleven labels do not fit the narrow steps. */}
+      <div className="container-page max-w-5xl pt-4">
+        <ol className="flex gap-1" aria-label="Trin">
+          {STEPS.map((label, i) => (
+            <li key={label} className="min-w-0 flex-1" aria-current={i === step ? "step" : undefined}>
               <div className={`h-1 rounded-full transition ${i <= step ? "bg-primary" : "bg-border"}`} />
-              <div className={`mt-2 text-xs ${i === step ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{s}</div>
+              <div className={`mt-2 hidden truncate text-[11px] lg:block ${i === step ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</div>
             </li>
           ))}
         </ol>
+        <p className="mt-2 text-xs font-semibold text-muted-foreground lg:hidden">Trin {step + 1} af {STEPS.length}: {STEPS[step]}</p>
+      </div>
+      <div className={`container-page pb-28 pt-8 ${wide}`}>
 
         <div key={step} className="fade-up">
-          {step === 0 && (
-            <div className="space-y-5">
-              <h1 className="text-4xl font-bold">Fortæl om din virksomhed</h1>
-              <Field label="Virksomhedens navn *"><Input value={d.business.name} onChange={(e) => setB("name", e.target.value)} placeholder="Fx Jensens El" /></Field>
-              <Field label="Branche *">
-                <div className="flex flex-wrap gap-2">
-                  {INDUSTRIES.map((i) => (
-                    <Chip key={i.id} on={d.business.industry === i.id} onClick={() => setB("industry", i.id)}>{i.label}</Chip>
-                  ))}
-                </div>
-              </Field>
-              <Field label="Kort beskrivelse"><Textarea value={d.business.description} onChange={(e) => setB("description", e.target.value)} placeholder="Hvad laver I, og hvad gør jer gode?" rows={3} /></Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="By / område *"><Input value={d.business.location} onChange={(e) => setB("location", e.target.value)} placeholder="Fx Aarhus og omegn" /></Field>
-                <Field label="Nuværende hjemmeside"><Input value={d.business.website} onChange={(e) => setB("website", e.target.value)} placeholder="valgfrit" /></Field>
-                <Field label="Telefon"><Input value={d.business.phone} onChange={(e) => setB("phone", e.target.value)} placeholder="12 34 56 78" /></Field>
-                <Field label="E-mail"><Input type="email" value={d.business.email} onChange={(e) => setB("email", e.target.value)} placeholder="kontakt@firma.dk" /></Field>
-              </div>
-            </div>
+          {step === S.welcome && <WelcomeStep owner={owner} setOwner={setOwner} onEnter={next} />}
+          {step === S.industry && <IndustryStep d={d} setD={setD} owner={owner} />}
+          {step === S.business && <BusinessStep d={d} setB={setB} visit={visit} setVisit={setVisit} />}
+          {step === S.areas && <AreasStep regions={regions} setRegions={setRegions} location={b.location} setLocation={(v) => setB("location", v)} />}
+          {step === S.style && <StyleStep d={d} setD={setD} mood={mood} setMood={setMood} logoColor={logoColor} />}
+          {step === S.choice && <ChoiceStep owner={owner} onMore={() => go(S.features)} onAuto={() => go(account ? S.proposals : S.gate)} />}
+          {step === S.features && <FeaturesStep d={d} setD={setD} visit={!!visit} />}
+          {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
+          {step === S.photos && <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} />}
+          {step === S.gate && (
+            <GateStep
+              d={finalData}
+              owner={owner}
+              onBack={back}
+              onDone={async (contact) => {
+                // The e-mail and number given here are also the site's contact details, unless it has its own.
+                setD((p) => ({ ...p, business: { ...p.business, email: p.business.email || contact.email, phone: p.business.phone || contact.phone } }));
+                const me = await getCustomerMe().catch(() => null);
+                setAccount(!!me);
+                go(S.proposals);
+              }}
+            />
           )}
-          {step === 1 && (
-            <div className="space-y-5">
-              <h1 className="text-4xl font-bold">Hvad skal hjemmesiden kunne?</h1>
-              <p className="text-muted-foreground">Vælg gerne flere.</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {GOALS.map((g) => (
-                  <button key={g} onClick={() => toggle("goals", g)} className={`flex items-center justify-between rounded-xl border p-4 text-left transition ${d.goals.includes(g) ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
-                    <span className="font-medium">{g}</span>
-                    {d.goals.includes(g) && <Check className="h-4 w-4 text-primary" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {step === 2 && (
-            <div className="space-y-6">
-              <h1 className="text-4xl font-bold">Hvordan skal den føles?</h1>
-              <Field label="Personlighed">
-                <p className="text-sm text-muted-foreground">Det er her, jeres side bliver forskellig fra konkurrenternes. Lad stå i midten, hvis I er i tvivl.</p>
-                <div className="space-y-4 rounded-xl border border-border bg-card p-4">
-                  {PERSONA_AXES.map((a) => (
-                    <div key={a.key} className="grid grid-cols-[5.5rem_1fr_5.5rem] items-center gap-3 text-sm text-muted-foreground">
-                      <span>{a.low}</span>
-                      <Slider value={[d.persona[a.key]]} min={0} max={1} step={0.05} aria-label={`${a.low} til ${a.high}`} onValueChange={([v]) => setD((p) => ({ ...p, persona: { ...p.persona, [a.key]: v ?? 0.5 } }))} />
-                      <span className="text-right">{a.high}</span>
-                    </div>
-                  ))}
-                </div>
-              </Field>
-              <Field label="Lys eller mørk">
-                <div className="flex flex-wrap gap-2">
-                  {MODES.map((m) => (
-                    <Chip key={m.id} on={d.mode === m.id} onClick={() => setD((p) => ({ ...p, mode: m.id }))}>{m.label}</Chip>
-                  ))}
-                </div>
-              </Field>
-              <Field label="Hovedfarve">
-                <div className="flex flex-wrap gap-2">
-                  {SWATCHES.map((c) => (
-                    <button key={c || "auto"} onClick={() => setD((p) => ({ ...p, primary: c }))} aria-label={c || "Anbefalet"} className={`grid h-10 w-10 place-items-center rounded-full border-2 text-[10px] ${d.primary === c ? "border-foreground" : "border-transparent"}`} style={{ background: c || templateFor(d.business.industry).theme.primary }}>
-                      {!c && <span className="rounded bg-card px-1">auto</span>}
-                    </button>
-                  ))}
-                  <input type="color" value={d.primary || "#000000"} onChange={(e) => setD((p) => ({ ...p, primary: e.target.value }))} className="h-10 w-10 cursor-pointer rounded-full" aria-label="Vælg egen farve" />
-                </div>
-              </Field>
-              <Field label="Målgruppe"><Input value={d.audience} onChange={(e) => setD((p) => ({ ...p, audience: e.target.value }))} placeholder="Fx boligejere og små erhvervskunder" /></Field>
-              <p className="text-xs text-muted-foreground">Sprog: dansk. Logo-upload og flere sprog kommer snart.</p>
-            </div>
-          )}
-          {step === 3 && (
-            <div className="space-y-5">
-              <h1 className="text-4xl font-bold">Foreslåede sider</h1>
-              <p className="text-muted-foreground">Vi har valgt sider ud fra din branche og dine mål. Tilføj eller fjern efter behov.</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {PAGE_OPTIONS.map((p) => (
-                  <button key={p} onClick={() => toggle("pages", p)} className={`flex items-center justify-between rounded-xl border p-4 text-left transition ${d.pages.includes(p) ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
-                    <span className="font-medium">{p}</span>
-                    {d.pages.includes(p) && <Check className="h-4 w-4 text-primary" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {step === 4 && <Generate data={d} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
+          {step === S.proposals && <Generate data={finalData} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
         </div>
 
-        {err && <p className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{err}</p>}
+        {err && <p className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{err}</p>}
 
-        {step < 4 && (
-          <div className="mt-10 flex justify-between">
-            <Button variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}><ArrowLeft className="h-4 w-4" /> Tilbage</Button>
-            <Button size="lg" onClick={next}>{step === 3 ? "Vis mine forslag" : "Næste"} <ArrowRight className="h-4 w-4" /></Button>
+        {step !== S.choice && step < S.gate && (
+          <div className="mt-10 flex items-center justify-between gap-3">
+            {step > 0 ? <Button variant="ghost" onClick={back}><ArrowLeft className="h-4 w-4" /> Tilbage</Button> : <span />}
+            <div className="flex items-center gap-2">
+              {skippable && <Button variant="ghost" onClick={() => (step === S.photos ? go(account ? S.proposals : S.gate) : go(step + 1))}>Spring over</Button>}
+              <Button size="lg" onClick={next}>{step === S.welcome ? "Kom i gang" : "Næste"} <ArrowRight className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        )}
+        {step === S.choice && <div className="mt-10"><Button variant="ghost" onClick={back}><ArrowLeft className="h-4 w-4" /> Tilbage</Button></div>}
+      </div>
+    </div>
+  );
+}
+
+function WelcomeStep({ owner, setOwner, onEnter }: { owner: string; setOwner: (v: string) => void; onEnter: () => void }) {
+  return (
+    <div className="mx-auto max-w-lg py-6 text-center">
+      <p className="text-sm font-semibold text-primary">Velkommen til NemWeb</p>
+      <h1 className="mt-2 text-4xl font-bold sm:text-5xl">Lad os bygge din hjemmeside</h1>
+      <p className="mt-3 text-muted-foreground">Svar på nogle få spørgsmål. Det tager omkring 3 minutter, og det er gratis at prøve.</p>
+      <div className="mt-8 text-left">
+        <Field label="Hvad hedder du?">
+          <Input value={owner} onChange={(e) => setOwner(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") onEnter(); }} placeholder="Dit fornavn" autoComplete="given-name" autoFocus className="h-12 text-base" />
+        </Field>
+      </div>
+      <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+        {["Tre forslag med det samme", "Ret alt bagefter", "Betal først, når siden går live"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" />{t}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+function AreasStep({ regions, setRegions, location, setLocation }: { regions: string[]; setRegions: (r: string[]) => void; location: string; setLocation: (v: string) => void }) {
+  const toggle = (r: string) => setRegions(regions.includes(r) ? regions.filter((x) => x !== r) : [...regions, r]);
+  return (
+    <div className="space-y-6">
+      <StepHead title="Hvor arbejder I?" text="Vi skriver jeres område ind i teksterne, så I bliver fundet lokalt på Google." />
+      <div className="flex flex-wrap gap-2">
+        {REGIONS.map((r) => {
+          const on = regions.includes(r);
+          return (
+            <button key={r} type="button" onClick={() => toggle(r)} aria-pressed={on} className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30"}`}>
+              {on && <Check className="h-3.5 w-3.5" />} {r}
+            </button>
+          );
+        })}
+      </div>
+      <Field label="Specifikke byer eller områder (valgfrit)">
+        <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Fx Horsens og omegn" />
+      </Field>
+    </div>
+  );
+}
+
+function ChoiceStep({ owner, onMore, onAuto }: { owner: string; onMore: () => void; onAuto: () => void }) {
+  const card = "flex flex-col rounded-2xl border bg-card p-6 text-left transition hover:border-foreground/30";
+  return (
+    <div>
+      <StepHead title={`Du er næsten i mål${owner ? `, ${owner.split(" ")[0]}` : ""}`} text="Vil du selv tilføje de sidste detaljer, eller skal vi bare gå i gang?" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <button type="button" onClick={onMore} className={`${card} relative border-primary ring-2 ring-primary/20`}>
+          <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Anbefalet · bedste resultat</span>
+          <ImagePlus className="h-8 w-8 text-primary" />
+          <span className="mt-4 text-lg font-bold">Jeg har mere input</span>
+          <span className="mt-1 text-sm text-muted-foreground">Logo, billeder og funktioner. Tager et par minutter mere.</span>
+          <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Tilpas videre <ArrowRight className="h-4 w-4" /></span>
+        </button>
+        <button type="button" onClick={onAuto} className={`${card} border-border`}>
+          <Sparkles className="h-8 w-8 text-muted-foreground" />
+          <span className="mt-4 text-lg font-bold">NemWeb klarer resten</span>
+          <span className="mt-1 text-sm text-muted-foreground">Vi vælger sektioner og grafik for dig. Du kan tilføje logo og billeder senere.</span>
+          <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold">Afslut her <ArrowRight className="h-4 w-4" /></span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type SetD = React.Dispatch<React.SetStateAction<WizardData>>;
+
+function StepHead({ title, text }: { title: string; text?: string }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
+      {text && <p className="mt-2 text-muted-foreground">{text}</p>}
+    </div>
+  );
+}
+
+function IndustryStep({ d, setD, owner }: { d: WizardData; setD: SetD; owner: string }) {
+  const [q, setQ] = useState("");
+  const [own, setOwn] = useState("");
+  const b = d.business;
+  const term = q.trim().toLowerCase();
+  const matches = (id: IndustryId, label: string) => !term || label.toLowerCase().includes(term) || INDUSTRY_WORDS[id].some((w) => w.includes(term) || term.includes(w));
+  const list = INDUSTRIES.filter((i) => matches(i.id, i.label));
+  const pick = (id: IndustryId) =>
+    setD((p) => ({
+      ...p,
+      business: { ...p.business, industry: id },
+      // A new industry starts with its three most common specialties ticked.
+      specialties: p.business.industry === id ? p.specialties : SPECIALTIES[id].slice(0, 3),
+      pages: [],
+    }));
+  const chosen = d.specialties ?? [];
+  const toggle = (it: SectionItem) => setD((p) => { const cur = p.specialties ?? []; return { ...p, specialties: cur.some((x) => x.title === it.title) ? cur.filter((x) => x.title !== it.title) : [...cur, it] }; });
+  const addOwn = () => {
+    const title = own.trim();
+    if (!title || chosen.some((x) => x.title.toLowerCase() === title.toLowerCase())) return;
+    setD((p) => ({ ...p, specialties: [...(p.specialties ?? []), { title, text: "" }] }));
+    setOwn("");
+  };
+  const catalog = b.industry ? SPECIALTIES[b.industry] : [];
+  const extra = chosen.filter((c) => !catalog.some((x) => x.title === c.title));
+  return (
+    <div>
+      <StepHead title={owner ? `Hej ${owner.split(" ")[0]}, hvad laver I?` : "Hvad laver I?"} text="Vælg den branche, der passer bedst. Vi bruger den til tekster, billeder og design." />
+      <div className="relative mb-5">
+        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Søg, fx tømrer, frisør, café, revisor…" className="h-12 rounded-full pl-11" aria-label="Søg branche" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        {list.map((i) => {
+          const I = ICONS[i.id];
+          const on = b.industry === i.id;
+          return (
+            <button key={i.id} type="button" onClick={() => pick(i.id)} aria-pressed={on} className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/25" : "border-border bg-card hover:border-foreground/30"}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${on ? "bg-primary text-primary-foreground" : "bg-secondary"}`}><I className="h-5 w-5" /></span>
+              <span className="min-w-0">
+                <span className="block font-semibold">{i.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">{SPECIALTIES[i.id].slice(0, 3).map((x) => x.title).join(", ") || "Alle andre brancher"}</span>
+              </span>
+            </button>
+          );
+        })}
+        {!list.length && <p className="col-span-full text-sm text-muted-foreground">Ingen branche matcher "{q}". Vælg "Anden virksomhed" nedenfor. <button type="button" className="font-semibold text-primary" onClick={() => { setQ(""); pick("andet"); }}>Vælg Anden virksomhed</button></p>}
+      </div>
+
+      {b.industry && (
+        <div className="mt-10 space-y-4 rounded-2xl border border-border bg-card p-5">
+          {b.industry === "andet" && (
+            <Field label="Hvad laver I? *">
+              <Input value={b.trade ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, trade: e.target.value } }))} placeholder="Fx fotograf, dyrlæge eller tøjbutik" />
+            </Field>
+          )}
+          <div>
+            <h2 className="text-xl font-bold">Hvad er jeres specialer?</h2>
+            <p className="text-sm text-muted-foreground">De specialer, I vælger, bliver til jeres ydelser på siden. I kan rette teksterne bagefter.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[...catalog, ...extra].map((it) => {
+              const on = chosen.some((x) => x.title === it.title);
+              return (
+                <button key={it.title} type="button" onClick={() => toggle(it)} aria-pressed={on} className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-foreground/30"}`}>
+                  {on ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} {it.title}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex gap-2">
+            <Input value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOwn(); } }} placeholder="Tilføj jeres eget, fx Bryllupsfrisure" aria-label="Eget speciale" />
+            <Button type="button" variant="outline" onClick={addOwn} disabled={!own.trim()}>Tilføj</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BusinessStep({ d, setB, visit, setVisit }: { d: WizardData; setB: <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => void; visit: boolean | null; setVisit: (v: boolean) => void }) {
+  const b = d.business;
+  const choice = (on: boolean, icon: LucideIcon, label: string, value: boolean) => {
+    const I = icon;
+    return (
+      <button type="button" onClick={() => setVisit(value)} aria-pressed={on} className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/25" : "border-border bg-card hover:border-foreground/30"}`}>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary"><I className="h-5 w-5" /></span>
+        <span className="font-semibold">{label}</span>
+        {on && <Check className="ml-auto h-4 w-4 text-primary" />}
+      </button>
+    );
+  };
+  return (
+    <div className="space-y-5">
+      <StepHead title="Fortæl om virksomheden" />
+      <Field label="Virksomhedens navn *"><Input value={b.name} onChange={(e) => setB("name", e.target.value)} placeholder="Fx Salon Lyng" autoComplete="organization" /></Field>
+      <Field label="Kort beskrivelse (valgfri)">
+        <Textarea value={b.description} onChange={(e) => setB("description", e.target.value)} placeholder="Hvad laver I, og hvad gør jer gode?" rows={3} />
+        <div className="flex justify-end"><DictateButton onText={(t) => setB("description", b.description ? `${b.description} ${t}` : t)} /></div>
+      </Field>
+      <div className="space-y-2">
+        <Label>Kan kunderne besøge jer? *</Label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {choice(visit === true, Store, "Ja, vi har en butik, salon eller lignende", true)}
+          {choice(visit === false, Truck, "Nej, vi kommer ud til kunderne", false)}
+        </div>
+      </div>
+      {visit === true && (
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <Field label="Adresse *"><Input value={b.address ?? ""} onChange={(e) => setB("address", e.target.value)} placeholder="Fx Storegade 10, 8700 Horsens" autoComplete="street-address" /></Field>
+          <Field label="Åbningstider"><HoursEditor value={b.hours ?? DEFAULT_HOURS} onChange={(h) => setB("hours", h)} /></Field>
+        </div>
+      )}
+      <Field label="Nuværende hjemmeside (valgfri)"><Input value={b.website ?? ""} onChange={(e) => setB("website", e.target.value)} placeholder="min-virksomhed.dk" inputMode="url" /></Field>
+    </div>
+  );
+}
+
+function FeaturesStep({ d, setD, visit }: { d: WizardData; setD: SetD; visit: boolean }) {
+  const restaurant = d.business.industry === "restaurant";
+  const ctas: { id: NonNullable<WizardData["cta"]>; label: string; text: string; icon: LucideIcon }[] = [
+    { id: "contact", label: "Kontakte jer", text: "Ringe eller skrive via formularen", icon: Phone },
+    { id: "booking", label: restaurant ? "Booke et bord" : "Booke en tid", text: "Knap til jeres bookingsystem", icon: CalendarCheck },
+    { id: "quote", label: "Få et tilbud", text: "Beskrive opgaven og få pris", icon: FileText },
+  ];
+  const pages = d.pages;
+  const toggle = (page: string) => setD((p) => ({ ...p, pages: p.pages.includes(page) ? p.pages.filter((x) => x !== page) : [...p.pages, page] }));
+  return (
+    <div className="space-y-10">
+      <div>
+        <StepHead title="Hvad skal besøgende gøre?" text="Det bliver den vigtigste knap på siden." />
+        <div className="grid gap-3 sm:grid-cols-3">
+          {ctas.map((c) => {
+            const on = d.cta === c.id;
+            return (
+              <button key={c.id} type="button" onClick={() => setD((p) => ({ ...p, cta: c.id }))} aria-pressed={on} className={`rounded-2xl border p-4 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/25" : "border-border bg-card hover:border-foreground/30"}`}>
+                <c.icon className="h-5 w-5 text-primary" />
+                <div className="mt-2 font-semibold">{c.label}</div>
+                <div className="text-xs text-muted-foreground">{c.text}</div>
+              </button>
+            );
+          })}
+        </div>
+        {d.cta === "booking" && (
+          <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+            <Field label="Link til jeres bookingsystem (valgfrit)">
+              <Input value={d.business.bookingUrl ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, bookingUrl: e.target.value } }))} placeholder="https://… fx fra Planway, Fresha eller DinnerBooking" inputMode="url" />
+            </Field>
+            <p className="mt-1.5 text-xs text-muted-foreground">Uden link fører knappen til kontaktformularen. I kan tilføje det senere.</p>
           </div>
         )}
       </div>
+      <div>
+        <h2 className="text-xl font-bold">Hvad skal med på siden?</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Vi har valgt ud fra jeres branche. Slå til og fra.{visit ? " Adresse og åbningstider kommer med automatisk." : ""}</p>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {FEATURES.map((f) => {
+            const on = f.fixed || pages.includes(f.page);
+            return (
+              <button key={f.page} type="button" disabled={f.fixed} onClick={() => toggle(f.page)} aria-pressed={on} className={`relative rounded-2xl border p-4 text-left transition disabled:cursor-default ${on ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
+                <span className={`absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full ${on ? "bg-primary text-primary-foreground" : "border border-border"}`}>{on && <Check className="h-3 w-3" />}</span>
+                <f.icon className="h-5 w-5 text-muted-foreground" />
+                <div className="mt-2 text-sm font-semibold">{f.label}</div>
+                <div className="text-xs text-muted-foreground">{f.fixed ? "Altid med" : f.text}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function useDrop(onFiles: (f: File[]) => void) {
+  const [over, setOver] = useState(false);
+  return {
+    over,
+    props: {
+      onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true); },
+      onDragLeave: () => setOver(false),
+      onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); },
+    },
+  };
+}
+
+function LogoStep({ logo, onLogo, onRemove }: { logo?: string | undefined; onLogo: (f: File) => Promise<void>; onRemove: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const take = async (files: File[]) => {
+    const f = files[0];
+    if (!f) return;
+    setBusy(true);
+    try {
+      await onLogo(f);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Logoet kunne ikke uploades.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const drop = useDrop(take);
+  return (
+    <div>
+      <StepHead title="Har I et logo?" text="Logoet kommer i toppen og bunden af siden, og vi henter jeres farve fra det. Har I ikke et, skriver vi navnet pænt i stedet." />
+      {logo ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid h-36 place-items-center rounded-2xl border border-border bg-white p-6"><img src={logo} alt="Jeres logo på lys baggrund" className="max-h-24 max-w-full object-contain" /></div>
+            <div className="grid h-36 place-items-center rounded-2xl border border-border bg-[#1b1714] p-6"><img src={logo} alt="Jeres logo på mørk baggrund" className="max-h-24 max-w-full object-contain" /></div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => input.current?.click()}>Skift logo</Button>
+            <Button variant="ghost" onClick={onRemove}><X className="h-4 w-4" /> Fjern</Button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-14 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
+          {busy ? <Loader2 className="h-7 w-7 animate-spin text-primary" /> : <Brush className="h-7 w-7 text-muted-foreground" />}
+          <span className="text-lg font-semibold">{busy ? "Uploader…" : "Upload jeres logo"}</span>
+          <span className="text-sm text-muted-foreground">Træk filen hertil eller klik. PNG, JPG, WebP eller SVG. Gerne med gennemsigtig baggrund.</span>
+        </button>
+      )}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { void take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+    </div>
+  );
+}
+
+function PhotosStep({ images, max, onChange, upload, hasGallery }: { images: string[]; max: number; onChange: (i: string[]) => void; upload: (f: File) => Promise<string>; hasGallery: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(0);
+  const latest = useRef(images);
+  latest.current = images;
+  const take = async (files: File[]) => {
+    const room = max - latest.current.length;
+    if (room <= 0) {
+      toast.error(`Der er plads til ${max} billeder her. Flere kan tilføjes i editoren.`);
+      return;
+    }
+    if (files.length > room) toast.message(`Kun de første ${room} billeder blev tilføjet.`);
+    for (const f of files.slice(0, room)) {
+      setBusy((n) => n + 1);
+      try {
+        const url = await upload(f);
+        latest.current = [...latest.current, url];
+        onChange(latest.current);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Et billede kunne ikke uploades.");
+      } finally {
+        setBusy((n) => n - 1);
+      }
+    }
+  };
+  const drop = useDrop((f) => void take(f));
+  const roles = (i: number) => (i === 0 ? "Topbillede" : i === 1 ? "Om os" : hasGallery || images.length >= 3 ? "Galleri" : "");
+  return (
+    <div>
+      <StepHead title="Billeder af jer og jeres arbejde" text="Egne billeder gør siden troværdig. Det første bliver topbillede, det næste kommer under Om os, og resten samles i et galleri. Uden billeder bruger vi grafik i sidens stil." />
+      <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
+        {busy ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
+        <span className="text-left">
+          <span className="block font-semibold">{busy ? "Uploader…" : images.length ? "Tilføj flere billeder" : "Vælg billeder"}</span>
+          <span className="block text-sm text-muted-foreground">Træk dem hertil eller klik · flere ad gangen · {images.length}/{max}</span>
+        </span>
+      </button>
+      <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      {images.length > 0 && (
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {images.map((src, i) => (
+            <figure key={`${src.slice(-20)}-${i}`} className="group relative overflow-hidden rounded-xl border border-border">
+              <img src={src} alt="" className="aspect-[4/3] w-full object-cover" />
+              {roles(i) && <figcaption className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">{roles(i)}</figcaption>}
+              <div className="absolute right-2 top-2 flex gap-1">
+                {i > 0 && <button type="button" onClick={() => onChange([src, ...images.filter((_, j) => j !== i)])} className="rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">Brug øverst</button>}
+                <button type="button" aria-label="Fjern billede" onClick={() => onChange(images.filter((_, j) => j !== i))} className="grid h-6 w-6 place-items-center rounded-full bg-black/65 text-white"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Photos picked before the account existed live in the draft as data URLs; once there
+// is an account they are uploaded, so the saved site only holds normal image links.
+async function uploadInlineImages(site: Site): Promise<Site> {
+  const cache = new Map<string, string>();
+  const up = async (src: string | undefined) => {
+    if (!src?.startsWith("data:")) return src;
+    const known = cache.get(src);
+    if (known) return known;
+    const blob = await (await fetch(src)).blob();
+    const bmp = await createImageBitmap(blob).catch(() => null);
+    const res = await portalUploadImage({ data: { data: await blobToBase64(blob), width: bmp?.width ?? 1, height: bmp?.height ?? 1 } });
+    bmp?.close();
+    const url = res.ok ? res.url : src;
+    cache.set(src, url);
+    return url;
+  };
+  const sections = [];
+  for (const sec of site.sections) {
+    const images = sec.images ? await Promise.all(sec.images.map(async (x) => (await up(x)) ?? x)) : sec.images;
+    sections.push({ ...sec, image: sec.image === undefined ? undefined : (await up(sec.image)) ?? "", images });
+  }
+  return { ...site, business: { ...site.business, logo: await up(site.business.logo) }, sections };
+}
+
+function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; onBack: () => void; onDone: (contact: { email: string; phone: string }) => Promise<void> }) {
+  const b = d.business;
+  const name = owner;
+  const [email, setEmail] = useState(b.email);
+  const [phone, setPhone] = useState(b.phone);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Skriv en gyldig e-mail, så vi kan sende dig din hjemmeside.");
+    setBusy(true);
+    try {
+      const res = await wizardSignup({ data: { name, email, phone, company: b.name } });
+      if (!res.ok) return setError(res.error);
+      await onDone({ email: email.trim(), phone: phone.trim() });
+    } catch {
+      setError("Noget gik galt. Prøv igen.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const done = [
+    b.name && `${b.name}${b.industry ? ` · ${b.industry === "andet" ? b.trade : INDUSTRIES.find((i) => i.id === b.industry)?.label}` : ""}`,
+    d.specialties?.length ? `${d.specialties.length} ydelser: ${d.specialties.slice(0, 3).map((x) => x.title).join(", ")}${d.specialties.length > 3 ? " …" : ""}` : "",
+    b.address ? `Adresse og åbningstider` : b.location ? `Område: ${b.location}` : "",
+    b.logo ? "Jeres logo" : "",
+    d.images?.length ? `${d.images.length} egne billeder` : "",
+    d.cta === "booking" ? "Booking-knap" : d.cta === "quote" ? "Tilbudsformular" : "Kontaktformular",
+  ].filter(Boolean) as string[];
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_380px] lg:items-start">
+      <form onSubmit={submit} className="space-y-5" noValidate>
+        <p className="flex items-center gap-2 text-sm font-semibold text-primary"><span className="flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" style={{ animationDelay: `${i * 150}ms` }} />)}</span> Din hjemmeside er næsten klar</p>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Tilbage</button>
+        <h1 className="text-3xl font-bold sm:text-4xl">Hvor skal vi sende din hjemmeside{name ? `, ${name.split(" ")[0]}` : ""}?</h1>
+        <p className="text-muted-foreground">Vi gemmer dine tre forslag på en gratis konto og sender dig et link, så du altid kan vende tilbage og rette. Ingen binding, intet betalingskort.</p>
+        <Field label="E-mail *"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="din@email.dk" /></Field>
+        <Field label="Mobilnummer"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" placeholder="12 34 56 78" /></Field>
+        {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{error}</p>}
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Gemmer…</> : <>Vis mine forslag <ArrowRight className="h-4 w-4" /></>}</Button>
+        <p className="text-xs text-muted-foreground">Ved at fortsætte accepterer du vores <Link to="/vilkaar" className="underline">vilkår</Link> og <Link to="/privatliv" className="underline">privatlivspolitik</Link>. Vi bruger kun dine oplysninger til din hjemmeside.</p>
+      </form>
+      <aside className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-display text-lg font-bold">Det har du lavet</h2>
+        <ul className="mt-4 space-y-2.5 text-sm">
+          {done.map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{x}</li>)}
+        </ul>
+        <div className="mt-6 rounded-xl bg-secondary p-4 text-sm">
+          <div className="font-semibold">Næste skridt</div>
+          <p className="mt-1 text-muted-foreground">Du ser tre forskellige forslag med det samme, vælger ét og retter det til i editoren. Du betaler først, når siden skal gå live.</p>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function StyleStep({ d, setD, mood, setMood, logoColor }: { d: WizardData; setD: SetD; mood: string; setMood: (m: string) => void; logoColor: string | null }) {
+  const swatches = Array.from(new Set([logoColor, ...SWATCHES].filter(Boolean))) as string[];
+  return (
+    <div className="space-y-8">
+      <StepHead title="Hvordan skal siden føles?" text="Vælg en stemning. Vi laver tre forskellige forslag ud fra den, og alt kan ændres bagefter." />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {MOODS.map((m) => {
+          const on = mood === m.id;
+          return (
+            <button key={m.id} type="button" onClick={() => { setMood(m.id); setD((p) => ({ ...p, persona: m.persona, mode: m.mode })); }} aria-pressed={on} className={`overflow-hidden rounded-2xl border text-left transition ${on ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-foreground/30"}`}>
+              <div className="flex h-20 items-end justify-between p-3" style={{ background: m.swatch[0], color: m.swatch[1] }}>
+                <span className="text-2xl font-bold" style={{ fontFamily: m.id === "rolig" || m.id === "eksklusiv" ? "Georgia, serif" : "inherit" }}>Aa</span>
+                <span className="h-5 w-10 rounded-full" style={{ background: m.swatch[2] }} />
+              </div>
+              <div className="bg-card p-3">
+                <div className="text-sm font-semibold">{m.label}</div>
+                <div className="text-xs text-muted-foreground">{m.text}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <Field label="Hovedfarve">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setD((p) => ({ ...p, primary: "" }))} className={`h-10 rounded-full border-2 px-3 text-xs font-semibold ${!d.primary ? "border-foreground" : "border-border"}`}>Vælg for mig</button>
+          {swatches.map((c) => (
+            <button key={c} type="button" onClick={() => setD((p) => ({ ...p, primary: c }))} aria-label={c === logoColor ? "Farven fra jeres logo" : `Brug ${c}`} title={c === logoColor ? "Fra jeres logo" : undefined} className={`relative h-10 w-10 rounded-full border-2 ${d.primary === c ? "border-foreground" : "border-transparent"}`} style={{ background: c }}>
+              {c === logoColor && <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-muted-foreground">Logo</span>}
+            </button>
+          ))}
+          <label className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-border text-sm" title="Vælg en anden farve">
+            +<input type="color" value={d.primary || "#000000"} onChange={(e) => setD((p) => ({ ...p, primary: e.target.value }))} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Vælg en anden farve" />
+          </label>
+        </div>
+      </Field>
     </div>
   );
 }
@@ -235,10 +736,14 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
     const site = buildSite(data, c.design, templateOverrides);
     const me = await getCustomerMe().catch(() => null);
     if (me) {
-      const { id } = await portalCreateSite({ data: { site: site as never } });
+      const { id } = await portalCreateSite({ data: { site: (await uploadInlineImages(site)) as never } });
       return onDone(id, true);
     }
-    saveSite(site);
+    try {
+      saveSite(site);
+    } catch {
+      return toast.error("Browseren har ikke plads til siden med alle billederne. Fjern nogle billeder og prøv igen.");
+    }
     onDone(site.id, false);
   };
 
