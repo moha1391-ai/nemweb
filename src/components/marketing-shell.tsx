@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
 import { openCookieSettings } from "@/lib/consent";
+import { loadSites } from "@/lib/site";
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -16,7 +17,6 @@ export function Logo({ light }: { light?: boolean }) {
 const NAV = [
   { to: "/skabeloner", label: "Skabeloner" },
   { to: "/priser", label: "Priser" },
-  { to: "/mine-sider", label: "Mine hjemmesider" },
 ] as const;
 
 // Lime pill used for the main call to action across the marketing pages.
@@ -30,6 +30,10 @@ export function CtaPill({ to = "/opret", children, className = "" }: { to?: "/op
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
+  // Only visitors with an unsaved draft in this browser get a way back to it.
+  const [hasDrafts, setHasDrafts] = useState(false);
+  useEffect(() => setHasDrafts(loadSites().length > 0), []);
+  const draftsLink = (cls: string) => hasDrafts && <Link to="/mine-sider" className={cls}>Fortsæt din hjemmeside</Link>;
   return (
     <div className="min-h-screen bg-background">
       {/* Floating rounded bar that stays in view. */}
@@ -42,6 +46,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 {n.label}
               </Link>
             ))}
+            {draftsLink("text-primary transition-colors hover:text-foreground")}
           </nav>
           <div className="flex items-center gap-2 sm:gap-4">
             {/* Plain link: the portal lives on its own subdomain in production. */}
@@ -59,6 +64,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                 {n.label}
               </Link>
             ))}
+            {draftsLink("block rounded-2xl px-4 py-3 text-[16px] font-semibold text-primary hover:bg-secondary")}
             <a href={areaHref("portal", "/login")} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary">Log ind</a>
             <div className="p-2"><CtaPill className="w-full justify-center">Prøv gratis</CtaPill></div>
           </nav>
