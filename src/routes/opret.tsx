@@ -17,7 +17,7 @@ import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { PRESETS, PRESET_FILTERS, presetById, presetDesign } from "@/lib/design/presets";
 import { DesignDialog } from "@/components/design-dialog";
-import { getPublicConfig } from "@/functions/public";
+import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalUploadImage } from "@/functions/portal";
@@ -564,7 +564,7 @@ function PhotosStep({ images, max, onChange, upload, hasGallery, stock }: { imag
   const roles = (i: number) => (i === 0 ? "Topbillede" : i === 1 ? "Om os" : hasGallery || images.length >= 3 ? "Galleri" : "");
   return (
     <div>
-      <StepHead title="Billeder af jer og jeres arbejde" text="Egne billeder gør siden mest troværdig, men I kan også hente gratis billeder fra fotobanken. Det første bliver topbillede, det næste kommer under Om os, og resten samles i et galleri." />
+      <StepHead title="Billeder af jer og jeres arbejde" text={`Egne billeder gør siden mest troværdig${stock ? ", men I kan også hente gratis billeder fra fotobanken" : ""}. Det første bliver topbillede, det næste kommer under Om os, og resten samles i et galleri.${stock ? " Springer I over, finder vi billeder til jeres branche, som I kan skifte senere." : ""}`} />
       <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
         {busy ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
         <span className="text-left">
@@ -757,11 +757,35 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
   );
 }
 
-function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, saved: boolean) => void }) {
-  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", "Finder ikoner til jeres ydelser"];
+// Photos for a site whose owner chose none: a few from the photo bank for the industry, so the
+// proposals show real pictures. They count as used (Unsplash download) once a proposal is chosen.
+type AutoPhoto = PickedPhoto & { downloadLocation: string };
+const AUTO_PHOTOS = 6;
+
+function Generate({ data: given, onDone }: { data: WizardData; onDone: (id: string, saved: boolean) => void }) {
+  const { templateOverrides, stockPhotos } = Route.useLoaderData();
+  const needsPhotos = stockPhotos && !given.images?.length && !templateFor(given.business.industry, templateOverrides).photos?.length;
+  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
   const [proposals, setProposals] = useState<Candidate[] | null>(null);
+  // null while searching; [] when there are none (or the search failed): then the site does without.
+  const [auto, setAuto] = useState<AutoPhoto[] | null>(needsPhotos ? null : []);
+  useEffect(() => {
+    if (!needsPhotos) return;
+    const give = setTimeout(() => setAuto((a) => a ?? []), 8000);
+    searchStockPhotos({ data: { industry: given.business.industry } })
+      .then((res) => setAuto((a) => a ?? (res.ok ? res.photos.slice(0, AUTO_PHOTOS).map((p) => ({ url: p.url, credit: p.credit, downloadLocation: p.downloadLocation })) : [])))
+      .catch(() => setAuto((a) => a ?? []))
+      .finally(() => clearTimeout(give));
+    return () => clearTimeout(give);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const data = useMemo<WizardData>(() => {
+    if (!auto?.length) return given;
+    const pages = auto.length >= 3 && !given.pages.includes("Galleri") ? [...given.pages, "Galleri"] : given.pages;
+    return { ...given, pages, images: auto.map((p) => p.url), credits: { ...given.credits, ...Object.fromEntries(auto.map((p) => [p.url, p.credit])) } };
+  }, [given, auto]);
   useEffect(() => {
     // Each status reflects a real step in assembling the proposals; the short pause keeps it readable.
     let i = 0;
@@ -781,11 +805,12 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
 
-  const { templateOverrides } = Route.useLoaderData();
   // Logged-in customers get the site saved on their account; otherwise it is a draft in
   // this browser, which the portal offers to import after signup.
   const choose = async (c: Candidate) => {
     const site = buildSite(data, c.design, templateOverrides);
+    // Tells Unsplash the suggested photos are in use; never blocks the customer.
+    for (const p of auto ?? []) void trackStockDownload({ data: { downloadLocation: p.downloadLocation } }).catch(() => {});
     const me = await getCustomerMe().catch(() => null);
     if (me) {
       const { id } = await portalCreateSite({ data: { site: (await uploadInlineImages(site)) as never } });
@@ -799,20 +824,23 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
     onDone(site.id, false);
   };
 
-  if (!proposals)
+  // The photo search may still run when the designs are ready; its line keeps spinning until then.
+  if (!proposals || auto === null) {
+    const shown = auto === null ? Math.min(done, tasks.length - 1) : done;
     return (
       <div className="space-y-6">
         <h1 className="text-4xl font-bold">Vi designer {data.business.name}</h1>
         <ul className="space-y-3">
           {tasks.map((t, i) => (
-            <li key={t} className={`flex items-center gap-3 text-sm transition ${i <= done ? "opacity-100" : "opacity-40"}`}>
-              {i < done ? <Check className="h-4 w-4 text-primary" /> : i === done ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
+            <li key={t} className={`flex items-center gap-3 text-sm transition ${i <= shown ? "opacity-100" : "opacity-40"}`}>
+              {i < shown ? <Check className="h-4 w-4 text-primary" /> : i === shown ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
               {t}
             </li>
           ))}
         </ul>
       </div>
     );
+  }
 
   // Preview each design with the content the customer will actually get.
   const previews = proposals.map((c) => ({ c, site: buildSite(data, c.design, templateOverrides) }));
