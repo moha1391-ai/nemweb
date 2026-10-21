@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { MarketingShell } from "@/components/marketing-shell";
 import { SiteRenderer } from "@/components/site-renderer";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DesignDialog } from "@/components/design-dialog";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { TEMPLATES, WIZARD_KEY, buildSite, designInput, recommendPages, type Template, type WizardData } from "@/lib/site";
 import { getPublicConfig } from "@/functions/public";
@@ -100,20 +100,9 @@ function Templates() {
           ))}
         </div>
       </section>
-      <Dialog open={!!full} onOpenChange={(o) => !o && setFull(null)}>
-        <DialogContent className="max-h-[90vh] max-w-5xl overflow-hidden p-0">
-          <DialogTitle className="sr-only">{PRESETS.find((p) => p.id === full)?.name}</DialogTitle>
-          {full && (
-            <div className="max-h-[85vh] overflow-y-auto">
-              <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-3">
-                <span className="font-semibold">{PRESETS.find((p) => p.id === full)?.name} · {t.industry}</span>
-                <button type="button" onClick={() => use(full)} className="rounded-full bg-accent px-4 py-2 font-display text-[14px] font-bold text-accent-foreground">Brug design</button>
-              </div>
-              <SiteRenderer site={sites[full]!} />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <DesignDialog site={full ? sites[full]! : null} title={`${PRESETS.find((p) => p.id === full)?.name ?? ""} · ${t.industry}`} onClose={() => setFull(null)}>
+        <button type="button" onClick={() => full && use(full)} className="rounded-full bg-accent px-4 py-2 font-display text-[14px] font-bold text-accent-foreground">Brug design</button>
+      </DesignDialog>
     </MarketingShell>
   );
 }

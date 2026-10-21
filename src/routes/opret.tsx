@@ -16,7 +16,7 @@ import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { PRESETS, PRESET_FILTERS, presetById, presetDesign } from "@/lib/design/presets";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DesignDialog } from "@/components/design-dialog";
 import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
@@ -746,16 +746,10 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
           })}
         </div>
       </div>
-      <Dialog open={!!full} onOpenChange={(o) => !o && setFull(null)}>
-        <DialogContent className="max-h-[92dvh] max-w-5xl overflow-y-auto p-0">
-          <DialogHeader className="sr-only"><DialogTitle>{PRESETS.find((p) => p.id === full)?.name}</DialogTitle></DialogHeader>
-          {fullSite && <ScaledPreview height={3200}><SiteRenderer site={fullSite} /></ScaledPreview>}
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-card p-3">
-            <Button variant="ghost" onClick={() => setFull(null)}>Luk</Button>
-            <Button onClick={() => { setD((x) => ({ ...x, preset: full ?? undefined })); setFull(null); }}>Vælg {PRESETS.find((p) => p.id === full)?.name}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DesignDialog site={fullSite ?? null} title={PRESETS.find((p) => p.id === full)?.name ?? ""} onClose={() => setFull(null)}>
+        <Button variant="ghost" onClick={() => setFull(null)}>Luk</Button>
+        <Button onClick={() => { setD((x) => ({ ...x, preset: full ?? undefined })); setFull(null); }}>Vælg {PRESETS.find((p) => p.id === full)?.name}</Button>
+      </DesignDialog>
     </div>
   );
 }
