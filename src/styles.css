@@ -255,3 +255,11 @@
   font-weight: 600;
   color: var(--color-accent-foreground);
 }
+
+/* Rows that scroll sideways (the editor's tasks, filters): still scroll by touch, wheel and keys, without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

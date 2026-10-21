@@ -71,7 +71,7 @@ export function DesignPicker({ site, update, input, reviews }: { site: Site; upd
         <h2 className="font-display text-2xl font-bold">Vælg dit design</h2>
         <p className="mt-1 text-[15px] text-muted-foreground">Tryk på et billede. Hele siden skifter med det samme. Tekster, billeder og farve bliver.</p>
       </div>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div className="-mx-1 flex gap-1.5 no-scrollbar overflow-x-auto px-1 pb-1">
         {PRESET_FILTERS.map((f) => (
           <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition ${filter === f.id ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
             {f.label}

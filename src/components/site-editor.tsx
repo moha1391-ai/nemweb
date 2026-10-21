@@ -387,7 +387,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       </header>
 
       {/* The tasks: each opens its own panel. */}
-      <nav aria-label="Rediger" className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-card px-2 py-2 sm:px-4">
+      <nav aria-label="Rediger" className="flex shrink-0 gap-2 no-scrollbar overflow-x-auto border-b border-border bg-card px-2 py-2 sm:px-4">
         {TASKS.map((t) => {
           const on = activeTask === t.id;
           return (
