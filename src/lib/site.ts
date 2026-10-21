@@ -472,6 +472,67 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
   };
 }
 
+// Alternative wordings for "Skriv ny tekst". Like the standard copy they describe, never claim.
+function textVariants(sec: Section, site: Site): { headings: string[]; bodies: string[] } {
+  const b = site.business;
+  const name = b.name;
+  const loc = b.location || "dit område";
+  const t = templateFor(b.industry);
+  const copy = industryCopy(b.industry, b.location);
+  const phone = b.phone ? `Ring på ${b.phone}` : "Ring";
+  switch (sec.type) {
+    case "hero":
+      return {
+        headings: t.taglines,
+        bodies: [
+          ...(b.description ? [b.description] : []),
+          `Vi hjælper kunder i ${loc} med kvalitet, ærlige priser og personlig service.`,
+          `${name} har base i ${loc}. Ring eller skriv, så hjælper vi dig videre.`,
+          `Ordentligt arbejde og personlig service i ${loc} og omegn.`,
+        ],
+      };
+    case "services":
+      return { headings: ["Det hjælper vi med", "Vores ydelser", "Sådan kan vi hjælpe", "Det er vi gode til"], bodies: [`Udvalgte ydelser fra ${name}.`, "Finder du ikke det, du leder efter, så spørg endelig.", "Her er det, vi oftest hjælper med."] };
+    case "why":
+      return { headings: [`Derfor vælger kunderne ${name}`, "Derfor os", `Det får du hos ${name}`], bodies: ["", "Det sætter vores kunder pris på."] };
+    case "about":
+      return {
+        headings: [`Om ${name}`, "Hvem er vi?", `Mød ${name}`],
+        bodies: [
+          `${name} er en lokal virksomhed med base i ${loc}. Vi går op i ordentligt arbejde, klar kommunikation og at overholde aftaler.`,
+          `Hos ${name} får du fat i os direkte. Vi tager os tid til at forstå, hvad du har brug for, og siger det, som det er.`,
+          `Vi holder til i ${loc} og kender området. For os handler det om godt arbejde og kunder, der kommer igen.`,
+        ],
+      };
+    case "gallery":
+      return { headings: ["Udvalgte projekter", "Fra vores hverdag", "Se vores arbejde"], bodies: ["Et lille udsnit af vores arbejde.", "Billeder fra opgaver og hverdag hos os.", "Få et indtryk af, hvad vi laver."] };
+    case "testimonials":
+      return { headings: ["Det siger vores kunder", "Kundernes ord", "Anmeldelser"], bodies: [""] };
+    case "help":
+      return { headings: [copy.help.heading, "Har du brug for hjælp?", "Skal vi hjælpe dig?"], bodies: [copy.help.body, "Ring eller skriv, så finder vi en løsning sammen."] };
+    case "pricing":
+      return { headings: ["Priser", "Vores priser", "Hvad koster det?"], bodies: ["Vejledende priser inkl. moms.", "Alle priser er inkl. moms. Kontakt os for et præcist tilbud."] };
+    case "faq":
+      return { headings: ["Ofte stillede spørgsmål", "Spørgsmål og svar", "Godt at vide"], bodies: ["Finder du ikke svaret, er du altid velkommen til at spørge.", "Svar på det, vi oftest bliver spurgt om."] };
+    case "cta":
+      return { headings: ["Skal vi tage en snak?", "Klar til at komme i gang?", "Lad os høre fra dig"], bodies: [`${phone} eller skriv til os – vi svarer inden for én hverdag.`, "Fortæl kort, hvad du har brug for, så vender vi tilbage."] };
+    case "contact":
+      return { headings: ["Kontakt", "Kontakt os", "Skriv eller ring"], bodies: [`${name} · ${loc}`, "Vi glæder os til at høre fra dig."] };
+  }
+}
+
+// The next wording after the current one, so every click gives a different text. Items
+// (the customer's own services, questions and reviews) are left as they are.
+export function rewriteText(sec: Section, site: Site): { heading: string; body: string } {
+  const { headings, bodies } = textVariants(sec, site);
+  const next = (list: string[], cur: string) => {
+    const options = list.filter(Boolean).length ? list : [cur];
+    const i = options.indexOf(cur);
+    return options[(i + 1) % options.length]!;
+  };
+  return { heading: next(headings, sec.heading), body: bodies.every((x) => !x) ? sec.body : next(bodies, sec.body) };
+}
+
 /*
  * Sites made before every picture slot had its own field borrowed photos from each other when
  * shown, so one upload could change several places. This writes down, once, what such a site

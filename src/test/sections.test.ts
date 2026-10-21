@@ -36,3 +36,21 @@ describe("why, help and FAQ sections", () => {
     expect(faqJsonLd({ ...site, sections: site.sections.filter((s) => s.type !== "faq") })).toBeNull();
   });
 });
+
+describe("Skriv ny tekst", () => {
+  it("gives every section a new heading on each click and comes back around", async () => {
+    const { rewriteText } = await import("@/lib/site");
+    const site = buildSite({ ...data("skoenhed"), pages: ["Forside", "Galleri", "Udtalelser", "Priser", "Kontakt"] });
+    for (const sec of site.sections) {
+      const seen = new Set([sec.heading]);
+      let cur = sec;
+      for (let i = 0; i < 2; i++) {
+        const next = rewriteText(cur, site);
+        expect(next.heading, `${sec.type} click ${i + 1}`).not.toBe(cur.heading);
+        seen.add(next.heading);
+        cur = { ...cur, ...next };
+      }
+      expect(seen.size, sec.type).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

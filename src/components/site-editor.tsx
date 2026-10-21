@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
-import { type Review, applyInstruction, designInput, fixPhotoSlots, generateSections, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { type Review, applyInstruction, designInput, fixPhotoSlots, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -168,10 +168,8 @@ export function SiteEditor({ initial, save, others, back, uploadImage = draftUpl
   };
   const rewrite = (id: string) => {
     const cur = site.sections.find((x) => x.id === id);
-    const alt = cur && generateSections(asWizard(["Galleri", "Udtalelser", "Priser", "Kontakt"]), uid()).find((x) => x.type === cur.type);
-    if (!alt || !cur) return;
-    // Real reviews are never replaced by generated text.
-    patchSection(id, { heading: alt.heading, body: alt.body, ...(cur.type === "testimonials" ? {} : { items: alt.items }) });
+    if (!cur) return;
+    patchSection(id, rewriteText(cur, site));
     undoable("Sektionen har fået ny tekst.");
   };
 
