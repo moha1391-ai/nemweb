@@ -24,5 +24,7 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: UNSPLASH_ACCESS_KEY
+        sync: false
       - key: EMAIL_FROM
         value: "NemWeb <onboarding@resend.dev>"

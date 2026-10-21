@@ -21,7 +21,7 @@ export const Route = createFileRoute("/editor/$siteId")({
 
 function DraftEditor() {
   const { siteId } = Route.useParams();
-  const { plans } = Route.useLoaderData();
+  const { plans, stockPhotos } = Route.useLoaderData();
   const [site, setSite] = useState<Site | null | undefined>(undefined);
   useEffect(() => setSite(loadSite(siteId) ?? null), [siteId]);
   if (site === undefined) return <div className="grid min-h-screen place-items-center text-muted-foreground">Indlæser…</div>;
@@ -36,5 +36,5 @@ function DraftEditor() {
       </div>
     );
   const others = loadSites().filter((x) => x.id !== site.id && x.business.industry === site.business.industry).map((x) => x.theme);
-  return <SiteEditor mode="draft" plans={plans} initial={site} save={saveSite} others={others} back={<Button asChild variant="ghost" size="sm"><Link to="/mine-sider" aria-label="Til mine hjemmesider"><ArrowLeft className="h-4 w-4" /></Link></Button>} />;
+  return <SiteEditor mode="draft" plans={plans} stock={stockPhotos} initial={site} save={saveSite} others={others} back={<Button asChild variant="ghost" size="sm"><Link to="/mine-sider" aria-label="Til mine hjemmesider"><ArrowLeft className="h-4 w-4" /></Link></Button>} />;
 }

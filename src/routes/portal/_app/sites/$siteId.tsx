@@ -11,14 +11,14 @@ import type { Site } from "@/lib/site";
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
   loader: async ({ params }) => {
     const [data, config] = await Promise.all([portalGetSite({ data: { id: params.siteId } }), getPublicConfig()]);
-    return { ...data, plans: config.plans };
+    return { ...data, plans: config.plans, stockPhotos: config.stockPhotos };
   },
   head: () => ({ meta: [{ title: "Redigér hjemmeside – NemWeb" }] }),
   component: PortalEditor,
 });
 
 function PortalEditor() {
-  const { site, others, reviews, plans } = Route.useLoaderData();
+  const { site, others, reviews, plans, stockPhotos } = Route.useLoaderData();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
@@ -32,6 +32,7 @@ function PortalEditor() {
     <SiteEditor
       uploadImage={uploadImage}
       plans={plans}
+      stock={stockPhotos}
       reviews={reviews}
       reviewsLink={<Link to="/portal/anmeldelser" search={{ site: site.id }} className="font-semibold text-primary hover:underline">Gå til Anmeldelser</Link>}
       initial={site}

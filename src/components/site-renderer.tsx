@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
-import { hoursSummary, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
@@ -141,6 +141,7 @@ export function SiteRenderer({
           <BrandMark site={site} className="text-lg" height="h-8" />
           <span className="opacity-60">{[site.business.location, site.business.phone, site.business.email].filter(Boolean).join(" · ")}</span>
         </div>
+        <PhotoCredits site={site} editing={ctx.editing} />
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <p className="opacity-50">© {new Date().getFullYear()} {site.business.name}</p>
           {footerExtra}
@@ -269,6 +270,24 @@ function actions(ctx: Ctx) {
   const hasContact = ctx.site.sections.some((s) => s.type === "contact");
   const phone = b.phone ? `tel:${b.phone.replace(/[^\d+]/g, "")}` : undefined;
   return { main: booking ?? (hasContact ? "#s-contact" : phone), phone };
+}
+
+// "Fotos: Anna Berg og Mikkel Holm på Unsplash", with links as Unsplash requires.
+function PhotoCredits({ site, editing }: { site: Site; editing: boolean }) {
+  const used = imagesInUse(site);
+  const credits = Object.entries(site.credits ?? {}).filter(([url]) => used.has(url)).map(([, c]) => c);
+  const unique = credits.filter((c, i) => credits.findIndex((x) => x.url === c.url) === i);
+  if (!unique.length) return null;
+  const link = (href: string, text: string) => (editing ? <span>{text}</span> : <a href={href} target="_blank" rel="noopener" className="underline">{text}</a>);
+  return (
+    <p className="mt-4 text-[12px] opacity-50">
+      Fotos:{" "}
+      {unique.map((c, i) => (
+        <Fragment key={c.url}>{i > 0 && (i === unique.length - 1 ? " og " : ", ")}{link(c.url, c.name)}</Fragment>
+      ))}{" "}
+      på {link("https://unsplash.com/?utm_source=nemweb&utm_medium=referral", "Unsplash")}
+    </p>
+  );
 }
 
 // The business's own logo when it has one, otherwise its name in the site's heading font.

@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
-import { ArrowLeft, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowLeft, Images, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { StockPicker, useStock } from "@/components/stock-picker";
 
 export type UploadImage = (file: File) => Promise<string>;
 
@@ -48,6 +49,20 @@ function DropZone({ multiple, busy, onFiles, label }: { multiple?: boolean; busy
 }
 
 // One photo for a section (hero, om os …). Empty = the site's generated graphics.
+function StockButton({ multiple, max, onPick }: { multiple?: boolean; max?: number; onPick: (urls: string[]) => void }) {
+  const stock = useStock();
+  const [open, setOpen] = useState(false);
+  if (!stock.enabled) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold transition hover:border-foreground/30">
+        <Images className="h-4 w-4" /> Vælg fra fotobank
+      </button>
+      <StockPicker open={open} onOpenChange={setOpen} multiple={multiple} max={max} onPick={(p) => onPick(p.map((x) => x.url))} />
+    </>
+  );
+}
+
 export function ImagePicker({ value, fallback, onChange, upload }: { value: string; fallback: string; onChange: (url: string) => void; upload: UploadImage }) {
   const { busy, run } = useUploader(upload);
   return (
@@ -55,6 +70,7 @@ export function ImagePicker({ value, fallback, onChange, upload }: { value: stri
       {(value || fallback) && <img src={value || fallback} alt="" className={`aspect-video w-full rounded-md ${fallback ? "object-cover" : "bg-secondary object-contain p-4"}`} />}
       {fallback && <p className="text-xs text-muted-foreground">{value ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>}
       <DropZone busy={busy} label={value ? "Skift billede" : "Upload billede"} onFiles={(f) => f[0] && run([f[0]], onChange)} />
+      {fallback && <StockButton onPick={(u) => u[0] && onChange(u[0])} />}
       {value && <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => onChange("")}>{fallback ? "Brug genereret grafik i stedet" : "Fjern"}</button>}
     </div>
   );
@@ -92,6 +108,7 @@ export function GalleryPicker({ images, onChange, upload, max = 24 }: { images: 
         </div>
       )}
       <DropZone multiple busy={busy} label="Tilføj billeder" onFiles={add} />
+      <StockButton multiple max={Math.max(1, max - images.length)} onPick={(urls) => { latest.current = [...latest.current, ...urls].slice(0, max); onChange(latest.current); }} />
       {!images.length && <p className="text-xs text-muted-foreground">Uden egne billeder viser galleriet genereret grafik i sidens stil.</p>}
     </div>
   );

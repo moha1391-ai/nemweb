@@ -114,6 +114,12 @@ export interface Business {
   trade?: string | undefined;
 }
 
+// Who took a stock photo (Unsplash requires crediting the photographer and Unsplash).
+export interface PhotoCredit {
+  name: string;
+  url: string;
+}
+
 export interface Site {
   id: string;
   templateId: IndustryId;
@@ -124,6 +130,8 @@ export interface Site {
   pages: PageEntry[];
   sections: Section[];
   seo: { title: string; description: string; slug: string };
+  // Credits for stock photos, by image URL; only photos still in use are shown.
+  credits?: Record<string, PhotoCredit> | undefined;
   status: "draft" | "published-pending" | "published";
   createdAt: number;
   updatedAt: number;
@@ -327,6 +335,7 @@ export interface WizardData {
   images?: string[] | undefined;
   // What visitors should do: get in touch, book, or ask for a quote.
   cta?: "contact" | "booking" | "quote" | undefined;
+  credits?: Record<string, PhotoCredit> | undefined;
   persona: Persona;
   mode: "any" | "light" | "dark";
   primary: string;
@@ -424,6 +433,7 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
     theme,
     pages: d.pages.map((title) => ({ id: uid(), title, enabled: true })),
     sections: generateSections(d, theme.seed, overrides),
+    credits: d.credits,
     seo: {
       title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
       description: (d.business.description || t.tagline).slice(0, 155),
@@ -545,4 +555,14 @@ export function safeUrl(u: string | undefined | null): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// Every image URL a site actually shows (for crediting stock photos).
+export function imagesInUse(site: Site): Set<string> {
+  const out = new Set<string>();
+  for (const s of site.sections) {
+    if (s.image) out.add(s.image);
+    for (const i of s.images ?? []) out.add(i);
+  }
+  return out;
 }

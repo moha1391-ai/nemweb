@@ -15,7 +15,8 @@ import { DEFAULT_HOURS, INDUSTRIES, WIZARD_KEY, buildSite, proposeDesigns, recom
 import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
-import { getPublicConfig } from "@/functions/public";
+import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
+import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalUploadImage } from "@/functions/portal";
 import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
@@ -124,6 +125,8 @@ function Wizard() {
 
   const setB = <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => setD((p) => ({ ...p, business: { ...p.business, [k]: v } }));
   const b = d.business;
+  const config = Route.useLoaderData();
+  const addCredits = (photos: PickedPhoto[]) => setD((p) => ({ ...p, credits: { ...p.credits, ...Object.fromEntries(photos.map((x) => [x.url, x.credit])) } }));
 
   const upload = async (file: File, kind: "logo" | "photo") => {
     const { blob, width, height } = kind === "logo" ? await compressLogo(file) : await compressImage(file, account ? 1600 : 1000, account ? 0.82 : 0.72);
@@ -195,7 +198,11 @@ function Wizard() {
           {step === S.choice && <ChoiceStep owner={owner} onMore={() => go(S.features)} onAuto={() => go(account ? S.proposals : S.gate)} />}
           {step === S.features && <FeaturesStep d={d} setD={setD} visit={!!visit} />}
           {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
-          {step === S.photos && <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} />}
+          {step === S.photos && (
+            <StockContext.Provider value={{ enabled: config.stockPhotos, industry: b.industry, onPicked: addCredits }}>
+              <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} stock={config.stockPhotos} industry={b.industry} onCredits={addCredits} />
+            </StockContext.Provider>
+          )}
           {step === S.gate && (
             <GateStep
               d={finalData}
@@ -532,9 +539,23 @@ function LogoStep({ logo, onLogo, onRemove }: { logo?: string | undefined; onLog
   );
 }
 
-function PhotosStep({ images, max, onChange, upload, hasGallery }: { images: string[]; max: number; onChange: (i: string[]) => void; upload: (f: File) => Promise<string>; hasGallery: boolean }) {
+function PhotosStep({ images, max, onChange, upload, hasGallery, stock, industry, onCredits }: { images: string[]; max: number; onChange: (i: string[]) => void; upload: (f: File) => Promise<string>; hasGallery: boolean; stock: boolean; industry: string; onCredits: (p: PickedPhoto[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
+  const [bank, setBank] = useState(false);
+  const [finding, setFinding] = useState(false);
+  // "Find billeder til mig": the first four photos for the industry from the photo bank.
+  const findForMe = async () => {
+    setFinding(true);
+    const res = await searchStockPhotos({ data: { industry } }).catch(() => null);
+    setFinding(false);
+    if (!res?.ok) return void toast.error(res?.error ?? "Fotobanken svarede ikke.");
+    const pick = res.photos.slice(0, Math.min(4, max - latest.current.length));
+    for (const p of pick) void trackStockDownload({ data: { downloadLocation: p.downloadLocation } }).catch(() => {});
+    onCredits(pick.map((p) => ({ url: p.url, credit: p.credit })));
+    latest.current = [...latest.current, ...pick.map((p) => p.url)];
+    onChange(latest.current);
+  };
   const latest = useRef(images);
   latest.current = images;
   const take = async (files: File[]) => {
@@ -561,15 +582,28 @@ function PhotosStep({ images, max, onChange, upload, hasGallery }: { images: str
   const roles = (i: number) => (i === 0 ? "Topbillede" : i === 1 ? "Om os" : hasGallery || images.length >= 3 ? "Galleri" : "");
   return (
     <div>
-      <StepHead title="Billeder af jer og jeres arbejde" text="Egne billeder gør siden troværdig. Det første bliver topbillede, det næste kommer under Om os, og resten samles i et galleri. Uden billeder bruger vi grafik i sidens stil." />
+      <StepHead title="Billeder af jer og jeres arbejde" text="Egne billeder gør siden mest troværdig, men I kan også hente gratis billeder fra fotobanken. Det første bliver topbillede, det næste kommer under Om os, og resten samles i et galleri." />
       <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
         {busy ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
         <span className="text-left">
           <span className="block font-semibold">{busy ? "Uploader…" : images.length ? "Tilføj flere billeder" : "Vælg billeder"}</span>
-          <span className="block text-sm text-muted-foreground">Træk dem hertil eller klik · flere ad gangen · {images.length}/{max}</span>
+          <span className="block text-sm text-muted-foreground">Egne billeder: træk dem hertil eller klik · {images.length}/{max}</span>
         </span>
       </button>
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      {stock && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={findForMe} disabled={finding || images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
+            {finding ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <Sparkles className="h-5 w-5 text-primary" />}
+            <span><span className="block font-semibold">Find billeder til mig</span><span className="block text-xs text-muted-foreground">Vi henter billeder, der passer til jeres branche</span></span>
+          </button>
+          <button type="button" onClick={() => setBank(true)} disabled={images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
+            <ImageIcon className="h-5 w-5 text-primary" />
+            <span><span className="block font-semibold">Vælg selv fra fotobank</span><span className="block text-xs text-muted-foreground">Gratis billeder fra Unsplash</span></span>
+          </button>
+          <StockPicker open={bank} onOpenChange={setBank} multiple max={Math.max(1, max - images.length)} onPick={(p) => { latest.current = [...latest.current, ...p.map((x) => x.url)].slice(0, max); onChange(latest.current); }} />
+        </div>
+      )}
       {images.length > 0 && (
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {images.map((src, i) => (

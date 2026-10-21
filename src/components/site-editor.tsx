@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, LayoutList, Monitor, Pa
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { type UploadImage } from "@/components/image-picker";
+import { StockContext, type PickedPhoto } from "@/components/stock-picker";
 import { ScaledCanvas } from "@/components/editor/scaled-canvas";
 import { DesignPanel } from "@/components/editor/design-panel";
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
@@ -53,6 +54,8 @@ export interface SiteEditorProps {
   plans?: Plan[];
   // "draft": a browser draft, publishing starts with creating an account.
   mode?: "draft" | "portal";
+  // The Unsplash photo bank is configured on the server.
+  stock?: boolean;
 }
 
 const draftUpload: UploadImage = async (file) => {
@@ -62,7 +65,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal" }: SiteEditorProps) {
+export function SiteEditor({ initial, save, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
   const [site, setSite] = useState<Site>(initial);
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
@@ -226,7 +229,13 @@ export function SiteEditor({ initial, save, others, back, uploadImage = draftUpl
     </div>
   );
 
+  const stockSettings = useMemo(
+    () => ({ enabled: stock, industry: site.business.industry, onPicked: (photos: PickedPhoto[]) => update((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
+    [stock, site.business.industry, update],
+  );
+
   return (
+    <StockContext.Provider value={stockSettings}>
     <div className="flex h-[100dvh] flex-col bg-muted">
       {/* Top bar: everything that concerns the whole site. */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2 sm:px-3">
@@ -290,6 +299,7 @@ export function SiteEditor({ initial, save, others, back, uploadImage = draftUpl
 
       <PublishDialog open={publish} onOpenChange={setPublish} site={site} missing={missing} plans={plans} mode={mode} onSubmit={() => { update((s) => ({ ...s, status: "published-pending" })); setPublish(false); toast.success("Tak! Vi gennemgår siden og giver besked, når den er live."); }} />
     </div>
+    </StockContext.Provider>
   );
 }
 

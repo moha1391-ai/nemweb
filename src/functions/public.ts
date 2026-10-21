@@ -7,6 +7,8 @@ import { submitContact } from "@/server/contact";
 import { requestInfo } from "@/server/request";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
+import { STOCK_QUERIES, searchStock, stockEnabled, trackDownload } from "@/server/stock";
+import { anonymizeIp } from "@/server/consent";
 
 export const getPublicConfig = createServerFn({ method: "GET" }).handler(async () => {
   const s = await getAllSettings();
@@ -15,8 +17,36 @@ export const getPublicConfig = createServerFn({ method: "GET" }).handler(async (
     templateOverrides: s["templates.overrides"],
     features: { signup: s["features.signup"], reviews: s["features.reviews"] },
     cookiePolicyVersion: s["cookies.policyVersion"],
+    stockPhotos: stockEnabled(),
   };
 });
+
+// Stock photo search for the wizard and the editor. Public (the wizard runs before
+// login), so each network gets a modest number of searches; results are cached.
+const searches = new Map<string, number[]>();
+const SEARCHES_PER_HOUR = 60;
+
+export const searchStockPhotos = createServerFn({ method: "GET" })
+  .validator(z.object({ query: z.string().trim().max(80).optional(), industry: z.string().max(40).optional(), page: z.number().int().min(1).max(10).optional() }))
+  .handler(async ({ data }) => {
+    if (!stockEnabled()) return { ok: false as const, error: "Fotobanken er ikke slået til." };
+    const ip = anonymizeIp(requestInfo().ip ?? "ukendt");
+    const now = Date.now();
+    const recent = (searches.get(ip) ?? []).filter((t) => now - t < 3600_000);
+    if (recent.length >= SEARCHES_PER_HOUR) return { ok: false as const, error: "Du har søgt mange gange. Prøv igen om lidt." };
+    searches.set(ip, [...recent, now]);
+    const query = data.query || STOCK_QUERIES[data.industry ?? ""] || "small business";
+    try {
+      return { ok: true as const, query, photos: await searchStock(query, data.page ?? 1) };
+    } catch (e) {
+      return { ok: false as const, error: e instanceof Error ? e.message : "Fotobanken svarede ikke." };
+    }
+  });
+
+// Called when a customer picks a photo (Unsplash's "download" event for the photographer).
+export const trackStockDownload = createServerFn({ method: "POST" })
+  .validator(z.object({ downloadLocation: z.string().url().max(500) }))
+  .handler(async ({ data }) => ({ ok: await trackDownload(data.downloadLocation).catch(() => false) }));
 
 export const recordConsent = createServerFn({ method: "POST" })
   .validator(
