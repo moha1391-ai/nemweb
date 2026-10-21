@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from "vitest";
-import { isDownloadLocation, searchStock, trackDownload } from "@/server/stock";
+import { diagnoseStock, isDownloadLocation, searchStock, trackDownload } from "@/server/stock";
 import { imagesInUse, type Site } from "@/lib/site";
 
 const apiPhoto = (id: string) => ({
@@ -59,5 +59,32 @@ describe("Unsplash photo bank", () => {
   it("credits only photos the site still shows", () => {
     const site = { sections: [{ id: "1", type: "hero", heading: "", body: "", image: "u1" }, { id: "2", type: "gallery", heading: "", body: "", images: ["u2"] }] } as unknown as Site;
     expect([...imagesInUse(site)]).toEqual(["u1", "u2"]);
+  });
+});
+
+describe("photo bank check in admin", () => {
+  it("says when the key is missing", async () => {
+    expect(await diagnoseStock()).toMatchObject({ configured: false });
+  });
+
+  it("trims a pasted key, never returns it, and passes on Unsplash's own error", async () => {
+    process.env["UNSPLASH_ACCESS_KEY"] = "abcdefghijklmnop\n";
+    let auth = "";
+    const res = await diagnoseStock(async (_u, init) => {
+      auth = String((init?.headers as Record<string, string>)["Authorization"]);
+      return new Response(JSON.stringify({ errors: ["OAuth error: The access token is invalid"] }), { status: 401 });
+    });
+    expect(auth).toBe("Client-ID abcdefghijklmnop");
+    expect(res).toMatchObject({ configured: true, ok: false, status: 401 });
+    expect(res.keyHint).toBe("abcd… (16 tegn, mellemrum eller linjeskift fjernet)");
+    expect(res.message).toContain("Access Key");
+    expect(res.message).toContain("The access token is invalid");
+    expect(JSON.stringify(res)).not.toContain("efghijklmnop");
+  });
+
+  it("reports the remaining requests when it works", async () => {
+    process.env["UNSPLASH_ACCESS_KEY"] = "test-key";
+    const res = await diagnoseStock(async () => new Response("{}", { status: 200, headers: { "X-Ratelimit-Remaining": "48", "X-Ratelimit-Limit": "50" } }));
+    expect(res).toMatchObject({ ok: true, remaining: "48", limit: "50", message: "Fotobanken virker." });
   });
 });

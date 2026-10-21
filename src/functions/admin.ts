@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS, getAllSettings, setSetting, SETTING_SCHEMAS } from "@
 import { listTables, queryTable } from "@/server/admin/db-viewer";
 import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
+import { diagnoseStock } from "@/server/stock";
 
 const PAGE_SIZE = 25;
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -19,6 +20,13 @@ const uuid = z.string().uuid();
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 // JSON columns go to the browser as text, so every value is plainly serializable.
 const json = (v: unknown) => (v === null || v === undefined ? null : JSON.stringify(v));
+
+/* ---------- Photo bank ---------- */
+
+export const adminTestStock = createServerFn({ method: "POST" }).handler(async () => {
+  await requireAdmin();
+  return diagnoseStock();
+});
 
 /* ---------- Dashboard ---------- */
 

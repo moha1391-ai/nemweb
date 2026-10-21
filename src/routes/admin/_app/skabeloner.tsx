@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminGetSettings, adminUpdateSetting } from "@/functions/admin";
+import { adminGetSettings, adminTestStock, adminUpdateSetting } from "@/functions/admin";
 import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker } from "@/components/stock-picker";
 import { TEMPLATES, type TemplateOverrides } from "@/lib/site";
@@ -61,6 +61,7 @@ function TemplatesAdmin() {
         }
       />
       {error && <div className="mb-4"><FormError>{error}</FormError></div>}
+      <StockCheck />
       <Panel title="Sektioner og designvarianter" className="mb-4">
         <div className="grid gap-4 p-4 text-[14px] md:grid-cols-3">
           <div><div className="mb-1 font-medium">Sektioner</div><p className="text-muted-foreground">{SECTION_LABELS.join(", ")}</p></div>
@@ -99,6 +100,37 @@ type Photo = NonNullable<TemplateOverrides[string]["photos"]>[number];
 
 // Stock photos for the industry: used in the template gallery and in new sites until the
 // customer adds their own.
+// Asks Unsplash once and shows its own answer, so a wrong or missing key is easy to spot.
+function StockCheck() {
+  const [res, setRes] = useState<Awaited<ReturnType<typeof adminTestStock>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setRes(await adminTestStock().catch(() => ({ configured: false, message: "Testen kunne ikke køres." })));
+    setBusy(false);
+  };
+  return (
+    <Panel title="Fotobank (Unsplash)" className="mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 p-4 text-[14px]">
+        <div className="min-w-0 flex-1 space-y-1">
+          {!res && <p className="text-muted-foreground">Test om serveren kan hente billeder fra Unsplash.</p>}
+          {res && (
+            <>
+              <p className={res.ok ? "font-semibold text-emerald-700" : "font-semibold text-destructive"}>{res.message}</p>
+              <p className="text-muted-foreground">
+                {res.configured ? `Nøgle: ${res.keyHint}` : "Ingen nøgle."}
+                {res.status !== undefined && ` · Svar: ${res.status}`}
+                {res.remaining != null && ` · ${res.remaining} af ${res.limit} forespørgsler tilbage denne time`}
+              </p>
+            </>
+          )}
+        </div>
+        <Button size="sm" variant="outline" onClick={run} disabled={busy}>{busy ? "Tester…" : "Test fotobanken"}</Button>
+      </div>
+    </Panel>
+  );
+}
+
 function TemplatePhotos({ industry, stock, photos, onChange }: { industry: string; stock: boolean; photos: Photo[]; onChange: (p: Photo[]) => void }) {
   const [open, setOpen] = useState(false);
   return (

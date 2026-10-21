@@ -6,7 +6,9 @@
 // Demo apps get 50 requests an hour, so searches are cached for an hour.
 import { env } from "./env";
 
-export const stockEnabled = () => !!env("UNSPLASH_ACCESS_KEY");
+// Trimmed: a key pasted with a trailing space or line break is otherwise rejected as invalid.
+const accessKey = () => env("UNSPLASH_ACCESS_KEY")?.trim() || undefined;
+export const stockEnabled = () => !!accessKey();
 
 export interface StockPhoto {
   id: string;
@@ -54,15 +56,19 @@ function toPhoto(p: ApiPhoto): StockPhoto {
 }
 
 export async function searchStock(query: string, page = 1, fetcher: typeof fetch = fetch): Promise<StockPhoto[]> {
-  const key = env("UNSPLASH_ACCESS_KEY");
+  const key = accessKey();
   if (!key) throw new Error("Fotobanken er ikke slået til.");
   const q = query.trim().toLowerCase().slice(0, 80);
   const cacheKey = `${q}|${page}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.photos;
   const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&page=${page}&per_page=18&orientation=landscape&content_filter=high`;
-  const res = await fetcher(url, { headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" } }).catch(() => null);
+  const res = await fetcher(url, { headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" } }).catch((e) => {
+    console.error("[fotobank] kunne ikke nå Unsplash:", e instanceof Error ? e.message : e);
+    return null;
+  });
   if (!res) throw new Error("Fotobanken kunne ikke nås. Prøv igen om lidt.");
+  if (!res.ok) console.error(`[fotobank] Unsplash svarede ${res.status}:`, (await res.clone().text().catch(() => "")).slice(0, 300));
   if (res.status === 401) throw new Error("Fotobanken er ikke sat rigtigt op (forkert nøgle).");
   if (res.status === 403 || res.status === 429) throw new Error("Fotobanken har travlt lige nu. Prøv igen om lidt.");
   if (!res.ok) throw new Error("Fotobanken svarede ikke.");
@@ -85,10 +91,44 @@ export function isDownloadLocation(u: string): boolean {
 }
 
 export async function trackDownload(downloadLocation: string, fetcher: typeof fetch = fetch): Promise<boolean> {
-  const key = env("UNSPLASH_ACCESS_KEY");
+  const key = accessKey();
   if (!key || !isDownloadLocation(downloadLocation)) return false;
   const res = await fetcher(downloadLocation, { headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" } });
   return res.ok;
+}
+
+export interface StockDiagnosis {
+  configured: boolean;
+  keyHint?: string;
+  status?: number;
+  ok?: boolean;
+  message: string;
+  remaining?: string | null;
+  limit?: string | null;
+}
+
+// For the admin: one real request, with Unsplash's own answer. Never returns the key itself.
+export async function diagnoseStock(fetcher: typeof fetch = fetch): Promise<StockDiagnosis> {
+  const raw = env("UNSPLASH_ACCESS_KEY");
+  const key = accessKey();
+  if (!key) return { configured: false, message: "UNSPLASH_ACCESS_KEY er ikke sat på serveren (eller er tom). Tjek navnet i Render → Environment, og at tjenesten er genstartet efter ændringen." };
+  const keyHint = `${key.slice(0, 4)}… (${key.length} tegn${raw !== key ? ", mellemrum eller linjeskift fjernet" : ""})`;
+  const res = await fetcher("https://api.unsplash.com/search/photos?query=office&per_page=1", { headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" } }).catch((e: unknown) => e as Error);
+  if (res instanceof Error) return { configured: true, keyHint, message: `Serveren kunne ikke nå api.unsplash.com: ${res.message}` };
+  const body = await res.text().catch(() => "");
+  let detail = "";
+  try {
+    detail = ((JSON.parse(body) as { errors?: string[] }).errors ?? []).join(" ");
+  } catch {
+    detail = body.slice(0, 200);
+  }
+  const hints: Record<number, string> = {
+    401: "Nøglen afvises. Brug Access Key (ikke Secret Key) fra jeres app på unsplash.com/oauth/applications.",
+    403: "Adgang nægtet. Oftest er timegrænsen nået (demo: 50 forespørgsler i timen), eller appen er deaktiveret.",
+    429: "For mange forespørgsler. Vent til næste hele time.",
+  };
+  const message = res.ok ? "Fotobanken virker." : `${hints[res.status] ?? "Unsplash svarede med en fejl."}${detail ? ` Unsplash siger: "${detail}"` : ""}`;
+  return { configured: true, keyHint, status: res.status, ok: res.ok, message, remaining: res.headers.get("x-ratelimit-remaining"), limit: res.headers.get("x-ratelimit-limit") };
 }
 
 // Unsplash search works best in English; Danish industries start from these words.
