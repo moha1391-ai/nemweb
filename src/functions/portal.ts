@@ -8,7 +8,7 @@ import { audit } from "@/server/audit";
 import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
-import { saveImage } from "@/server/media";
+import { deleteUnusedImage, listImages, saveImage } from "@/server/media";
 import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/server/ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
@@ -24,6 +24,37 @@ const actor = (s: Awaited<ReturnType<typeof requireCustomer>>) =>
   s.impersonator
     ? { actorId: s.impersonator.id, actorRole: "superadmin" as const, impersonatedUserId: s.user.id }
     : { actorId: s.user.id, actorRole: "customer" as const };
+
+// For the portal's menu: unread messages and the site "Redigér side" / "Se din side" open.
+export const portalNavInfo = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  const [site] = await listOwnedSites(user.id);
+  return {
+    unread: await unreadCount(user.id).catch(() => 0),
+    site: site ? { id: site.id, slug: site.slug, status: site.status } : null,
+  };
+});
+
+export const portalSupport = createServerFn({ method: "GET" }).handler(async () => {
+  await requireCustomer();
+  return { supportEmail: (await getAllSettings())["texts.supportEmail"] };
+});
+
+/* ---------- Media library ---------- */
+
+export const portalMedia = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  return listImages(user.id);
+});
+
+export const portalDeleteMedia = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const res = await deleteUnusedImage(session.user.id, data.id);
+    if (res.ok && session.impersonator) await audit({ ...actor(session), action: "media.deleted", targetType: "media", targetId: data.id });
+    return res;
+  });
 
 /* ---------- AI copy ---------- */
 
@@ -127,6 +158,9 @@ export const portalOverview = createServerFn({ method: "GET" }).handler(async ()
     allowance: await siteAllowance(user.id),
     welcome: settings["texts.portalWelcome"],
     supportEmail: settings["texts.supportEmail"],
+    // The site the home page is about: the one worked on most recently.
+    primary: sites[0] ? rowToSite(sites[0]) : null,
+    fromPrice: Math.min(...settings["pricing.plans"].map((p) => p.monthly)),
     sites: sites.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug, status: s.status, updatedAt: iso(s.updatedAt)!, customDomain: s.customDomain })),
     subscription: sub ? { planId: sub.planId, planName: settings["pricing.plans"].find((p) => p.id === sub.planId)?.name ?? sub.planId, status: sub.status, interval: sub.interval, currentPeriodEnd: iso(sub.currentPeriodEnd) } : null,
     addons: addons.map((a) => ({ id: a.id, name: a.name, description: a.description, monthlyPriceOre: a.monthlyPriceOre, active: owned.some((o) => o.addonId === a.id && o.status === "active") })),

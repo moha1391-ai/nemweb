@@ -22,7 +22,7 @@ function useUploader(upload: UploadImage) {
   return { busy: busy > 0, run };
 }
 
-function DropZone({ multiple, busy, onFiles, label }: { multiple?: boolean; busy: boolean; onFiles: (f: File[]) => void; label: string }) {
+export function DropZone({ multiple, busy, onFiles, label }: { multiple?: boolean; busy: boolean; onFiles: (f: File[]) => void; label: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const drop = (e: DragEvent) => {

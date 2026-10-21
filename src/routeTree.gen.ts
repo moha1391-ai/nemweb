@@ -43,12 +43,15 @@ import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
 import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/anmeldelser'
 import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/henvendelser'
+import { Route as PortalAppHjaelpRouteImport } from './routes/portal/_app/hjaelp'
+import { Route as PortalAppMedierRouteImport } from './routes/portal/_app/medier'
 import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
 import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
 import { Route as SiteSlugServiceRouteImport } from './routes/site.$slug_.$service'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
 import { Route as AdminAppKunderIdRouteImport } from './routes/admin/_app/kunder/$id'
 import { Route as PortalAppSitesSiteIdRouteImport } from './routes/portal/_app/sites/$siteId'
+import { Route as PortalAppVisSiteIdRouteImport } from './routes/portal/_app/vis.$siteId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -218,6 +221,16 @@ const PortalAppHenvendelserRoute = PortalAppHenvendelserRouteImport.update({
   path: '/henvendelser',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppHjaelpRoute = PortalAppHjaelpRouteImport.update({
+  id: '/hjaelp',
+  path: '/hjaelp',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppMedierRoute = PortalAppMedierRouteImport.update({
+  id: '/medier',
+  path: '/medier',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const PortalAppProfilRoute = PortalAppProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
@@ -246,6 +259,11 @@ const AdminAppKunderIdRoute = AdminAppKunderIdRouteImport.update({
 const PortalAppSitesSiteIdRoute = PortalAppSitesSiteIdRouteImport.update({
   id: '/sites/$siteId',
   path: '/sites/$siteId',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppVisSiteIdRoute = PortalAppVisSiteIdRouteImport.update({
+  id: '/vis/$siteId',
+  path: '/vis/$siteId',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
 
@@ -280,6 +298,8 @@ export interface FileRoutesByFullPath {
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
+  '/portal/hjaelp': typeof PortalAppHjaelpRoute
+  '/portal/medier': typeof PortalAppMedierRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug/$service': typeof SiteSlugServiceRoute
@@ -287,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalAppIndexRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesByTo {
@@ -320,11 +341,14 @@ export interface FileRoutesByTo {
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
+  '/portal/hjaelp': typeof PortalAppHjaelpRoute
+  '/portal/medier': typeof PortalAppMedierRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/kunder': typeof AdminAppKunderIndexRoute
 }
 export interface FileRoutesById {
@@ -361,6 +385,8 @@ export interface FileRoutesById {
   '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
   '/portal/_app/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/_app/henvendelser': typeof PortalAppHenvendelserRoute
+  '/portal/_app/hjaelp': typeof PortalAppHjaelpRoute
+  '/portal/_app/medier': typeof PortalAppMedierRoute
   '/portal/_app/profil': typeof PortalAppProfilRoute
   '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug_/$service': typeof SiteSlugServiceRoute
@@ -368,6 +394,7 @@ export interface FileRoutesById {
   '/portal/_app/': typeof PortalAppIndexRoute
   '/admin/_app/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/_app/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/_app/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/_app/kunder/': typeof AdminAppKunderIndexRoute
 }
 export interface FileRouteTypes {
@@ -403,6 +430,8 @@ export interface FileRouteTypes {
     | '/portal/abonnement'
     | '/portal/anmeldelser'
     | '/portal/henvendelser'
+    | '/portal/hjaelp'
+    | '/portal/medier'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/site/$slug/$service'
@@ -410,6 +439,7 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/kunder/$id'
     | '/portal/sites/$siteId'
+    | '/portal/vis/$siteId'
     | '/admin/kunder/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -443,11 +473,14 @@ export interface FileRouteTypes {
     | '/portal/abonnement'
     | '/portal/anmeldelser'
     | '/portal/henvendelser'
+    | '/portal/hjaelp'
+    | '/portal/medier'
     | '/portal/profil'
     | '/portal/tilkoeb'
     | '/site/$slug/$service'
     | '/admin/kunder/$id'
     | '/portal/sites/$siteId'
+    | '/portal/vis/$siteId'
     | '/admin/kunder'
   id:
     | '__root__'
@@ -483,6 +516,8 @@ export interface FileRouteTypes {
     | '/portal/_app/abonnement'
     | '/portal/_app/anmeldelser'
     | '/portal/_app/henvendelser'
+    | '/portal/_app/hjaelp'
+    | '/portal/_app/medier'
     | '/portal/_app/profil'
     | '/portal/_app/tilkoeb'
     | '/site/$slug_/$service'
@@ -490,6 +525,7 @@ export interface FileRouteTypes {
     | '/portal/_app/'
     | '/admin/_app/kunder/$id'
     | '/portal/_app/sites/$siteId'
+    | '/portal/_app/vis/$siteId'
     | '/admin/_app/kunder/'
   fileRoutesById: FileRoutesById
 }
@@ -749,6 +785,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppHenvendelserRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/hjaelp': {
+      id: '/portal/_app/hjaelp'
+      path: '/hjaelp'
+      fullPath: '/portal/hjaelp'
+      preLoaderRoute: typeof PortalAppHjaelpRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/medier': {
+      id: '/portal/_app/medier'
+      path: '/medier'
+      fullPath: '/portal/medier'
+      preLoaderRoute: typeof PortalAppMedierRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/portal/_app/profil': {
       id: '/portal/_app/profil'
       path: '/profil'
@@ -789,6 +839,13 @@ declare module '@tanstack/react-router' {
       path: '/sites/$siteId'
       fullPath: '/portal/sites/$siteId'
       preLoaderRoute: typeof PortalAppSitesSiteIdRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/vis/$siteId': {
+      id: '/portal/_app/vis/$siteId'
+      path: '/vis/$siteId'
+      fullPath: '/portal/vis/$siteId'
+      preLoaderRoute: typeof PortalAppVisSiteIdRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
   }
@@ -844,20 +901,26 @@ interface PortalAppRouteRouteChildren {
   PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
   PortalAppAnmeldelserRoute: typeof PortalAppAnmeldelserRoute
   PortalAppHenvendelserRoute: typeof PortalAppHenvendelserRoute
+  PortalAppHjaelpRoute: typeof PortalAppHjaelpRoute
+  PortalAppMedierRoute: typeof PortalAppMedierRoute
   PortalAppProfilRoute: typeof PortalAppProfilRoute
   PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
   PortalAppSitesSiteIdRoute: typeof PortalAppSitesSiteIdRoute
+  PortalAppVisSiteIdRoute: typeof PortalAppVisSiteIdRoute
 }
 
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppAbonnementRoute: PortalAppAbonnementRoute,
   PortalAppAnmeldelserRoute: PortalAppAnmeldelserRoute,
   PortalAppHenvendelserRoute: PortalAppHenvendelserRoute,
+  PortalAppHjaelpRoute: PortalAppHjaelpRoute,
+  PortalAppMedierRoute: PortalAppMedierRoute,
   PortalAppProfilRoute: PortalAppProfilRoute,
   PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
   PortalAppSitesSiteIdRoute: PortalAppSitesSiteIdRoute,
+  PortalAppVisSiteIdRoute: PortalAppVisSiteIdRoute,
 }
 
 const PortalAppRouteRouteWithChildren = PortalAppRouteRoute._addFileChildren(

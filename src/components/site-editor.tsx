@@ -43,6 +43,9 @@ export interface SiteEditorProps {
   save: (site: Site) => void | Promise<void>;
   // Portal: asks the server to send the site for publishing (checks the plan first).
   requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string }>) | undefined;
+  // Where to start: a panel, and a section (by type) to open, e.g. from the portal's home page.
+  initialPanel?: "content" | "design" | "settings" | undefined;
+  initialSection?: string | undefined;
   // Portal with AI on: writes a new heading and text for a section.
   aiRewrite?: ((s: Section) => Promise<{ ok: true; text: { heading: string; body: string } } | { ok: false; error: string }>) | undefined;
   // Designs of the customer's other sites in the same industry; new styles avoid them.
@@ -69,13 +72,13 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
-  const [sel, setSel] = useState<string | undefined>();
-  const [tab, setTab] = useState<Tab>("content");
+  const [sel, setSel] = useState<string | undefined>(() => (initialSection ? fixPhotoSlots(initial).sections.find((x) => x.type === initialSection)?.id : undefined));
+  const [tab, setTab] = useState<Tab>(initialPanel ?? "content");
   const [device, setDevice] = useState<Device>("desktop");
   const [sheet, setSheet] = useState(false);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
@@ -306,7 +309,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, b
               // A service page is made from the services section, so a click there opens it.
               <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => { const id = site.sections.find((x) => x.type === "services")?.id; if (id) select(id); }} compact={device === "mobile"} />
             ) : (
-              <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={setServicePage} compact={device === "mobile"} sectionTools={tools} />
+              <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={setServicePage} onEditText={patchSection} compact={device === "mobile"} sectionTools={tools} />
             )}
           </ScaledCanvas>
         </main>

@@ -26,6 +26,8 @@ interface Ctx {
   center: boolean;
   reviews: Review[];
   onContact?: ContactHandler | undefined;
+  // Editor: saves a heading or text typed directly on the page.
+  editText?: ((id: string, patch: Partial<Section>) => void) | undefined;
   // Where a service's own page is: a link on the live site, or the editor opening it.
   serviceLink?: ((title: string) => { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined }) | undefined;
 }
@@ -58,6 +60,7 @@ export function SiteRenderer({
   page,
   basePath,
   onOpenPage,
+  onEditText,
 }: {
   // A service's own page (its slug) instead of the front page.
   page?: string | undefined;
@@ -65,6 +68,8 @@ export function SiteRenderer({
   basePath?: string | undefined;
   // Editor: open a service's page (or the front page with null).
   onOpenPage?: ((slug: string | null) => void) | undefined;
+  // Editor: headings and texts can be edited right on the page.
+  onEditText?: ((id: string, patch: Partial<Section>) => void) | undefined;
   // Editor only: buttons shown on the selected section (move, copy, delete).
   sectionTools?: ((s: Section, index: number) => ReactNode) | undefined;
   // Public site only: sends the contact form. Without it the form is a preview.
@@ -90,6 +95,8 @@ export function SiteRenderer({
     compact: !!compact,
     editing: !!onSelect,
     onContact,
+    // A service page is made when shown, so its texts are edited in the panel, not here.
+    editText: service ? undefined : onEditText,
     serviceLink: basePath
       ? (title) => ({ href: `${basePath}/${serviceSlug(title)}` })
       : onOpenPage
@@ -576,6 +583,42 @@ function HeroBadges({ ctx }: { ctx: Ctx }) {
   );
 }
 
+// A heading or text that can be edited right on the page in the editor: Enter (in a heading)
+// or clicking elsewhere saves, Escape cancels. Elsewhere it is plain text.
+function Ed({ ctx, s, field }: { ctx: Ctx; s: Section; field: "heading" | "body" }) {
+  const value = s[field];
+  if (!ctx.editText) return <>{value}</>;
+  const save = ctx.editText;
+  return (
+    <span
+      key={value}
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      role="textbox"
+      aria-label={field === "heading" ? "Overskrift" : "Tekst"}
+      title="Klik for at rette"
+      className="cursor-text rounded-[4px] outline-none transition hover:bg-[color-mix(in_srgb,var(--s-primary)_12%,transparent)] focus:bg-[color-mix(in_srgb,var(--s-primary)_12%,transparent)] focus:ring-2 focus:ring-[var(--s-primary)]"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && field === "heading") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+        if (e.key === "Escape") {
+          e.currentTarget.textContent = value;
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) => {
+        const next = (e.currentTarget.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (next !== value && (next || field === "body")) save(s.id, { [field]: next });
+        else e.currentTarget.textContent = value;
+      }}
+    >
+      {value}
+    </span>
+  );
+}
+
 // Scroll reveal for the i-th card in a row: each one a little after the one before.
 const rise = (ctx: Ctx, i = 0) => (ctx.editing || ctx.compact ? {} : { className: "reveal", style: { "--d": `${Math.min(i, 5) * 90}ms` } as CSSProperties });
 
@@ -605,8 +648,8 @@ function Heading({ ctx, s, eyebrow }: { ctx: Ctx; s: Section; eyebrow?: string }
   return (
     <div className={`${ctx.center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"} ${ctx.editing || ctx.compact ? "" : "reveal"}`}>
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-      <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
-      {s.body && <p className={`mt-5 text-lg opacity-70 @3xl:text-xl ${ctx.center ? "mx-auto max-w-2xl" : "max-w-2xl"}`}>{s.body}</p>}
+      <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+      {s.body && <p className={`mt-5 text-lg opacity-70 @3xl:text-xl ${ctx.center ? "mx-auto max-w-2xl" : "max-w-2xl"}`}><Ed ctx={ctx} s={s} field="body" /></p>}
     </div>
   );
 }
@@ -656,8 +699,8 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
           <Visual ctx={ctx} s={s} slot={1} image={s.image} w={700} h={760} className={reveal} />
           <div className={reveal}>
             <Eyebrow>Om os</Eyebrow>
-            <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
-            <p className="mt-6 text-lg leading-relaxed opacity-75 @3xl:text-xl">{s.body}</p>
+            <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+            <p className="mt-6 text-lg leading-relaxed opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
           </div>
         </section>
       );
@@ -708,16 +751,16 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
       return index % 2 ? (
         <section className={pad}>
           <div className="rounded-[var(--s-radius)] p-10 @3xl:p-16" style={{ background: "var(--s-accent2)", color: "var(--s-on-accent2)" }}>
-            <h2 className="s-head max-w-2xl text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
-            <p className="mt-4 max-w-lg opacity-85">{s.body}</p>
+            <h2 className="s-head max-w-2xl text-4xl leading-[1.05] @3xl:text-5xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+            <p className="mt-4 max-w-lg opacity-85"><Ed ctx={ctx} s={s} field="body" /></p>
             {s.ctaLabel && <div className="mt-8"><Btn href={actions(ctx).main}>{s.ctaLabel}</Btn></div>}
           </div>
         </section>
       ) : (
         <section className={`relative ${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
           <Edge ctx={ctx} color="var(--s-primary)" />
-          <h2 className={`s-head mx-auto max-w-3xl text-4xl leading-[1.05] @3xl:text-6xl ${reveal}`}>{s.heading}</h2>
-          <p className="mx-auto mt-5 max-w-lg text-lg opacity-85">{s.body}</p>
+          <h2 className={`s-head mx-auto max-w-3xl text-4xl leading-[1.05] @3xl:text-6xl ${reveal}`}><Ed ctx={ctx} s={s} field="heading" /></h2>
+          <p className="mx-auto mt-5 max-w-lg text-lg opacity-85"><Ed ctx={ctx} s={s} field="body" /></p>
           {s.ctaLabel && <div className="mt-9"><Btn variant="inverse" href={actions(ctx).main}>{s.ctaLabel}</Btn></div>}
         </section>
       );
@@ -726,8 +769,8 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
         <section className={`${pad} grid gap-12 @3xl:grid-cols-2 @3xl:gap-20`}>
           <div>
             <Eyebrow>Kontakt</Eyebrow>
-            <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
-            <p className="mt-4 opacity-70">{s.body}</p>
+            <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+            <p className="mt-4 opacity-70"><Ed ctx={ctx} s={s} field="body" /></p>
             <ul className="mt-8 space-y-4 text-lg">
               {ctx.site.business.phone && <li className="flex items-center gap-3"><Phone className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.phone : <a href={actions(ctx).phone} className="hover:underline">{ctx.site.business.phone}</a>}</li>}
               {ctx.site.business.email && <li className="flex items-center gap-3"><Mail className="h-4 w-4 opacity-60" />{ctx.editing ? ctx.site.business.email : <a href={`mailto:${ctx.site.business.email}`} className="hover:underline">{ctx.site.business.email}</a>}</li>}
@@ -861,8 +904,8 @@ function Help({ s, ctx }: { s: Section; ctx: Ctx }) {
       <Edge ctx={ctx} color="var(--s-accent2)" />
       <div className="grid gap-12 @3xl:grid-cols-[1fr_1.2fr] @3xl:items-center">
         <div>
-          <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
-          {s.body && <p className="mt-4 max-w-md text-lg opacity-85">{s.body}</p>}
+          <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+          {s.body && <p className="mt-4 max-w-md text-lg opacity-85"><Ed ctx={ctx} s={s} field="body" /></p>}
           <div className="mt-8 flex flex-wrap gap-3">
             {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
             {phone && <Btn variant="outline" href={actions(ctx).phone}><Phone className="h-4 w-4" />Ring {phone}</Btn>}
@@ -891,8 +934,8 @@ function Faq({ s, ctx }: { s: Section; ctx: Ctx }) {
     <section className={`${ctx.pad} grid gap-12 @3xl:grid-cols-[1fr_1.5fr] @3xl:gap-20`}>
       <div>
         <Eyebrow>Spørgsmål og svar</Eyebrow>
-        <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
-        {s.body && <p className="mt-4 opacity-70">{s.body}</p>}
+        <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl"><Ed ctx={ctx} s={s} field="heading" /></h2>
+        {s.body && <p className="mt-4 opacity-70"><Ed ctx={ctx} s={s} field="body" /></p>}
         {ctx.site.business.phone && (
           <div className="mt-8 flex items-center gap-4 rounded-[var(--s-radius)] p-5" style={cardStyle(ctx.t)}>
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><Phone className="h-5 w-5" /></span>
@@ -945,8 +988,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgb(0 0 0 / .45), rgb(0 0 0 / .62))" }} />
           <div className={`${pad} mx-auto max-w-4xl text-center`} style={{ color: "#fff" }}>
             <Eyebrow light rule>{eyebrow}</Eyebrow>
-            <h1 className={title}>{s.heading}</h1>
-            <p className="mx-auto mt-6 max-w-xl text-lg opacity-90 @3xl:text-xl">{s.body}</p>
+            <h1 className={title}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg opacity-90 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} light center />
           </div>
         </section>
@@ -955,8 +998,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
       return (
         <section className={`${pad} text-center`}>
           <Eyebrow rule>{eyebrow}</Eyebrow>
-          <h1 className={`${title} mx-auto max-w-5xl`}>{s.heading}</h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg opacity-70 @3xl:text-2xl">{s.body}</p>
+          <h1 className={`${title} mx-auto max-w-5xl`}><Ed ctx={ctx} s={s} field="heading" /></h1>
+          <p className="mx-auto mt-6 max-w-2xl text-lg opacity-70 @3xl:text-2xl"><Ed ctx={ctx} s={s} field="body" /></p>
           <HeroActions s={s} ctx={ctx} center />
           <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1400} h={640} className="mx-auto mt-16 max-w-6xl shadow-2xl" />
         </section>
@@ -968,9 +1011,9 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
       return (
         <section className={ctx.compact ? "px-6 pt-12" : "px-6 pt-16 @3xl:px-12 @3xl:pt-24"}>
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="s-head leading-[0.9]" style={{ fontSize: `min(${ctx.compact ? 3.2 : 9}rem, ${(92 / (longest * perLetter)).toFixed(2)}cqi, ${(430 / s.heading.length).toFixed(2)}cqi)` }}>{s.heading}</h1>
+          <h1 className="s-head leading-[0.9]" style={{ fontSize: `min(${ctx.compact ? 3.2 : 9}rem, ${(92 / (longest * perLetter)).toFixed(2)}cqi, ${(430 / s.heading.length).toFixed(2)}cqi)` }}><Ed ctx={ctx} s={s} field="heading" /></h1>
           <div className="mt-10 grid gap-6 border-t-2 border-current pt-6 @3xl:grid-cols-[1.3fr_auto] @3xl:items-end">
-            <p className="max-w-2xl text-lg opacity-75 @3xl:text-xl">{s.body}</p>
+            <p className="max-w-2xl text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
           <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1600} h={420} className="mt-12" style={{ borderRadius: 0 }} />
@@ -984,10 +1027,10 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
             <span>{site.business.name}</span>
             <span>{site.business.location}</span>
           </div>
-          <h1 className={`${title} mt-10 max-w-5xl`} style={{ fontStyle: FONTS[t.font].serif ? "italic" : "normal" }}>{s.heading}</h1>
+          <h1 className={`${title} mt-10 max-w-5xl`} style={{ fontStyle: FONTS[t.font].serif ? "italic" : "normal" }}><Ed ctx={ctx} s={s} field="heading" /></h1>
           <div className="mt-10 grid gap-12 @3xl:grid-cols-[1fr_1.5fr]">
             <div>
-              <p className="text-lg leading-relaxed opacity-75 @3xl:text-xl">{s.body}</p>
+              <p className="text-lg leading-relaxed opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
               <HeroActions s={s} ctx={ctx} />
             </div>
             <div className="relative">
@@ -1003,8 +1046,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-2`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
-            <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
           <div className="relative aspect-square">
@@ -1024,8 +1067,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className={`${pad} grid items-center gap-12 @3xl:grid-cols-[1.1fr_1fr]`}>
             <div style={{ color: "#fff" }}>
               <Eyebrow light>{eyebrow}</Eyebrow>
-              <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
-              <p className="mt-6 text-lg opacity-90 @3xl:text-xl">{s.body}</p>
+              <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+              <p className="mt-6 text-lg opacity-90 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
               <HeroActions s={s} ctx={ctx} light />
             </div>
             <div>
@@ -1041,8 +1084,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
-            <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
           <div className="relative">
@@ -1060,10 +1103,10 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="grid gap-8 @3xl:grid-cols-[1.4fr_1fr] @3xl:items-end">
             <div>
               <Eyebrow>{eyebrow}</Eyebrow>
-              <h1 className={title}>{s.heading}</h1>
+              <h1 className={title}><Ed ctx={ctx} s={s} field="heading" /></h1>
             </div>
             <div>
-              <p className="text-lg opacity-75">{s.body}</p>
+              <p className="text-lg opacity-75"><Ed ctx={ctx} s={s} field="body" /></p>
               <HeroActions s={s} ctx={ctx} />
             </div>
           </div>
@@ -1081,8 +1124,8 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
-            <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
           <div className="relative">

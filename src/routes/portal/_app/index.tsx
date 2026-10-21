@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Download, Globe, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronRight, Crown, Download, ExternalLink, Globe, Image as ImageIcon, Images, ListOrdered, Palette, Pencil, Plus, Trash2, Wrench } from "lucide-react";
+import { ScaledPreview } from "@/components/scaled-preview";
+import { SiteRenderer } from "@/components/site-renderer";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,7 @@ import { clearDrafts, deleteSite as forgetLocalDraft, loadSites, type Site } fro
 
 export const Route = createFileRoute("/portal/_app/")({
   loader: () => portalOverview(),
-  head: () => ({ meta: [{ title: "Oversigt – NemWeb" }] }),
+  head: () => ({ meta: [{ title: "Hjem – NemWeb" }] }),
   component: Overview,
 });
 
@@ -54,8 +56,7 @@ function Overview() {
 
   return (
     <div className="container-page py-10">
-      <h1 className="font-display text-3xl">Hej {me.user.name?.split(" ")[0] ?? "der"}</h1>
-      <p className="mt-2 max-w-2xl text-muted-foreground">{d.welcome}</p>
+      <Home d={d} firstName={me.user.name?.split(" ")[0] ?? ""} />
 
       {drafts.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent bg-accent/15 p-5">
@@ -84,7 +85,7 @@ function Overview() {
         </Link>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-4">
+      <div className="mt-12 flex items-center justify-between gap-4">
         <h2 className="font-display text-xl">Mine hjemmesider</h2>
         {d.allowance.drafts.used < d.allowance.drafts.allowed ? (
           <Button asChild variant="outline" size="sm"><Link to="/opret"><Plus className="h-4 w-4" /> Ny hjemmeside</Link></Button>
@@ -147,7 +148,93 @@ function Overview() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <p className="mt-10 text-[14px] text-muted-foreground">Brug for hjælp? Skriv til <span className="font-semibold text-foreground">{d.supportEmail}</span>.</p>
+    </div>
+  );
+}
+
+type Overview = ReturnType<typeof Route.useLoaderData>;
+
+// What the customer can do, as big cards that open the right place in the editor.
+const TASKS = [
+  { icon: Pencil, title: "Rediger tekster", text: "Klik på en tekst på siden, og ret den direkte.", search: { panel: "content" } },
+  { icon: ImageIcon, title: "Rediger billeder", text: "Skift topbilledet og de andre billeder på siden.", search: { panel: "content", section: "hero" } },
+  { icon: Wrench, title: "Ydelser og undersider", text: "Tilføj, ret eller fjern ydelser. Hver har sin egen side.", search: { panel: "content", section: "services" } },
+  { icon: ListOrdered, title: "Sektioner og menu", text: "Flyt rundt på sektionerne, tilføj nye, og vælg hvad menuen viser.", search: { panel: "content" } },
+  { icon: Palette, title: "Farver og design", text: "Vælg farver, skrift, menu og udtryk, så det passer til jer.", search: { panel: "design" } },
+  { icon: Building2, title: "Virksomhedsoplysninger", text: "Telefon, e-mail, adresse, åbningstider og logo.", search: { panel: "settings" } },
+] as const;
+
+function Home({ d, firstName }: { d: Overview; firstName: string }) {
+  const site = d.primary;
+  if (!site)
+    return (
+      <div className="rounded-3xl bg-secondary p-8 md:p-12">
+        <p className="font-semibold text-primary">Goddag{firstName ? ` ${firstName}` : ""}</p>
+        <h1 className="mt-1 font-display text-4xl">Lav din hjemmeside</h1>
+        <p className="mt-2 max-w-xl text-muted-foreground">Svar på nogle få spørgsmål, så laver vi en færdig side med tekster skrevet til jer. Det tager få minutter.</p>
+        <Button asChild size="lg" className="mt-6"><Link to="/opret">Kom i gang <ArrowRight className="h-4 w-4" /></Link></Button>
+      </div>
+    );
+  const status = site.status;
+  const heading = status === "published" ? "Din side er live" : status === "published-pending" ? "Vi gennemgår din side" : "Gør din side klar";
+  const sub =
+    status === "published"
+      ? "Ret i den, når du vil. Ændringer gemmes automatisk."
+      : status === "published-pending"
+        ? "Vi kontakter dig om plan og domæne, før den går live. Du kan stadig rette i den."
+        : "Ret den til, så den er, som du vil have den, før den kommer på nettet.";
+  const preview = status === "published" ? `/site/${site.seo.slug}` : `/portal/vis/${site.id}`;
+  return (
+    <div className="grid gap-8 xl:grid-cols-[1fr_420px]">
+      <div className="min-w-0">
+        <p className="font-semibold text-primary">Goddag{firstName ? ` ${firstName}` : ""}</p>
+        <h1 className="mt-1 font-display text-4xl md:text-5xl">{heading}</h1>
+        <p className="mt-2 text-lg text-muted-foreground">{sub}</p>
+        <ol className="mt-6 flex flex-wrap gap-2 text-[14px] font-semibold">
+          {["Vælg hvad du vil ændre", "Ret direkte på siden", "Alt gemmes automatisk"].map((t, i) => (
+            <li key={t} className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground">{i + 1}</span>{t}
+            </li>
+          ))}
+        </ol>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {TASKS.map((t) => (
+            <Link key={t.title} to="/portal/sites/$siteId" params={{ siteId: site.id }} search={t.search} className="group rounded-3xl border border-border bg-card p-6 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/30 text-primary"><t.icon className="h-6 w-6" /></span>
+              <span className="mt-5 flex items-center justify-between font-display text-xl">{t.title}<ChevronRight className="h-5 w-5 text-muted-foreground transition group-hover:translate-x-0.5" /></span>
+              <span className="mt-1 block text-[15px] text-muted-foreground">{t.text}</span>
+            </Link>
+          ))}
+          <Link to="/portal/medier" className="group rounded-3xl border border-border bg-card p-6 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/30 text-primary"><Images className="h-6 w-6" /></span>
+            <span className="mt-5 flex items-center justify-between font-display text-xl">Mediebibliotek<ChevronRight className="h-5 w-5 text-muted-foreground transition group-hover:translate-x-0.5" /></span>
+            <span className="mt-1 block text-[15px] text-muted-foreground">Se og upload de billeder, du bruger på siden.</span>
+          </Link>
+        </div>
+      </div>
+      <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
+        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-card">
+          <div className="flex items-center justify-between px-5 py-3 text-[14px]">
+            <span className="flex items-center gap-2 font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Forhåndsvisning</span>
+            <a href={preview} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">Åbn i ny fane <ExternalLink className="h-3.5 w-3.5" /></a>
+          </div>
+          {/* The click target lies over the preview: the page has links of its own, and links must not nest. */}
+          <div className="relative border-t border-border">
+            <ScaledPreview height={1100}><SiteRenderer site={site} /></ScaledPreview>
+            <a href={preview} target="_blank" rel="noreferrer" className="absolute inset-0" aria-label="Åbn siden i ny fane" />
+          </div>
+        </div>
+        {status !== "published" && !d.subscription && (
+          <div className="rounded-3xl border border-accent bg-accent/15 p-6">
+            <p className="flex items-center gap-2 font-display text-xl"><Crown className="h-5 w-5 text-primary" /> Kom på nettet</p>
+            <p className="mt-1 text-muted-foreground">Udgiv din side fra {d.fromPrice} kr./md. ekskl. moms.</p>
+            <ul className="mt-4 space-y-1.5 text-[15px]">
+              {["Hosting og SSL", "Eget domæne", "Ingen binding"].map((f) => <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{f}</li>)}
+            </ul>
+            <Button asChild className="mt-5 w-full"><Link to="/portal/abonnement">Se planer</Link></Button>
+          </div>
+        )}
+      </aside>
     </div>
   );
 }

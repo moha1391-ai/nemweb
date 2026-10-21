@@ -1,7 +1,7 @@
 // Uploaded images. The browser compresses before upload (src/lib/image.ts); the server
 // trusts nothing it is told: the type comes from the file's own bytes, and only raster
 // formats are accepted (no SVG, which can carry scripts).
-import { and, count, eq, sum } from "drizzle-orm";
+import { and, count, desc, eq, sum } from "drizzle-orm";
 import { getDb, schema } from "./db";
 
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -48,6 +48,36 @@ export async function deleteImage(userId: string, id: string) {
   if (!UUID.test(id)) return;
   const db = await getDb();
   await db.delete(schema.media).where(and(eq(schema.media.id, id), eq(schema.media.userId, userId)));
+}
+
+// The customer's media library: newest first, with what each is used on, and the quota.
+export async function listImages(userId: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({ id: schema.media.id, bytes: schema.media.bytes, width: schema.media.width, height: schema.media.height, createdAt: schema.media.createdAt })
+    .from(schema.media)
+    .where(eq(schema.media.userId, userId))
+    .orderBy(desc(schema.media.createdAt));
+  const sites = await db.select({ data: schema.sites.data }).from(schema.sites).where(eq(schema.sites.userId, userId));
+  const docs = sites.map((s) => JSON.stringify(s.data));
+  const usedBy = (id: string) => sites.filter((_, i) => docs[i]!.includes(`/media/${id}`)).map((s) => (s.data as { business?: { name?: string } }).business?.name ?? "");
+  return {
+    images: rows.map((r) => ({ ...r, url: `/media/${r.id}`, createdAt: r.createdAt.toISOString(), usedOn: usedBy(r.id) })),
+    count: rows.length,
+    bytes: rows.reduce((a, r) => a + r.bytes, 0),
+    maxCount: MAX_IMAGES_PER_USER,
+    maxBytes: MAX_BYTES_PER_USER,
+  };
+}
+
+// Only images no site uses can be deleted, so a page never ends up with a broken picture.
+export async function deleteUnusedImage(userId: string, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID.test(id)) return { ok: false, error: "Billedet findes ikke." };
+  const db = await getDb();
+  const sites = await db.select({ data: schema.sites.data }).from(schema.sites).where(eq(schema.sites.userId, userId));
+  if (sites.some((s) => JSON.stringify(s.data).includes(`/media/${id}`))) return { ok: false, error: "Billedet bruges på din side. Skift det ud i editoren først." };
+  await deleteImage(userId, id);
+  return { ok: true };
 }
 
 // GET /media/<id>: images are public (they are shown on public websites); ids are

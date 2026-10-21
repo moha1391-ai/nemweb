@@ -9,7 +9,13 @@ import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
 
+// ?panel=design&section=services: the home page's task cards open the right place.
+const PANELS = ["content", "design", "settings"] as const;
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
+  validateSearch: (s: Record<string, unknown>): { panel?: (typeof PANELS)[number] | undefined; section?: string | undefined } => ({
+    panel: PANELS.find((p) => p === s["panel"]),
+    section: typeof s["section"] === "string" ? s["section"].slice(0, 30) : undefined,
+  }),
   loader: async ({ params }) => {
     const [data, config] = await Promise.all([portalGetSite({ data: { id: params.siteId } }), getPublicConfig()]);
     return { ...data, plans: config.plans, stockPhotos: config.stockPhotos, aiTexts: config.aiTexts };
@@ -20,6 +26,7 @@ export const Route = createFileRoute("/portal/_app/sites/$siteId")({
 
 function PortalEditor() {
   const { site, others, reviews, plans, stockPhotos, aiTexts } = Route.useLoaderData();
+  const { panel, section } = Route.useSearch();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
@@ -38,6 +45,8 @@ function PortalEditor() {
       reviewsLink={<Link to="/portal/anmeldelser" search={{ site: site.id }} className="font-semibold text-primary hover:underline">Gå til Anmeldelser</Link>}
       initial={site}
       save={save}
+      initialPanel={panel}
+      initialSection={section}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
       aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}
       others={others}
