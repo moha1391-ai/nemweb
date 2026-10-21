@@ -172,6 +172,8 @@ export interface Template {
   services: SectionItem[];
   tagline: string;
   taglines: string[];
+  // Stock photos chosen by the admin for this industry (admin → Skabeloner).
+  photos?: { url: string; credit: PhotoCredit }[] | undefined;
 }
 
 // The original six-template theme shape; still used as the template gallery's look.
@@ -283,12 +285,13 @@ export interface TemplateOverride {
   enabled: boolean;
   taglines?: string[] | undefined;
   services?: SectionItem[] | undefined;
+  photos?: { url: string; credit: PhotoCredit }[] | undefined;
 }
 export type TemplateOverrides = Record<string, TemplateOverride>;
 
 export function applyOverride(t: Template, o: TemplateOverride | undefined): Template {
   if (!o) return t;
-  return { ...t, taglines: o.taglines?.length ? o.taglines : t.taglines, services: o.services?.length ? o.services : t.services };
+  return { ...t, taglines: o.taglines?.length ? o.taglines : t.taglines, services: o.services?.length ? o.services : t.services, photos: o.photos?.length ? o.photos : t.photos };
 }
 
 export const isTemplateEnabled = (id: string, overrides: TemplateOverrides = {}) => overrides[id]?.enabled !== false;
@@ -336,6 +339,8 @@ export interface WizardData {
   // What visitors should do: get in touch, book, or ask for a quote.
   cta?: "contact" | "booking" | "quote" | undefined;
   credits?: Record<string, PhotoCredit> | undefined;
+  // A named design picked in the wizard (src/lib/design/presets.ts).
+  preset?: string | undefined;
   persona: Persona;
   mode: "any" | "light" | "dark";
   primary: string;
@@ -357,7 +362,8 @@ export function generateSections(d: WizardData, seed = d.business.name, override
   const loc = b.location || "dit område";
   const wantsQuote = d.cta ? d.cta === "quote" : d.goals.includes("Modtage tilbudsforespørgsler");
   const wantsBooking = d.cta ? d.cta === "booking" : d.goals.includes("Online booking");
-  const images = d.images ?? [];
+  // The customer's own photos win; otherwise the industry's stock photos (if the admin chose some).
+  const images = d.images?.length ? d.images : (t.photos ?? []).map((p) => p.url);
   const cta = wantsBooking ? "Book tid" : wantsQuote ? "Få et uforpligtende tilbud" : "Kontakt os";
   const s: Section[] = [
     {
@@ -433,7 +439,7 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
     theme,
     pages: d.pages.map((title) => ({ id: uid(), title, enabled: true })),
     sections: generateSections(d, theme.seed, overrides),
-    credits: d.credits,
+    credits: { ...Object.fromEntries((t.photos ?? []).map((p) => [p.url, p.credit])), ...d.credits },
     seo: {
       title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
       description: (d.business.description || t.tagline).slice(0, 155),

@@ -77,6 +77,16 @@ export const SETTING_SCHEMAS: { [K in keyof Settings]: z.ZodType<Settings[K]> } 
       enabled: z.boolean(),
       taglines: z.array(z.string().max(120)).max(10).optional(),
       services: z.array(z.object({ title: z.string().max(80), text: z.string().max(300) })).max(8).optional(),
+      // Only hotlinked Unsplash photos, with their photographer credit.
+      photos: z
+        .array(
+          z.object({
+            url: z.string().url().max(600).refine((u) => u.startsWith("https://images.unsplash.com/"), "Kun billeder fra fotobanken."),
+            credit: z.object({ name: z.string().max(120), url: z.string().url().max(300).refine((u) => u.startsWith("https://unsplash.com/"), "Ugyldigt kreditlink.") }),
+          }),
+        )
+        .max(6)
+        .optional(),
     }),
   ) as z.ZodType<Record<string, TemplateOverride>>,
 };

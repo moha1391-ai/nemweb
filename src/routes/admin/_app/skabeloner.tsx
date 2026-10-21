@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Images, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, PageHeader, Panel } from "@/components/admin/ui";
 import { FormError } from "@/components/auth-card";
@@ -9,11 +9,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { adminGetSettings, adminUpdateSetting } from "@/functions/admin";
+import { getPublicConfig } from "@/functions/public";
+import { StockContext, StockPicker } from "@/components/stock-picker";
 import { TEMPLATES, type TemplateOverrides } from "@/lib/site";
 import { GENES, HERO_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
 
 export const Route = createFileRoute("/admin/_app/skabeloner")({
-  loader: async () => (await adminGetSettings()).values["templates.overrides"],
+  loader: async () => {
+    const [settings, config] = await Promise.all([adminGetSettings(), getPublicConfig()]);
+    return { overrides: settings.values["templates.overrides"], stock: config.stockPhotos };
+  },
   component: TemplatesAdmin,
 });
 
@@ -29,7 +34,7 @@ const textToServices = (t: string) =>
     .map(([title, text]) => ({ title: title!, text: text ?? "" }));
 
 function TemplatesAdmin() {
-  const saved = Route.useLoaderData();
+  const { overrides: saved, stock } = Route.useLoaderData();
   const router = useRouter();
   const [overrides, setOverrides] = useState<TemplateOverrides>(saved);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +81,7 @@ function TemplatesAdmin() {
                   <Label htmlFor={`tl-${t.id}`}>Overskrifter til topsektionen (én pr. linje)</Label>
                   <Textarea id={`tl-${t.id}`} rows={3} value={(o?.taglines ?? t.taglines).join("\n")} onChange={(e) => edit(t.id, { taglines: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
                 </div>
+                <TemplatePhotos industry={t.id} stock={stock} photos={o?.photos ?? []} onChange={(photos) => edit(t.id, { photos })} />
                 <div className="space-y-1">
                   <Label htmlFor={`sv-${t.id}`}>Standardydelser ("Titel | tekst", én pr. linje)</Label>
                   <Textarea id={`sv-${t.id}`} rows={4} className="font-mono text-[13px]" value={servicesToText(o?.services ?? t.services)} onChange={(e) => edit(t.id, { services: textToServices(e.target.value) })} />
@@ -86,5 +92,39 @@ function TemplatesAdmin() {
         })}
       </div>
     </>
+  );
+}
+
+type Photo = NonNullable<TemplateOverrides[string]["photos"]>[number];
+
+// Stock photos for the industry: used in the template gallery and in new sites until the
+// customer adds their own.
+function TemplatePhotos({ industry, stock, photos, onChange }: { industry: string; stock: boolean; photos: Photo[]; onChange: (p: Photo[]) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      <Label>Billeder (bruges i skabelonerne og i nye sider uden egne billeder)</Label>
+      {photos.length > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          {photos.map((p, i) => (
+            <figure key={p.url} className="relative overflow-hidden rounded-md">
+              <img src={p.url.replace("w=1600", "w=400")} alt="" className="aspect-[4/3] w-full object-cover" />
+              <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">{i === 0 ? "Top · " : i === 1 ? "Om os · " : ""}{p.credit.name}</figcaption>
+              <button type="button" aria-label="Fjern billede" onClick={() => onChange(photos.filter((_, j) => j !== i))} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white"><X className="h-3 w-3" /></button>
+            </figure>
+          ))}
+        </div>
+      )}
+      {stock ? (
+        <>
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} disabled={photos.length >= 6}><Images className="h-4 w-4" /> Vælg fra fotobank ({photos.length}/6)</Button>
+          <StockContext.Provider value={{ enabled: true, industry, onPicked: () => {} }}>
+            <StockPicker open={open} onOpenChange={setOpen} multiple suggest={photos.length ? 0 : 4} max={6 - photos.length} onPick={(p) => onChange([...photos, ...p].slice(0, 6))} />
+          </StockContext.Provider>
+        </>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">Sæt UNSPLASH_ACCESS_KEY for at bruge fotobanken.</p>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,44 @@
+// Twelve named designs, like a template gallery, built from the design DNA: each one
+// fixes the genes that give it its character and lets the rest (hue, details) follow
+// the customer, so two salons choosing "Lumo" still don't look identical.
+import { sampleDesign, type Candidate, type DesignInput, type Gene } from "./dna";
+import { NEUTRAL_PERSONA } from "./persona";
+
+export type PresetTag = "lys" | "moerk" | "stort-billede" | "flere-billeder";
+export const PRESET_FILTERS: { id: PresetTag | "alle"; label: string }[] = [
+  { id: "alle", label: "Alle designs" },
+  { id: "lys", label: "Lyst og enkelt" },
+  { id: "moerk", label: "Mørkt" },
+  { id: "stort-billede", label: "Stort billede" },
+  { id: "flere-billeder", label: "Flere billeder" },
+];
+
+export interface DesignPreset {
+  id: string;
+  name: string;
+  text: string;
+  tags: PresetTag[];
+  genes: Partial<Record<Gene, string>>;
+}
+
+export const PRESETS: DesignPreset[] = [
+  { id: "lumo", name: "Lumo", text: "Lyst med billedgalleri", tags: ["lys", "flere-billeder"], genes: { palette: "papir", heroLayout: "collage", servicesLayout: "cards", font: "dmserif_dmsans", shape: "soft", elevation: "shadow", reviewsLayout: "carousel", density: "balanced", align: "left" } },
+  { id: "nira", name: "Nira", text: "Stort billede i jeres farve", tags: ["lys", "stort-billede"], genes: { palette: "monokrom", heroLayout: "full", servicesLayout: "numbered", font: "outfit", shape: "round", elevation: "flat", reviewsLayout: "featured", align: "left" } },
+  { id: "nola", name: "Nola", text: "Lyst og enkelt", tags: ["lys"], genes: { palette: "papir", heroLayout: "centered", servicesLayout: "columns", font: "worksans", shape: "soft", elevation: "outline", density: "airy", align: "center", reviewsLayout: "grid" } },
+  { id: "noma", name: "Noma", text: "Rent og roligt", tags: ["lys"], genes: { palette: "jordnaer", heroLayout: "split", servicesLayout: "columns", font: "libre_karla", shape: "sharp", elevation: "flat", density: "airy", align: "left", reviewsLayout: "featured" } },
+  { id: "aura", name: "Aura", text: "Mørkt og markant", tags: ["moerk"], genes: { palette: "natten", heroLayout: "giant", servicesLayout: "bento", font: "syne_manrope", shape: "sharp", elevation: "outline", headCase: "upper", reviewsLayout: "grid" } },
+  { id: "nova", name: "Nova", text: "Stort billede, tekst i midten", tags: ["moerk", "stort-billede"], genes: { palette: "dybde", heroLayout: "full", servicesLayout: "cards", font: "playfair_source", shape: "soft", elevation: "shadow", align: "center", reviewsLayout: "featured" } },
+  { id: "sora", name: "Sora", text: "Svævende billeder", tags: ["lys", "flere-billeder"], genes: { palette: "pastel", heroLayout: "collage", servicesLayout: "bento", font: "bricolage_hanken", shape: "pill", elevation: "shadow", reviewsLayout: "carousel" } },
+  { id: "onda", name: "Onda", text: "Bløde former", tags: ["lys"], genes: { palette: "terrakotta", heroLayout: "split", servicesLayout: "cards", font: "rubik_nunito", shape: "pill", elevation: "shadow", art: "blobs", reviewsLayout: "carousel" } },
+  { id: "vero", name: "Vero", text: "Klassisk og troværdig", tags: ["lys"], genes: { palette: "papir", heroLayout: "editorial", servicesLayout: "numbered", font: "fraunces_inter", shape: "sharp", elevation: "outline", reviewsLayout: "featured" } },
+  { id: "nivo", name: "Nivo", text: "Ydelser som kort", tags: ["lys"], genes: { palette: "komplementaer", heroLayout: "split", servicesLayout: "bento", font: "spacegrotesk_plex", shape: "soft", elevation: "brutal", reviewsLayout: "grid" } },
+  { id: "luma", name: "Luma", text: "Ét stort billede", tags: ["moerk", "stort-billede"], genes: { palette: "dybde", heroLayout: "full", servicesLayout: "zigzag", font: "cormorant_lato", shape: "sharp", elevation: "flat", reviewsLayout: "featured" } },
+  { id: "miro", name: "Miro", text: "Billedmosaik", tags: ["lys", "flere-billeder"], genes: { palette: "signal", heroLayout: "collage", servicesLayout: "zigzag", font: "archivo", headCase: "upper", shape: "sharp", elevation: "brutal", reviewsLayout: "grid" } },
+];
+
+export const presetById = (id: string | undefined) => PRESETS.find((p) => p.id === id);
+
+// The preset's design for this customer. Different seeds give variations of the same design.
+export function presetDesign(p: DesignPreset, input: DesignInput, seed: string): Candidate {
+  return sampleDesign({ ...input, persona: input.persona ?? NEUTRAL_PERSONA }, `${seed}|${p.id}`, p.genes);
+}

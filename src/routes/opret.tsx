@@ -11,10 +11,12 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { DictateButton } from "@/components/dictate-button";
 import { HoursEditor } from "@/components/hours-editor";
-import { DEFAULT_HOURS, INDUSTRIES, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SectionItem, type Site, type WizardData } from "@/lib/site";
+import { DEFAULT_HOURS, INDUSTRIES, designInput, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SectionItem, type Site, type WizardData } from "@/lib/site";
 import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
-import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
+import { NEUTRAL_PERSONA } from "@/lib/design/persona";
+import { PRESETS, PRESET_FILTERS, presetById, presetDesign } from "@/lib/design/presets";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
@@ -58,16 +60,6 @@ const EMPTY: WizardData = {
 
 const ICONS: Record<IndustryId, LucideIcon> = { elektriker: Zap, vvs: Droplets, restaurant: UtensilsCrossed, rengoering: Sparkles, skoenhed: Scissors, fitness: Dumbbell, konsulent: Briefcase, byggeri: Wrench, andet: Store };
 
-// Moods instead of abstract sliders: each sets the personality the designs are picked for.
-const P = (modern: number, playful: number, expressive: number, premium: number): Persona => ({ modern, playful, expressive, premium });
-const MOODS: { id: string; label: string; text: string; persona: Persona; mode: WizardData["mode"]; swatch: [string, string, string] }[] = [
-  { id: "rolig", label: "Rolig og klassisk", text: "Tidløs, luftig og troværdig", persona: P(0.3, 0.3, 0.3, 0.75), mode: "light", swatch: ["#f6f1ea", "#2b2620", "#9a7b4f"] },
-  { id: "moderne", label: "Moderne og enkel", text: "Rene linjer og meget luft", persona: P(0.85, 0.3, 0.4, 0.55), mode: "light", swatch: ["#ffffff", "#111111", "#1f4fd1"] },
-  { id: "venlig", label: "Varm og venlig", text: "Bløde former og lune farver", persona: P(0.5, 0.8, 0.5, 0.4), mode: "light", swatch: ["#fff4ea", "#3a2a20", "#e07a3f"] },
-  { id: "markant", label: "Markant og kreativ", text: "Stor typografi og kontraster", persona: P(0.85, 0.7, 0.95, 0.4), mode: "any", swatch: ["#f2f2ec", "#111111", "#e5342b"] },
-  { id: "eksklusiv", label: "Eksklusiv og mørk", text: "Elegant og stemningsfuld", persona: P(0.5, 0.2, 0.6, 0.95), mode: "dark", swatch: ["#16130f", "#f3ebdd", "#c8a25a"] },
-  { id: "overrask", label: "Overrask mig", text: "Vi vælger frit for jer", persona: NEUTRAL_PERSONA, mode: "any", swatch: ["#ffe9d6", "#2c1d14", "#7c3aed"] },
-];
 const SWATCHES = ["#1f4fd1", "#2f8f6b", "#c2372f", "#d4651c", "#7c3aed", "#0f766e", "#b5615a", "#111111"];
 
 const FEATURES: { page: string; label: string; text: string; icon: LucideIcon; fixed?: boolean }[] = [
@@ -96,14 +88,12 @@ function Wizard() {
   const [err, setErr] = useState<string | null>(null);
   const [account, setAccount] = useState(false);
   const [logoColor, setLogoColor] = useState<string | null>(null);
-  const [mood, setMood] = useState("overrask");
 
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
       if (saved.data) setD({ ...EMPTY, ...saved.data, business: { ...EMPTY.business, ...saved.data.business }, persona: { ...NEUTRAL_PERSONA, ...saved.data.persona } });
       if (typeof saved.visit === "boolean") setVisit(saved.visit);
-      if (typeof saved.mood === "string") setMood(saved.mood);
       if (typeof saved.owner === "string") setOwner(saved.owner);
       if (Array.isArray(saved.regions)) setRegions(saved.regions);
       // The proposals themselves are not saved; after a reload the customer lands on the
@@ -117,11 +107,11 @@ function Wizard() {
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(WIZARD_KEY, JSON.stringify({ step: Math.min(step, S.gate), data: d, visit, mood, owner, regions }));
+      localStorage.setItem(WIZARD_KEY, JSON.stringify({ step: Math.min(step, S.gate), data: d, visit, owner, regions }));
     } catch {
       toast.error("Browseren har ikke plads til flere billeder. Fjern nogle, eller fortsæt uden.");
     }
-  }, [d, step, visit, mood, owner, regions, loaded]);
+  }, [d, step, visit, owner, regions, loaded]);
 
   const setB = <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => setD((p) => ({ ...p, business: { ...p.business, [k]: v } }));
   const b = d.business;
@@ -168,7 +158,7 @@ function Wizard() {
     return { ...d, goals, pages: withGallery, business: { ...b, location, hours: visit ? b.hours ?? DEFAULT_HOURS : undefined, address: visit ? b.address : undefined } };
   }, [d, b, visit, regions]);
 
-  const wide = step === S.proposals ? "max-w-6xl" : step === S.gate ? "max-w-5xl" : [S.industry, S.features, S.choice].includes(step as 1) ? "max-w-4xl" : "max-w-2xl";
+  const wide = step === S.proposals || step === S.style ? "max-w-6xl" : step === S.gate ? "max-w-5xl" : [S.industry, S.features, S.choice].includes(step as 1) ? "max-w-4xl" : "max-w-2xl";
   return (
     <div className="min-h-screen bg-background">
       <header className="container-page flex h-16 items-center justify-between">
@@ -194,7 +184,7 @@ function Wizard() {
           {step === S.industry && <IndustryStep d={d} setD={setD} owner={owner} />}
           {step === S.business && <BusinessStep d={d} setB={setB} visit={visit} setVisit={setVisit} />}
           {step === S.areas && <AreasStep regions={regions} setRegions={setRegions} location={b.location} setLocation={(v) => setB("location", v)} />}
-          {step === S.style && <StyleStep d={d} setD={setD} mood={mood} setMood={setMood} logoColor={logoColor} />}
+          {step === S.style && <StyleStep d={d} setD={setD} logoColor={logoColor} preview={finalData} />}
           {step === S.choice && <ChoiceStep owner={owner} onMore={() => go(S.features)} onAuto={() => go(account ? S.proposals : S.gate)} />}
           {step === S.features && <FeaturesStep d={d} setD={setD} visit={!!visit} />}
           {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
@@ -693,41 +683,79 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
   );
 }
 
-function StyleStep({ d, setD, mood, setMood, logoColor }: { d: WizardData; setD: SetD; mood: string; setMood: (m: string) => void; logoColor: string | null }) {
+function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD; logoColor: string | null; preview: WizardData }) {
+  const { templateOverrides } = Route.useLoaderData();
+  const [filter, setFilter] = useState<(typeof PRESET_FILTERS)[number]["id"]>("alle");
+  const [full, setFull] = useState<string | null>(null);
   const swatches = Array.from(new Set([logoColor, ...SWATCHES].filter(Boolean))) as string[];
+  // Each design shown with the customer's own name, services and photos.
+  const sites = useMemo(() => {
+    const input = designInput(preview);
+    return Object.fromEntries(PRESETS.map((p) => [p.id, buildSite(preview, presetDesign(p, input, preview.business.name || "nemweb").design, templateOverrides)]));
+  }, [preview, templateOverrides]);
+  const shown = PRESETS.filter((p) => filter === "alle" || p.tags.includes(filter));
+  const fullSite = full ? sites[full] : undefined;
   return (
-    <div className="space-y-8">
-      <StepHead title="Hvordan skal siden føles?" text="Vælg en stemning. Vi laver tre forskellige forslag ud fra den, og alt kan ændres bagefter." />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {MOODS.map((m) => {
-          const on = mood === m.id;
-          return (
-            <button key={m.id} type="button" onClick={() => { setMood(m.id); setD((p) => ({ ...p, persona: m.persona, mode: m.mode })); }} aria-pressed={on} className={`overflow-hidden rounded-2xl border text-left transition ${on ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-foreground/30"}`}>
-              <div className="flex h-20 items-end justify-between p-3" style={{ background: m.swatch[0], color: m.swatch[1] }}>
-                <span className="text-2xl font-bold" style={{ fontFamily: m.id === "rolig" || m.id === "eksklusiv" ? "Georgia, serif" : "inherit" }}>Aa</span>
-                <span className="h-5 w-10 rounded-full" style={{ background: m.swatch[2] }} />
-              </div>
-              <div className="bg-card p-3">
-                <div className="text-sm font-semibold">{m.label}</div>
-                <div className="text-xs text-muted-foreground">{m.text}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <Field label="Hovedfarve">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setD((p) => ({ ...p, primary: "" }))} className={`h-10 rounded-full border-2 px-3 text-xs font-semibold ${!d.primary ? "border-foreground" : "border-border"}`}>Vælg for mig</button>
-          {swatches.map((c) => (
-            <button key={c} type="button" onClick={() => setD((p) => ({ ...p, primary: c }))} aria-label={c === logoColor ? "Farven fra jeres logo" : `Brug ${c}`} title={c === logoColor ? "Fra jeres logo" : undefined} className={`relative h-10 w-10 rounded-full border-2 ${d.primary === c ? "border-foreground" : "border-transparent"}`} style={{ background: c }}>
-              {c === logoColor && <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-muted-foreground">Logo</span>}
-            </button>
-          ))}
-          <label className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-border text-sm" title="Vælg en anden farve">
-            +<input type="color" value={d.primary || "#000000"} onChange={(e) => setD((p) => ({ ...p, primary: e.target.value }))} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Vælg en anden farve" />
-          </label>
+    <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
+      <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
+        <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-2 lg:flex-col">
+          {PRESET_FILTERS.map((f) => {
+            const n = f.id === "alle" ? PRESETS.length : PRESETS.filter((p) => p.tags.includes(f.id as never)).length;
+            return (
+              <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium ${filter === f.id ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary"}`}>
+                {f.label} <span className="text-xs opacity-70">{n}</span>
+              </button>
+            );
+          })}
         </div>
-      </Field>
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="mb-2 text-sm font-semibold">Farve</div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setD((p) => ({ ...p, primary: "" }))} title="Designets egen farve" aria-label="Designets egen farve" className={`h-8 rounded-full border-2 px-2 text-[11px] font-semibold ${!d.primary ? "border-foreground" : "border-border"}`}>Auto</button>
+            {swatches.map((c) => (
+              <button key={c} type="button" onClick={() => setD((p) => ({ ...p, primary: c }))} aria-label={c === logoColor ? "Farven fra jeres logo" : `Brug ${c}`} title={c === logoColor ? "Fra jeres logo" : undefined} className={`h-8 w-8 rounded-full border-2 ${d.primary === c ? "border-foreground" : "border-transparent"}`} style={{ background: c }} />
+            ))}
+            <label className="relative grid h-8 w-8 cursor-pointer place-items-center overflow-hidden rounded-full border border-border text-sm" title="Vælg en anden farve">
+              +<input type="color" value={d.primary || "#000000"} onChange={(e) => setD((p) => ({ ...p, primary: e.target.value }))} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Vælg en anden farve" />
+            </label>
+          </div>
+        </div>
+        <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Du kan ændre det senere.</span> Design, tekst, billeder og farver kan altid rettes.</p>
+      </aside>
+      <div>
+        <StepHead title="Hvilket design kan du bedst lide?" text="Her er jeres side i forskellige designs. Vælg det, der føles mest som jer." />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((p) => {
+            const on = d.preset === p.id;
+            return (
+              <div key={p.id} className={`overflow-hidden rounded-2xl border bg-card transition ${on ? "border-primary ring-2 ring-primary/30" : "border-border"}`}>
+                {/* Click target over the preview: the site has its own buttons, and buttons must not nest. */}
+                <div className="relative">
+                  <ScaledPreview height={900} className="border-b border-border"><SiteRenderer site={sites[p.id]!} /></ScaledPreview>
+                  <button type="button" onClick={() => setFull(p.id)} className="absolute inset-0" aria-label={`Se ${p.name} i fuld størrelse`} />
+                </div>
+                <div className="flex items-center justify-between gap-2 p-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold">{p.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{p.text}</div>
+                  </div>
+                  <Button size="sm" variant={on ? "default" : "outline"} onClick={() => setD((x) => ({ ...x, preset: p.id }))}>{on ? <><Check className="h-4 w-4" /> Valgt</> : "Vælg"}</Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <Dialog open={!!full} onOpenChange={(o) => !o && setFull(null)}>
+        <DialogContent className="max-h-[92dvh] max-w-5xl overflow-y-auto p-0">
+          <DialogHeader className="sr-only"><DialogTitle>{PRESETS.find((p) => p.id === full)?.name}</DialogTitle></DialogHeader>
+          {fullSite && <ScaledPreview height={3200}><SiteRenderer site={fullSite} /></ScaledPreview>}
+          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-card p-3">
+            <Button variant="ghost" onClick={() => setFull(null)}>Luk</Button>
+            <Button onClick={() => { setD((x) => ({ ...x, preset: full ?? undefined })); setFull(null); }}>Vælg {PRESETS.find((p) => p.id === full)?.name}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -740,7 +768,10 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
   useEffect(() => {
     // Each status reflects a real step in assembling the proposals; the short pause keeps it readable.
     let i = 0;
-    const found = proposeDesigns(data, `${data.business.name}|${Date.now()}`);
+    // A chosen design gives three variations of it; otherwise three different designs.
+    const preset = presetById(data.preset);
+    const seed = `${data.business.name}|${Date.now()}`;
+    const found = preset ? [0, 1, 2].map((i) => presetDesign(preset, designInput(data), `${seed}|${i}`)) : proposeDesigns(data, seed);
     const t = setInterval(() => {
       i++;
       setDone(i);

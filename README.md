@@ -69,6 +69,8 @@ Kunderne kan hente gratis billeder fra Unsplash i guiden ("Find billeder til mig
 - Når et billede vælges, kaldes billedets `download_location`.
 - Kundens side krediterer fotografen og Unsplash nederst ("Fotos: … på Unsplash", med `utm_source=nemweb`).
 
+I admin → Skabeloner vælges op til 6 billeder pr. branche fra fotobanken. De bruges i designene på `/skabeloner` og i kundens forslag, indtil kunden vælger egne billeder.
+
 Opsætning: opret en app på https://unsplash.com/oauth/applications (navnet må ikke indeholde "Unsplash") og sæt `UNSPLASH_ACCESS_KEY`. En ny app er i demo-tilstand med 50 forespørgsler i timen (søgninger caches en time). Ansøg om produktion i Unsplash' dashboard, når der er rigtige kunder; de kræver skærmbilleder, der viser krediteringen.
 
 ## Kommandoer

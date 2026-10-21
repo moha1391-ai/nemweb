@@ -1,23 +1,22 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MarketingShell } from "@/components/marketing-shell";
 import { SiteRenderer } from "@/components/site-renderer";
-import { ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScaledPreview } from "@/components/scaled-preview";
-import { TEMPLATES, WIZARD_KEY, buildSite, recommendPages, type Template, type WizardData } from "@/lib/site";
-import { pickDiverseDesigns, type Design } from "@/lib/design/dna";
+import { TEMPLATES, WIZARD_KEY, buildSite, designInput, recommendPages, type Template, type WizardData } from "@/lib/site";
 import { getPublicConfig } from "@/functions/public";
-import { applyOverride, isTemplateEnabled, type TemplateOverrides } from "@/lib/site";
+import { applyOverride, isTemplateEnabled } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
+import { PRESETS, PRESET_FILTERS, presetDesign, type PresetTag } from "@/lib/design/presets";
 
 export const Route = createFileRoute("/skabeloner")({
   head: () => ({
     meta: [
-      { title: "Skabeloner til små virksomheder – NemWeb" },
-      { name: "description", content: "Se hjemmesideskabeloner til elektrikere, rengøring, restauranter, saloner, konsulenter og byggefirmaer." },
-      { property: "og:title", content: "Skabeloner – NemWeb" },
-      { property: "og:description", content: "Seks forskellige designs til danske små virksomheder." },
+      { title: "Designs til små virksomheder – NemWeb" },
+      { name: "description", content: "Se 12 hjemmesidedesigns til elektrikere, rengøring, restauranter, saloner, konsulenter og byggefirmaer." },
+      { property: "og:title", content: "Designs – NemWeb" },
+      { property: "og:description", content: "12 designs, der tilpasses hver virksomhed." },
     ],
   }),
   loader: () => getPublicConfig(),
@@ -31,78 +30,86 @@ const demoData = (t: Template): WizardData => ({
   mode: "any",
   primary: "",
   audience: "",
-  pages: recommendPages(t.id, ["Modtage tilbudsforespørgsler"]),
+  pages: [...recommendPages(t.id, ["Modtage tilbudsforespørgsler"]), "Galleri"],
 });
-
-// Fixed seeds keep server and browser renders identical. Each template avoids the ones
-// before it, the same way real customer sites avoid each other.
-const DEMO_DESIGNS = (() => {
-  const shown: Design[] = [];
-  return TEMPLATES.map((t) => {
-    const designs = pickDiverseDesigns({ industry: t.id }, { count: 3, existing: shown, seed: `skabelon-${t.id}` }).map((c) => c.design);
-    shown.push(designs[0]!);
-    return designs;
-  });
-})();
-
-function demoSite(t: Template, variant = 0, overrides: TemplateOverrides = {}) {
-  return buildSite(demoData(t), DEMO_DESIGNS[TEMPLATES.indexOf(t)]![variant]!, overrides);
-}
 
 function Templates() {
   const { templateOverrides: overrides } = Route.useLoaderData();
-  const visible = TEMPLATES.filter((t) => isTemplateEnabled(t.id, overrides)).map((t) => applyOverride(t, overrides[t.id]));
-  const [preview, setPreview] = useState<Template | null>(null);
+  const industries = TEMPLATES.filter((t) => isTemplateEnabled(t.id, overrides)).map((t) => applyOverride(t, overrides[t.id]));
+  const [industry, setIndustry] = useState(industries[0]?.id ?? "skoenhed");
+  const [filter, setFilter] = useState<PresetTag | "alle">("alle");
+  const [full, setFull] = useState<string | null>(null);
   const nav = useNavigate();
-  const use = (t: Template) => {
-    const prev = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
-    localStorage.setItem(WIZARD_KEY, JSON.stringify({ ...prev, step: 0, data: { ...(prev.data ?? {}), business: { ...(prev.data?.business ?? {}), industry: t.id } } }));
+  const t = industries.find((x) => x.id === industry) ?? industries[0]!;
+  // Fixed seeds keep server and browser renders identical.
+  const sites = useMemo(() => {
+    const data = demoData(t);
+    return Object.fromEntries(PRESETS.map((p) => [p.id, buildSite(data, presetDesign(p, designInput(data), `skabelon-${t.id}`).design, overrides)]));
+  }, [t, overrides]);
+  const shown = PRESETS.filter((p) => filter === "alle" || p.tags.includes(filter));
+  const use = (presetId: string) => {
+    let prev: { data?: Partial<WizardData> } = {};
+    try {
+      prev = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
+    } catch {}
+    localStorage.setItem(WIZARD_KEY, JSON.stringify({ ...prev, step: 0, data: { ...(prev.data ?? {}), preset: presetId, business: { ...(prev.data?.business ?? {}), industry: t.id } } }));
     nav({ to: "/opret" });
   };
+  const chip = (on: boolean) => `shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold transition ${on ? "bg-foreground text-background" : "bg-card text-muted-foreground hover:text-foreground"}`;
+
   return (
     <MarketingShell>
-      <section className="pb-14 pt-16 text-center md:pt-20">
+      <section className="pb-10 pt-16 text-center md:pt-20">
         <div className="container-page">
-          <span className="tag">Skabeloner</span>
+          <span className="tag">Designs</span>
           <h1 className="display-xl mx-auto mt-4 max-w-4xl">
-            Et startpunkt for hver branche
+            12 designs
             <br />
-            <span className="text-leaf">aldrig en kopi</span>
+            <span className="text-leaf">tilpasset jeres virksomhed</span>
           </h1>
-          <p className="lede mx-auto mt-6 max-w-2xl">Hver branche har et udgangspunkt. Selve designet sammensættes for hver kunde ud fra virksomhedens personlighed. Eksemplerne herunder er genereret på den måde.</p>
+          <p className="lede mx-auto mt-6 max-w-2xl">Vælg en branche og se designsene med dens tekster og billeder. I guiden ser du dem med jeres egen virksomhed, og hvert design tilpasses jeres farver, så ingen sider bliver ens.</p>
         </div>
       </section>
       <section className="container-page">
-        <div className="grid gap-6 rounded-[32px] bg-secondary p-6 sm:grid-cols-2 md:p-10 lg:grid-cols-3">
-          {visible.map((t) => (
-            <div key={t.id} className="flex flex-col overflow-hidden rounded-[26px] border border-border bg-card shadow-card">
-              <ScaledPreview height={860}>
-                <SiteRenderer site={demoSite(TEMPLATES.find((x) => x.id === t.id)!, 0, overrides)} />
-              </ScaledPreview>
-              <div className="flex flex-1 flex-col p-7">
-                <span className="tag w-fit">{t.industry}</span>
-                <h3 className="mt-3 font-display text-2xl">{t.name}</h3>
-                <p className="mt-1 text-[15px] text-muted-foreground">{t.style}</p>
-                <div className="mt-6 flex items-center gap-5 text-[15px]">
-                  <button type="button" onClick={() => use(t)} className="rounded-full bg-accent px-5 py-2.5 font-display text-[14px] font-bold text-accent-foreground transition hover:brightness-105">Brug skabelon</button>
-                  <button type="button" onClick={() => setPreview(t)} className="inline-flex items-center font-semibold text-primary hover:underline">Se tre varianter <ChevronRight className="h-4 w-4" /></button>
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Branche">
+          {industries.map((x) => (
+            <button key={x.id} type="button" role="tab" aria-selected={x.id === t.id} onClick={() => setIndustry(x.id)} className={chip(x.id === t.id)}>{x.industry}</button>
+          ))}
+        </div>
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-1" aria-label="Filtrér designs">
+          {PRESET_FILTERS.map((f) => (
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium ${filter === f.id ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:text-foreground"}`}>{f.label}</button>
+          ))}
+        </div>
+        <div className="grid gap-6 rounded-[32px] bg-secondary p-4 sm:grid-cols-2 md:p-8 lg:grid-cols-3">
+          {shown.map((p) => (
+            <div key={p.id} className="flex flex-col overflow-hidden rounded-[26px] border border-border bg-card shadow-card">
+              {/* The click target lies over the preview: a site has buttons of its own, and buttons must not nest. */}
+              <div className="relative">
+                <ScaledPreview height={860}><SiteRenderer site={sites[p.id]!} /></ScaledPreview>
+                <button type="button" onClick={() => setFull(p.id)} aria-label={`Se ${p.name} i fuld størrelse`} className="absolute inset-0" />
+              </div>
+              <div className="flex flex-1 items-center justify-between gap-3 p-5">
+                <div>
+                  <h3 className="font-display text-xl">{p.name}</h3>
+                  <p className="text-[14px] text-muted-foreground">{p.text}</p>
                 </div>
+                <button type="button" onClick={() => use(p.id)} className="shrink-0 rounded-full bg-accent px-4 py-2 font-display text-[14px] font-bold text-accent-foreground transition hover:brightness-105">Brug design</button>
               </div>
             </div>
           ))}
         </div>
       </section>
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+      <Dialog open={!!full} onOpenChange={(o) => !o && setFull(null)}>
         <DialogContent className="max-h-[90vh] max-w-5xl overflow-hidden p-0">
-          <DialogTitle className="sr-only">Forhåndsvisning</DialogTitle>
-          {preview && (
+          <DialogTitle className="sr-only">{PRESETS.find((p) => p.id === full)?.name}</DialogTitle>
+          {full && (
             <div className="max-h-[85vh] overflow-y-auto">
-              <p className="sticky top-0 z-10 border-b border-border bg-card px-5 py-3 text-sm text-muted-foreground">Samme branche og samme tekster, tre forskellige designs.</p>
-              {[0, 1, 2].map((v) => (
-                <div key={v} className="border-b-8 border-border">
-                  <SiteRenderer site={demoSite(TEMPLATES.find((x) => x.id === preview.id)!, v, overrides)} />
-                </div>
-              ))}
+              <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-3">
+                <span className="font-semibold">{PRESETS.find((p) => p.id === full)?.name} · {t.industry}</span>
+                <button type="button" onClick={() => use(full)} className="rounded-full bg-accent px-4 py-2 font-display text-[14px] font-bold text-accent-foreground">Brug design</button>
+              </div>
+              <SiteRenderer site={sites[full]!} />
             </div>
           )}
         </DialogContent>
