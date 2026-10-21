@@ -23,7 +23,8 @@ export const useStock = () => useContext(StockContext);
 
 type Photo = Extract<Awaited<ReturnType<typeof searchStockPhotos>>, { ok: true }>["photos"][number];
 
-export function StockPicker({ open, onOpenChange, multiple, max = 12, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; multiple?: boolean | undefined; max?: number | undefined; onPick: (photos: PickedPhoto[]) => void }) {
+// `suggest`: tick the first N results as a suggestion; the customer still confirms.
+export function StockPicker({ open, onOpenChange, multiple, max = 12, suggest = 0, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; multiple?: boolean | undefined; max?: number | undefined; suggest?: number | undefined; onPick: (photos: PickedPhoto[]) => void }) {
   const { industry, onPicked } = useStock();
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState("");
@@ -41,10 +42,11 @@ export function StockPicker({ open, onOpenChange, multiple, max = 12, onPick }: 
     if (!res.ok) return setError(res.error);
     setShown(res.query);
     setPhotos((cur) => (p === 1 ? res.photos : [...cur, ...res.photos]));
+    if (p === 1 && suggest && !q) setChosen(res.photos.slice(0, Math.min(suggest, max)));
     setPage(p);
   };
   useEffect(() => {
-    if (open && !photos.length) void run("", 1);
+    if (open && (!photos.length || suggest)) void run("", 1);
     if (!open) setChosen([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -71,7 +73,7 @@ export function StockPicker({ open, onOpenChange, multiple, max = 12, onPick }: 
       <DialogContent className="flex max-h-[90dvh] max-w-4xl flex-col">
         <DialogHeader>
           <DialogTitle>Vælg billeder fra fotobanken</DialogTitle>
-          <DialogDescription>Gratis billeder fra Unsplash. Fotografens navn vises diskret nederst på jeres side.</DialogDescription>
+          <DialogDescription>{suggest ? "Vi har sat kryds ved nogle forslag til jeres branche. Ret valget, og tryk Tilføj." : "Gratis billeder fra Unsplash."} Fotografens navn vises diskret nederst på jeres side.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex gap-2">
           <div className="relative flex-1">

@@ -15,7 +15,7 @@ import { DEFAULT_HOURS, INDUSTRIES, WIZARD_KEY, buildSite, proposeDesigns, recom
 import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
-import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
+import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalUploadImage } from "@/functions/portal";
@@ -200,7 +200,7 @@ function Wizard() {
           {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
           {step === S.photos && (
             <StockContext.Provider value={{ enabled: config.stockPhotos, industry: b.industry, onPicked: addCredits }}>
-              <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} stock={config.stockPhotos} industry={b.industry} onCredits={addCredits} />
+              <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} stock={config.stockPhotos} />
             </StockContext.Provider>
           )}
           {step === S.gate && (
@@ -539,23 +539,13 @@ function LogoStep({ logo, onLogo, onRemove }: { logo?: string | undefined; onLog
   );
 }
 
-function PhotosStep({ images, max, onChange, upload, hasGallery, stock, industry, onCredits }: { images: string[]; max: number; onChange: (i: string[]) => void; upload: (f: File) => Promise<string>; hasGallery: boolean; stock: boolean; industry: string; onCredits: (p: PickedPhoto[]) => void }) {
+function PhotosStep({ images, max, onChange, upload, hasGallery, stock }: { images: string[]; max: number; onChange: (i: string[]) => void; upload: (f: File) => Promise<string>; hasGallery: boolean; stock: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
   const [bank, setBank] = useState(false);
-  const [finding, setFinding] = useState(false);
-  // "Find billeder til mig": the first four photos for the industry from the photo bank.
-  const findForMe = async () => {
-    setFinding(true);
-    const res = await searchStockPhotos({ data: { industry } }).catch(() => null);
-    setFinding(false);
-    if (!res?.ok) return void toast.error(res?.error ?? "Fotobanken svarede ikke.");
-    const pick = res.photos.slice(0, Math.min(4, max - latest.current.length));
-    for (const p of pick) void trackStockDownload({ data: { downloadLocation: p.downloadLocation } }).catch(() => {});
-    onCredits(pick.map((p) => ({ url: p.url, credit: p.credit })));
-    latest.current = [...latest.current, ...pick.map((p) => p.url)];
-    onChange(latest.current);
-  };
+  const [suggest, setSuggest] = useState(false);
+  // "Find billeder til mig" proposes photos for the industry; the customer confirms them
+  // (Unsplash: no automated use, a person chooses).
   const latest = useRef(images);
   latest.current = images;
   const take = async (files: File[]) => {
@@ -593,15 +583,15 @@ function PhotosStep({ images, max, onChange, upload, hasGallery, stock, industry
       <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {stock && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={findForMe} disabled={finding || images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
-            {finding ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <Sparkles className="h-5 w-5 text-primary" />}
-            <span><span className="block font-semibold">Find billeder til mig</span><span className="block text-xs text-muted-foreground">Vi henter billeder, der passer til jeres branche</span></span>
+          <button type="button" onClick={() => { setSuggest(true); setBank(true); }} disabled={images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <span><span className="block font-semibold">Find billeder til mig</span><span className="block text-xs text-muted-foreground">Vi foreslår billeder til jeres branche, I vælger</span></span>
           </button>
-          <button type="button" onClick={() => setBank(true)} disabled={images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
+          <button type="button" onClick={() => { setSuggest(false); setBank(true); }} disabled={images.length >= max} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-foreground/30 disabled:opacity-50">
             <ImageIcon className="h-5 w-5 text-primary" />
             <span><span className="block font-semibold">Vælg selv fra fotobank</span><span className="block text-xs text-muted-foreground">Gratis billeder fra Unsplash</span></span>
           </button>
-          <StockPicker open={bank} onOpenChange={setBank} multiple max={Math.max(1, max - images.length)} onPick={(p) => { latest.current = [...latest.current, ...p.map((x) => x.url)].slice(0, max); onChange(latest.current); }} />
+          <StockPicker open={bank} onOpenChange={setBank} multiple suggest={suggest ? 4 : 0} max={Math.max(1, max - images.length)} onPick={(p) => { latest.current = [...latest.current, ...p.map((x) => x.url)].slice(0, max); onChange(latest.current); }} />
         </div>
       )}
       {images.length > 0 && (
