@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ClipboardList, Eye, Palette, Layers, Dices, ImageIcon, ShieldCheck, Smartphone } from "lucide-react";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
 import { PricingTable } from "@/components/pricing-table";
@@ -8,7 +8,7 @@ import { ScaledPreview } from "@/components/scaled-preview";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { INDUSTRIES, WIZARD_KEY, type Site } from "@/lib/site";
 import { getPublicConfig } from "@/functions/public";
-import { ELECTRICIANS, HERO_SITES } from "@/lib/showcase";
+import { electricians, heroSites } from "@/lib/showcase";
 import { HERO_LABELS } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -40,7 +40,7 @@ const FACTS: [typeof Palette, string, string][] = [
   [Palette, "Unikt design", "Layout, skrift og farver sammensættes ud fra jeres personlighed. Ingen fast skabelon."],
   [Layers, "Tre forslag at vælge imellem", "Tre retninger med hver sit udtryk, så I kan vælge det, der føles rigtigt."],
   [Dices, "Ret én ting ad gangen", "Ny topsektion, skrift eller farver med ét klik. Resten bliver, hvor det er."],
-  [ImageIcon, "Egen grafik", "Grafik i sidens egen stil, indtil I uploader jeres egne billeder."],
+  [ImageIcon, "Billeder fra start", "Gratis fotos fra vores fotobank eller jeres egne billeder. Grafik i sidens stil, hvor der mangler et."],
   [ShieldCheck, "Ærligt indhold", "Vi opdigter aldrig anmeldelser, priser eller tal. Det, der mangler, beder vi jer om."],
   [Smartphone, "Mobilvenlig", "Siden ser skarp ud på telefon, tablet og computer."],
 ];
@@ -82,8 +82,9 @@ function Index() {
     }
     nav({ to: "/opret" });
   };
-  const [a, b, c] = HERO_SITES as [Site, Site, Site];
-  const { plans } = Route.useLoaderData();
+  const { plans, templateOverrides } = Route.useLoaderData();
+  const [a, b, c] = useMemo(() => heroSites(templateOverrides), [templateOverrides]) as [Site, Site, Site];
+  const examples = useMemo(() => electricians(templateOverrides), [templateOverrides]);
   const FROM_PRICE = Math.min(...plans.map((p) => p.yearlyPerMonth));
 
   return (
@@ -161,7 +162,7 @@ function Index() {
           <p className="lede mx-auto mt-4 max-w-xl">Samme branche, forskellig personlighed. Alle seks sider er designet af NemWeb, så ingen af dem ligner de andre.</p>
         </div>
         <div className="container-page mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {ELECTRICIANS.map((s) => (
+          {examples.map((s) => (
             <SiteCard key={s.business.name} site={s} />
           ))}
         </div>

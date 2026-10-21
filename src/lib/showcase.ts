@@ -1,4 +1,4 @@
-import { buildSite, designInput, recommendPages, type IndustryId, type Site, type WizardData } from "@/lib/site";
+import { buildSite, designInput, recommendPages, type IndustryId, type Site, type TemplateOverrides, type WizardData } from "@/lib/site";
 import { pickDiverseDesigns, type Design } from "@/lib/design/dna";
 import type { Persona } from "@/lib/design/persona";
 
@@ -21,17 +21,19 @@ function example(name: string, industry: IndustryId, location: string, persona: 
   };
 }
 
-function generate(list: WizardData[], seed: string): Site[] {
+// The designs are picked once; the sites are built per call so they get the industry photos chosen in admin.
+function generate(list: WizardData[], seed: string): (overrides?: TemplateOverrides) => Site[] {
   const shown: Design[] = [];
-  return list.map((d, i) => {
+  const designs = list.map((d, i) => {
     const design = pickDiverseDesigns(designInput(d), { count: 1, existing: shown, seed: `${seed}-${i}` })[0]!.design;
     shown.push(design);
-    return buildSite(d, design);
+    return design;
   });
+  return (overrides = {}) => list.map((d, i) => buildSite(d, designs[i], overrides));
 }
 
 // Six businesses in the same trade: the point is that none of them look alike.
-export const ELECTRICIANS: Site[] = generate(
+export const electricians = generate(
   [
     example("Jensens El", "elektriker", "Aarhus", P(0.3, 0.3, 0.4, 0.5)),
     example("Volt & Co", "elektriker", "København", P(0.9, 0.6, 0.9, 0.4)),
@@ -43,7 +45,7 @@ export const ELECTRICIANS: Site[] = generate(
   "elektrikere",
 );
 
-export const HERO_SITES: Site[] = generate(
+export const heroSites = generate(
   [
     example("Salon Lyng", "skoenhed", "Horsens", P(0.7, 0.5, 0.6, 0.8)),
     example("Bord & Bænk", "restaurant", "Aarhus C", P(0.5, 0.7, 0.8, 0.5)),

@@ -36,3 +36,16 @@ describe("collage hero", () => {
     expect(heroSources(["https://images.unsplash.com/photo-a?w=1600"])).toHaveLength(1);
   });
 });
+
+describe("front page examples", () => {
+  it("use the industry photos chosen in admin", async () => {
+    const { heroSites, electricians } = await import("@/lib/showcase");
+    const photo = (n: number) => ({ url: `https://images.unsplash.com/photo-${n}?w=1600`, credit: { name: `F${n}`, url: `https://unsplash.com/@f${n}` } });
+    const overrides = { skoenhed: { photos: [photo(1), photo(2), photo(3)] }, elektriker: { photos: [photo(4)] } };
+    expect(heroSites()[0]!.sections[0]!.image).toBe("");
+    expect(heroSites(overrides)[0]!.sections[0]!.image).toBe(photo(1).url);
+    expect(electricians(overrides).every((s) => s.sections[0]!.image === photo(4).url)).toBe(true);
+    // Same designs either way, only the photos change.
+    expect(heroSites(overrides).map((s) => s.theme)).toEqual(heroSites().map((s) => s.theme));
+  });
+});
