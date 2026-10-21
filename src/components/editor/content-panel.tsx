@@ -91,10 +91,11 @@ interface EditorProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onRewrite: () => void;
+  rewriting?: boolean;
   onOpenSettings: () => void;
 }
 
-export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, onOpenSettings }: EditorProps) {
+export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, rewriting, onOpenSettings }: EditorProps) {
   const info = SECTION_INFO[section.type];
   const pageTitle = SECTION_PAGE[section.type];
   const page = pageTitle ? site.pages.find((p) => p.title === pageTitle) : undefined;
@@ -190,7 +191,7 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
       )}
 
       <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
-        <Button variant="outline" size="sm" onClick={onRewrite}><RefreshCw className="h-3.5 w-3.5" /> Skriv ny tekst</Button>
+        <Button variant="outline" size="sm" onClick={onRewrite} disabled={rewriting}><RefreshCw className={`h-3.5 w-3.5 ${rewriting ? "animate-spin" : ""}`} /> {rewriting ? "Skriver…" : "Skriv ny tekst"}</Button>
         <Button variant="outline" size="sm" onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /> Kopiér</Button>
         <Button variant="ghost" size="sm" className="col-span-2 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /> Slet sektionen</Button>
       </div>

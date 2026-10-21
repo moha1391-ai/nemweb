@@ -101,6 +101,31 @@ export function sanitize(t: SiteTexts, brief: CopyBrief): SiteTexts {
   };
 }
 
+const SectionTextSchema = z.object({ heading: z.string(), body: z.string() });
+export type SectionText = z.infer<typeof SectionTextSchema>;
+
+// "Skriv ny tekst" in the editor: a new heading and text for one section, different from the current.
+export async function rewriteSection(brief: CopyBrief, section: { label: string; heading: string; body: string }): Promise<SectionText> {
+  const response = await anthropic().beta.messages.parse({
+    model: AI_MODEL,
+    max_tokens: 8000,
+    output_config: { effort: "low", format: betaZodOutputFormat(SectionTextSchema) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+    messages: [
+      {
+        role: "user",
+        content: `Skriv en ny overskrift og tekst til sektionen "${section.label}" på hjemmesiden. Den skal sige det samme som før, men med andre ord, og passe til virksomheden. Hold samme længde som den nuværende tekst (er den tom, så skriv en kort tekst eller lad den være tom, hvis sektionen ikke behøver en).\n\nNuværende overskrift: ${section.heading}\nNuværende tekst: ${section.body || "(ingen)"}\n\n${briefText(brief)}`,
+      },
+    ],
+  });
+  if (response.stop_reason === "refusal") throw new Error("AI'en ville ikke skrive teksten.");
+  const out = response.parsed_output;
+  if (!out?.heading.trim()) throw new Error("AI'en svarede ikke i det forventede format.");
+  return { heading: out.heading.trim(), body: out.body.trim() };
+}
+
 // For the admin: one tiny request that shows whether the key and the model work.
 export async function diagnoseAi(): Promise<{ ok: boolean; message: string }> {
   if (!aiEnabled()) return { ok: false, message: "ANTHROPIC_API_KEY er ikke sat på serveren. Tilføj den i Render → Environment." };

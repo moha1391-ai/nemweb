@@ -3,7 +3,8 @@ import { useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { Button } from "@/components/ui/button";
-import { portalGetSite, portalRequestPublish, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { portalGetSite, portalRequestPublish, portalRewriteSection, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { SECTION_INFO } from "@/components/editor/content-panel";
 import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
@@ -11,14 +12,14 @@ import type { Site } from "@/lib/site";
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
   loader: async ({ params }) => {
     const [data, config] = await Promise.all([portalGetSite({ data: { id: params.siteId } }), getPublicConfig()]);
-    return { ...data, plans: config.plans, stockPhotos: config.stockPhotos };
+    return { ...data, plans: config.plans, stockPhotos: config.stockPhotos, aiTexts: config.aiTexts };
   },
   head: () => ({ meta: [{ title: "Redigér hjemmeside – NemWeb" }] }),
   component: PortalEditor,
 });
 
 function PortalEditor() {
-  const { site, others, reviews, plans, stockPhotos } = Route.useLoaderData();
+  const { site, others, reviews, plans, stockPhotos, aiTexts } = Route.useLoaderData();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
@@ -38,6 +39,7 @@ function PortalEditor() {
       initial={site}
       save={save}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
+      aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}
       others={others}
       back={<Button asChild variant="ghost" size="sm"><Link to="/portal" aria-label="Tilbage til oversigten"><ArrowLeft className="h-4 w-4" /></Link></Button>}
     />

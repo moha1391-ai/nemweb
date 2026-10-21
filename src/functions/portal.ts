@@ -9,12 +9,12 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { saveImage } from "@/server/media";
-import { aiEnabled, writeSiteTexts } from "@/server/ai";
+import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/server/ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
 import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
-import type { Site } from "@/lib/site";
+import { INDUSTRIES, type Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const siteId = z.string().min(4).max(64);
@@ -50,18 +50,50 @@ export const portalWriteSiteTexts = createServerFn({ method: "POST" })
     const session = await requireCustomer();
     if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
     // Each call costs money: a few per hour per customer is plenty.
-    const db = await getDb();
-    const [recent] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.action, "ai.site_texts"), eq(schema.auditLog.actorId, session.user.id), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
-    if ((recent?.n ?? 0) >= AI_TEXTS_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
+    if ((await aiCallsLastHour(session.user.id, "ai.site_texts")) >= AI_TEXTS_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
     await audit({ actorId: session.user.id, actorRole: "customer", action: "ai.site_texts" });
     try {
       return { ok: true as const, texts: await writeSiteTexts(data) };
     } catch (e) {
       console.error("[ai] teksterne kunne ikke skrives:", e instanceof Error ? e.message : e);
       return { ok: false as const, error: "Teksterne kunne ikke skrives lige nu." };
+    }
+  });
+
+// Counts this customer's AI calls of one kind in the last hour (each call costs money).
+async function aiCallsLastHour(userId: string, action: string) {
+  const db = await getDb();
+  const [recent] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, action), eq(schema.auditLog.actorId, userId), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
+  return recent?.n ?? 0;
+}
+
+export const AI_REWRITES_PER_HOUR = 30;
+// "Skriv ny tekst": the business comes from the saved site, the section text from the editor
+// (it may have changes that are not saved yet).
+export const portalRewriteSection = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, label: text(60).min(1), heading: text(300), body: text(3000) }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
+    const row = await getOwnedSite(session.user.id, data.siteId);
+    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    if ((await aiCallsLastHour(session.user.id, "ai.rewrite")) >= AI_REWRITES_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
+    await audit({ actorId: session.user.id, actorRole: "customer", action: "ai.rewrite", targetType: "site", targetId: row.id });
+    const site = rowToSite(row);
+    const b = site.business;
+    const brief: CopyBrief = {
+      name: b.name, trade: b.trade || INDUSTRIES.find((i) => i.id === b.industry)?.label || "", location: b.location, description: b.description, difference: "", audience: site.audience ?? "",
+      services: (site.sections.find((x) => x.type === "services")?.items ?? []).map((i) => ({ title: i.title, text: i.text })),
+      visit: b.address ? "address" : "comes-out", address: b.address ?? "", hours: "", cta: "contact", ownerFirstName: "",
+    };
+    try {
+      return { ok: true as const, text: await rewriteSection(brief, data) };
+    } catch (e) {
+      console.error("[ai] ny tekst kunne ikke skrives:", e instanceof Error ? e.message : e);
+      return { ok: false as const, error: "Teksten kunne ikke skrives lige nu." };
     }
   });
 

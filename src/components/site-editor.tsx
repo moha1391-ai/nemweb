@@ -43,6 +43,8 @@ export interface SiteEditorProps {
   save: (site: Site) => void | Promise<void>;
   // Portal: asks the server to send the site for publishing (checks the plan first).
   requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string }>) | undefined;
+  // Portal with AI on: writes a new heading and text for a section.
+  aiRewrite?: ((s: Section) => Promise<{ ok: true; text: { heading: string; body: string } } | { ok: false; error: string }>) | undefined;
   // Designs of the customer's other sites in the same industry; new styles avoid them.
   others: Design[];
   back: ReactNode;
@@ -67,7 +69,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
@@ -168,9 +170,22 @@ export function SiteEditor({ initial, save, requestPublish, others, back, upload
     });
     setSel(ns.id);
   };
-  const rewrite = (id: string) => {
+  const [rewriting, setRewriting] = useState(false);
+  const rewrite = async (id: string) => {
     const cur = site.sections.find((x) => x.id === id);
     if (!cur) return;
+    if (aiRewrite) {
+      setRewriting(true);
+      const res = await aiRewrite(cur).catch(() => ({ ok: false as const, error: "Teksten kunne ikke skrives lige nu." }));
+      setRewriting(false);
+      if (res.ok) {
+        patchSection(id, res.text);
+        undoable("Sektionen har fået ny tekst.");
+        return;
+      }
+      // Without AI the fixed wordings still give a new text.
+      toast.error(res.error);
+    }
     patchSection(id, rewriteText(cur, site));
     undoable("Sektionen har fået ny tekst.");
   };
@@ -209,7 +224,8 @@ export function SiteEditor({ initial, save, requestPublish, others, back, upload
             onMove={(d) => move(section.id, d)}
             onDuplicate={() => duplicate(section.id)}
             onDelete={() => remove(section.id)}
-            onRewrite={() => rewrite(section.id)}
+            onRewrite={() => void rewrite(section.id)}
+            rewriting={rewriting}
             onOpenSettings={() => setTab("settings")}
           />
         ) : (
