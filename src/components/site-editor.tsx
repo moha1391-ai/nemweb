@@ -375,7 +375,7 @@ function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmi
             <li className="flex gap-2 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" />Udfyld titel og beskrivelse under Indstillinger</li>
           )}
           {(site.business.email || mode === "portal") && (
-            <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />Beskeder fra kontaktformularen sendes til {site.business.email || "din login-mail"}</li>
+            <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />Beskeder fra kontaktformularen sendes til din login-mail</li>
           )}
           {missing.map((m) => (
             <li key={m} className="flex gap-2 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" />{m}</li>

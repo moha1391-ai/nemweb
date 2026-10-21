@@ -20,7 +20,7 @@ import {
   startWizardAccount,
 } from "@/server/auth/service";
 import { newTotpSecret, totpUri, verifyTotp } from "@/server/auth/totp";
-import { clearSessionCookie, requestInfo, requireAdmin, requireCustomer, sessionToken, setSessionCookie } from "@/server/request";
+import { clearSessionCookie, HttpError, requestInfo, requireAdmin, requireCustomer, sessionToken, setSessionCookie } from "@/server/request";
 import { getSetting } from "@/server/settings";
 
 // What the browser may know about a user. Never the password hash or TOTP secret.
@@ -66,6 +66,8 @@ export const getAdminMe = createServerFn({ method: "GET" }).handler(async () => 
 // once the admin proves the authenticator app produces valid codes.
 export const adminStartTotp = createServerFn({ method: "POST" }).handler(async () => {
   const { user } = await requireAdmin();
+  // A new secret would switch off working 2FA without a code; turning it off needs one.
+  if (user.totpEnabled) throw new HttpError(409, "To-trinsbekræftelse er allerede slået til. Slå den fra med en kode først.");
   const secret = newTotpSecret();
   const db = await getDb();
   await db.update(schema.users).set({ totpSecret: secret, totpEnabled: false }).where(eq(schema.users.id, user.id));

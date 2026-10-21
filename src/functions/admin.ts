@@ -1,7 +1,7 @@
 // Server functions for the superadmin backend. Every handler starts with requireAdmin(),
 // which checks the session and the superadmin role on the server.
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -36,6 +36,8 @@ export const adminTestAi = createServerFn({ method: "POST" }).handler(async () =
 
 /* ---------- Dashboard ---------- */
 
+const siteName = sql<string>`coalesce(${schema.sites.data}->'business'->>'name', ${schema.sites.slug})`;
+
 export const adminDashboard = createServerFn({ method: "GET" }).handler(async () => {
   await requireAdmin();
   const db = await getDb();
@@ -56,6 +58,30 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
     (await getAllSettings())["pricing.plans"],
     db.select().from(schema.users).where(isCustomer).orderBy(desc(schema.users.createdAt)).limit(6),
   ]);
+  // Model B: customers edit live sites directly, so the admin sees what changed and can take a site down.
+  const [pending, changes] = await Promise.all([
+    db
+      .select({ id: schema.sites.id, name: siteName, slug: schema.sites.slug, updatedAt: schema.sites.updatedAt, ownerEmail: schema.users.email })
+      .from(schema.sites)
+      .leftJoin(schema.users, eq(schema.users.id, schema.sites.userId))
+      .where(eq(schema.sites.status, "published-pending"))
+      .orderBy(asc(schema.sites.updatedAt))
+      .limit(8),
+    db
+      .select({ siteId: schema.auditLog.targetId, at: schema.auditLog.createdAt })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "site.live_changed"), gte(schema.auditLog.createdAt, new Date(Date.now() - 14 * 24 * 3600_000))))
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(50),
+  ]);
+  const changedIds = [...new Set(changes.map((c) => c.siteId).filter((x): x is string => !!x))].slice(0, 10);
+  const changedSites = changedIds.length
+    ? await db
+        .select({ id: schema.sites.id, name: siteName, slug: schema.sites.slug, status: schema.sites.status, ownerEmail: schema.users.email })
+        .from(schema.sites)
+        .leftJoin(schema.users, eq(schema.users.id, schema.sites.userId))
+        .where(inArray(schema.sites.id, changedIds))
+    : [];
   // MRR: plan price per month (yearly plans counted at their monthly equivalent) + active add-ons.
   const planMrr = subs.reduce((sum, s) => {
     const p = plans.find((x) => x.id === s.planId);
@@ -70,6 +96,12 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
     addonsActive: addonsActive?.n ?? 0,
     mrr: Math.round(planMrr + addonMrr),
     latest: latest.map((u) => ({ id: u.id, email: u.email, name: u.name, createdAt: iso(u.createdAt)!, verified: !!u.emailVerifiedAt })),
+    pending: pending.map((p) => ({ ...p, updatedAt: iso(p.updatedAt)! })),
+    liveChanges: changedIds.flatMap((id) => {
+      const site = changedSites.find((x) => x.id === id);
+      const at = changes.find((c) => c.siteId === id)!.at;
+      return site ? [{ ...site, changedAt: iso(at)! }] : [];
+    }),
   };
 });
 

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "@/server/db";
 import { hashPassword } from "@/server/auth/crypto";
 import { createOwnedSite } from "@/server/sites";
-import { deleteMessage, listMessages, markMessagesRead, MAX_MESSAGES_PER_HOUR, submitContact, unreadCount } from "@/server/contact";
+import { deleteMessage, listMessages, markMessagesRead, MAX_MESSAGES_PER_HOUR, MAX_MESSAGES_PER_SITE_PER_HOUR, submitContact, unreadCount } from "@/server/contact";
 import { buildSite, missingContent, safeUrl, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -65,6 +65,31 @@ describe("contact form", () => {
     for (let i = 0; i < MAX_MESSAGES_PER_HOUR; i++) expect((await submitContact(msg(siteId), "203.0.113.5")).ok).toBe(true);
     expect((await submitContact(msg(siteId), "203.0.113.77")).ok).toBe(false);
     expect((await submitContact(msg(siteId), "198.51.100.1")).ok).toBe(true);
+  });
+
+  it("never mails an address typed on the site, only the account", async () => {
+    const { siteId } = await setup();
+    const db = await getDb();
+    const [row] = await db.select().from(schema.sites).where(eq(schema.sites.id, siteId));
+    const data = row!.data as { business: { email?: string } };
+    await db.update(schema.sites).set({ status: "published", data: { ...data, business: { ...data.business, email: "offer@fremmed.dk" } } }).where(eq(schema.sites.id, siteId));
+    await submitContact(msg(siteId), "203.0.113.5");
+    const mails = await db.select().from(schema.emailOutbox);
+    expect(mails.map((m) => m.to)).toEqual(["ejer@salon.dk"]);
+  });
+
+  it("asks for a real e-mail or phone number", async () => {
+    const { siteId } = await setup();
+    await publish(siteId);
+    expect(await submitContact(msg(siteId, { contact: "hej med dig" }), "203.0.113.5")).toMatchObject({ ok: false });
+    expect(await submitContact(msg(siteId, { contact: "+45 12 34 56 78" }), "203.0.113.6")).toEqual({ ok: true });
+  });
+
+  it("caps messages per site, across networks", async () => {
+    const { siteId } = await setup();
+    await publish(siteId);
+    for (let i = 0; i < MAX_MESSAGES_PER_SITE_PER_HOUR; i++) expect((await submitContact(msg(siteId), `198.51.${i}.1`)).ok).toBe(true);
+    expect((await submitContact(msg(siteId), "192.0.2.200")).ok).toBe(false);
   });
 
   it("lets only the owner read, mark and delete messages", async () => {

@@ -9,6 +9,7 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { deleteUnusedImage, listImages, saveImage } from "@/server/media";
+import { withLock } from "@/server/lock";
 import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/server/ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
@@ -81,8 +82,8 @@ export const portalWriteSiteTexts = createServerFn({ method: "POST" })
     const session = await requireCustomer();
     if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
     // Each call costs money: a few per hour per customer is plenty.
-    if ((await aiCallsLastHour(session.user.id, "ai.site_texts")) >= AI_TEXTS_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
-    await audit({ actorId: session.user.id, actorRole: "customer", action: "ai.site_texts" });
+    const allowed = await reserveAiCall(session.user.id, "ai.site_texts", AI_TEXTS_PER_HOUR);
+    if (!allowed.ok) return allowed;
     try {
       return { ok: true as const, texts: await writeSiteTexts(data) };
     } catch (e) {
@@ -91,14 +92,29 @@ export const portalWriteSiteTexts = createServerFn({ method: "POST" })
     }
   });
 
-// Counts this customer's AI calls of one kind in the last hour (each call costs money).
-async function aiCallsLastHour(userId: string, action: string) {
+// AI calls for all customers together per day: a ceiling on the bill, whatever happens.
+const AI_CALLS_PER_DAY = () => Number(process.env["AI_DAILY_LIMIT"]) || 400;
+
+async function countAudit(action: string, sinceMs: number, userId?: string) {
   const db = await getDb();
-  const [recent] = await db
+  const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.auditLog)
-    .where(and(eq(schema.auditLog.action, action), eq(schema.auditLog.actorId, userId), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
-  return recent?.n ?? 0;
+    .where(and(sql`${schema.auditLog.action} like ${action}`, userId ? eq(schema.auditLog.actorId, userId) : undefined, gt(schema.auditLog.createdAt, new Date(Date.now() - sinceMs))));
+  return row?.n ?? 0;
+}
+
+// Checks the limits and counts the call in one go (each call costs money), one at a time per customer.
+async function reserveAiCall(userId: string, action: string, perHour: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  return withLock(`ai:${userId}`, async () => {
+    if ((await countAudit(action, 3600_000, userId)) >= perHour) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
+    if ((await countAudit("ai.%", 24 * 3600_000)) >= AI_CALLS_PER_DAY()) {
+      console.error("[ai] dagens loft for AI-kald er nået (AI_DAILY_LIMIT)");
+      return { ok: false as const, error: "Tekstskrivningen holder pause lige nu. Prøv igen i morgen." };
+    }
+    await audit({ actorId: userId, actorRole: "customer", action });
+    return { ok: true as const };
+  });
 }
 
 export const AI_REWRITES_PER_HOUR = 30;
@@ -111,8 +127,8 @@ export const portalRewriteSection = createServerFn({ method: "POST" })
     if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
     const row = await getOwnedSite(session.user.id, data.siteId);
     if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
-    if ((await aiCallsLastHour(session.user.id, "ai.rewrite")) >= AI_REWRITES_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
-    await audit({ actorId: session.user.id, actorRole: "customer", action: "ai.rewrite", targetType: "site", targetId: row.id });
+    const allowed = await reserveAiCall(session.user.id, "ai.rewrite", AI_REWRITES_PER_HOUR);
+    if (!allowed.ok) return allowed;
     const site = rowToSite(row);
     const b = site.business;
     const brief: CopyBrief = {
@@ -220,6 +236,8 @@ export const portalRequestPublish = createServerFn({ method: "POST" })
     const row = await getOwnedSite(session.user.id, data.id);
     if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
     if (row.status !== "draft") return { ok: true as const };
+    // Only an address the owner has proved can put a site on the net.
+    if (!session.user.emailVerifiedAt) return { ok: false as const, error: "Vælg først et kodeord via linket i din mail. Det bekræfter din e-mail, så siden kan udgives." };
     const a = await siteAllowance(session.user.id);
     if (a.live.used >= a.live.allowed) return { ok: false as const, error: LIVE_FULL };
     const saved = await saveOwnedSite(session.user.id, { ...rowToSite(row), status: "published-pending" });

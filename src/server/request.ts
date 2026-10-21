@@ -9,16 +9,20 @@ export const COOKIE: Record<Area, string> = { admin: "nw_admin", portal: "nw_por
 // The client IP feeds the login rate limit, so it must not be something the client can
 // choose. Behind a proxy (Render, Railway, Fly …) the proxy appends the real address as the
 // last X-Forwarded-For entry; anything before it may be forged. On Cloudflare set
-// IP_HEADER=cf-connecting-ip, which only Cloudflare itself can set.
-export function clientIp(header: string | undefined, forwardedFor: string | undefined, socketIp: string | undefined): string | null {
+// IP_HEADER=cf-connecting-ip, which only Cloudflare itself can set. With more than one proxy
+// in a row that each append an entry, set TRUSTED_PROXY_HOPS to their number.
+export function clientIp(header: string | undefined, forwardedFor: string | undefined, socketIp: string | undefined, hops = 1): string | null {
   if (header) return header.trim() || null;
-  const last = forwardedFor?.split(",").map((s) => s.trim()).filter(Boolean).pop();
-  return last ?? socketIp ?? null;
+  const entries = forwardedFor?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  // Fewer entries than proxies means the header did not pass through all of them: use the first.
+  const ip = entries.length ? entries[Math.max(0, entries.length - hops)] : undefined;
+  return ip ?? socketIp ?? null;
 }
 
 export function requestInfo(): RequestInfo {
   const named = process.env["IP_HEADER"];
-  const ip = clientIp(named ? getRequestHeader(named) : undefined, getRequestHeader("x-forwarded-for"), getRequestIP());
+  const hops = Math.max(1, Number.parseInt(process.env["TRUSTED_PROXY_HOPS"] ?? "1", 10) || 1);
+  const ip = clientIp(named ? getRequestHeader(named) : undefined, getRequestHeader("x-forwarded-for"), getRequestIP(), hops);
   return { ip, userAgent: getRequestHeader("user-agent") ?? null };
 }
 

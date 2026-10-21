@@ -110,29 +110,48 @@ export async function destroyAllSessions(userId: string) {
 
 /* ---------- Rate limiting and lockout ---------- */
 
-async function ipBlocked(area: Area, ip: string | null): Promise<boolean> {
-  if (!ip) return false;
+// Every attempt is written down before the password is checked, and the limits count what is
+// written. So attempts sent at the same moment cannot all slip through before any is counted.
+async function reserveAttempt(area: Area, identifier: string, req: RequestInfo): Promise<string> {
+  const db = await getDb();
+  const [row] = await db.insert(schema.loginAttempts).values({ area, identifier, ip: req.ip, success: false }).returning({ id: schema.loginAttempts.id });
+  return row!.id;
+}
+
+// Attempts that turned out not to be wrong passwords do not count against anyone.
+async function clearAttempt(id: string) {
+  const db = await getDb();
+  await db.update(schema.loginAttempts).set({ success: true }).where(eq(schema.loginAttempts.id, id));
+}
+
+async function failedCount(area: Area, by: { ip?: string | null; identifier?: string }): Promise<number> {
   const db = await getDb();
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.loginAttempts)
-    .where(and(eq(schema.loginAttempts.area, area), eq(schema.loginAttempts.ip, ip), eq(schema.loginAttempts.success, false), gt(schema.loginAttempts.createdAt, new Date(Date.now() - WINDOW_MS))));
-  return (row?.n ?? 0) >= MAX_FAILED_PER_IP;
+    .where(
+      and(
+        eq(schema.loginAttempts.area, area),
+        eq(schema.loginAttempts.success, false),
+        gt(schema.loginAttempts.createdAt, new Date(Date.now() - WINDOW_MS)),
+        by.ip !== undefined ? (by.ip === null ? sql`${schema.loginAttempts.ip} is null` : eq(schema.loginAttempts.ip, by.ip)) : undefined,
+        by.identifier !== undefined ? eq(schema.loginAttempts.identifier, by.identifier) : undefined,
+      ),
+    );
+  return row?.n ?? 0;
 }
 
-async function recordAttempt(area: Area, identifier: string, req: RequestInfo, success: boolean) {
+// Customer accounts: a counter in the row, raised in the database itself so parallel
+// failures all count, and the lock set by the same statement.
+async function registerFailure(userId: string) {
   const db = await getDb();
-  await db.insert(schema.loginAttempts).values({ area, identifier, ip: req.ip, success });
-}
-
-async function registerFailure(user: User | undefined) {
-  if (!user) return;
-  const db = await getDb();
-  const failed = user.failedLogins + 1;
   await db
     .update(schema.users)
-    .set({ failedLogins: failed, lockedUntil: failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCKOUT_MS) : user.lockedUntil })
-    .where(eq(schema.users.id, user.id));
+    .set({
+      failedLogins: sql`${schema.users.failedLogins} + 1`,
+      lockedUntil: sql`case when ${schema.users.failedLogins} + 1 >= ${MAX_FAILED_LOGINS} then now() + interval '15 minutes' else ${schema.users.lockedUntil} end`,
+    })
+    .where(eq(schema.users.id, userId));
 }
 
 const isLocked = (user: User | undefined) => !!user?.lockedUntil && user.lockedUntil > new Date();
@@ -147,35 +166,35 @@ async function attemptLogin(
   req: RequestInfo,
   totp?: string,
 ): Promise<LoginResult> {
-  if (await ipBlocked(area, req.ip)) return { ok: false, error: "For mange forsøg fra din forbindelse. Prøv igen om lidt.", locked: true };
-  if (isLocked(user)) {
-    await recordAttempt(area, identifier, req, false);
-    return { ok: false, error: "Kontoen er midlertidigt låst efter for mange forkerte forsøg. Prøv igen om 15 minutter.", locked: true };
-  }
+  const attempt = await reserveAttempt(area, identifier, req);
+  // This attempt is already counted, hence "more than".
+  if ((await failedCount(area, { ip: req.ip })) > MAX_FAILED_PER_IP) return { ok: false, error: "For mange forsøg fra din forbindelse. Prøv igen om lidt.", locked: true };
+  // The admin is locked per connection, so nobody elsewhere can lock the owner out; customers per account.
+  const locked = area === "admin" ? (await failedCount(area, { identifier, ip: req.ip })) > MAX_FAILED_LOGINS : isLocked(user);
+  if (locked) return { ok: false, error: "Kontoen er midlertidigt låst efter for mange forkerte forsøg. Prøv igen om 15 minutter.", locked: true };
   // Always verify against some hash so unknown accounts take as long as wrong passwords.
   const valid = await verifyPassword(password, user?.passwordHash ?? (await dummyPasswordHash()));
   const roleOk = !!user && (area === "admin" ? user.role === "superadmin" : user.role === "customer");
   if (!valid || !user || !roleOk || user.disabledAt) {
-    await recordAttempt(area, identifier, req, false);
     if (valid && user?.disabledAt) return { ok: false, error: "Kontoen er deaktiveret. Kontakt NemWeb." };
-    await registerFailure(user);
-    if (user) await audit({ actorId: user.id, actorRole: user.role, action: `${area}.login_failed`, ip: req.ip });
+    // Only failures in the account's own area count against it: the customer login cannot lock the admin.
+    if (user && roleOk && area === "portal") await registerFailure(user.id);
+    if (user && roleOk) await audit({ actorId: user.id, actorRole: user.role, action: `${area}.login_failed`, ip: req.ip });
     return { ok: false, error: GENERIC_ERROR };
   }
   if (user.totpEnabled && user.totpSecret) {
-    if (!totp) return { ok: false, error: "Indtast koden fra din godkendelsesapp.", needsTotp: true };
-    if (!(await verifyTotp(user.totpSecret, totp))) {
-      await recordAttempt(area, identifier, req, false);
-      await registerFailure(user);
-      return { ok: false, error: "Koden fra godkendelsesappen er forkert.", needsTotp: true };
+    if (!totp) {
+      await clearAttempt(attempt);
+      return { ok: false, error: "Indtast koden fra din godkendelsesapp.", needsTotp: true };
     }
+    if (!(await verifyTotp(user.totpSecret, totp))) return { ok: false, error: "Koden fra godkendelsesappen er forkert.", needsTotp: true };
   }
+  await clearAttempt(attempt);
   if (area === "portal" && !user.emailVerifiedAt) {
     return { ok: false, error: "Bekræft din e-mail først. Vi har sendt dig et link." };
   }
   const db = await getDb();
   await db.update(schema.users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
-  await recordAttempt(area, identifier, req, true);
   await audit({ actorId: user.id, actorRole: user.role, action: `${area}.login`, ip: req.ip });
   return { ok: true, token: await createSession(user.id, area, req), user };
 }
@@ -196,6 +215,18 @@ export async function loginCustomer(email: string, password: string, req: Reques
 
 /* ---------- Customer sign-up, e-mail verification and password reset ---------- */
 
+// At most this many links of one kind per account and hour, so nobody can flood an inbox.
+export const LINKS_PER_HOUR = 3;
+
+async function linksLastHour(userId: string, purpose: "verify_email" | "reset_password") {
+  const db = await getDb();
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.authTokens)
+    .where(and(eq(schema.authTokens.userId, userId), eq(schema.authTokens.purpose, purpose), gt(schema.authTokens.createdAt, new Date(Date.now() - 3600_000))));
+  return row?.n ?? 0;
+}
+
 async function issueToken(userId: string, purpose: "verify_email" | "reset_password", ttlMs: number): Promise<string> {
   const db = await getDb();
   const token = newToken();
@@ -210,6 +241,8 @@ async function consumeToken(token: string, purpose: "verify_email" | "reset_pass
     .set({ usedAt: new Date() })
     .where(and(eq(schema.authTokens.tokenHash, await sha256(token)), eq(schema.authTokens.purpose, purpose), isNull(schema.authTokens.usedAt), gt(schema.authTokens.expiresAt, new Date())))
     .returning();
+  // One link used closes the others of the same kind: an old mail can no longer change the password.
+  if (row) await db.update(schema.authTokens).set({ usedAt: new Date() }).where(and(eq(schema.authTokens.userId, row.userId), eq(schema.authTokens.purpose, purpose), isNull(schema.authTokens.usedAt)));
   return row ?? null;
 }
 
@@ -222,6 +255,7 @@ async function sendTemplate(user: User, key: "verify_email" | "reset_password", 
 }
 
 async function sendVerification(user: User) {
+  if ((await linksLastHour(user.id, "verify_email")) >= LINKS_PER_HOUR) return;
   const token = await issueToken(user.id, "verify_email", 48 * 3600_000);
   await sendTemplate(user, "verify_email", "Bekræft e-mail", portalUrl(`/bekraeft?token=${encodeURIComponent(token)}`));
 }
@@ -234,7 +268,10 @@ export async function signupCustomer(input: { email: string; password: string; n
   const [existing] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
   if (existing) {
     // Same answer as a new account, so the form cannot be used to find out who is a customer.
-    if (!existing.emailVerifiedAt && existing.role === "customer") await sendVerification(existing);
+    // An account nobody has proved yet gets a link to choose a password, never a "confirm" link:
+    // otherwise someone who signed up first with this address would keep their password and
+    // sessions on the owner's account. Choosing the password signs every other device out.
+    if (!existing.emailVerifiedAt && existing.role === "customer") await sendPasswordLink(existing, "Vælg kodeord");
     return { ok: true };
   }
   const [user] = await db
@@ -255,7 +292,7 @@ export async function signupCustomer(input: { email: string; password: string; n
  * the visitor, so the form cannot be used to find out who is a customer. */
 
 export const WIZARD_SIGNUPS_PER_HOUR = 5;
-const WIZARD_LINK_TTL_MS = 7 * 24 * 3600_000;
+const WIZARD_LINK_TTL_MS = 3 * 24 * 3600_000;
 
 export async function startWizardAccount(
   input: { name: string; email: string; phone: string; company: string },
@@ -272,7 +309,12 @@ export async function startWizardAccount(
   }
   const [existing] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
   if (existing) {
-    if (existing.role === "customer" && !existing.disabledAt) {
+    // One such mail per address and hour, however often the wizard is run with it.
+    const [recentMail] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.to, existing.email), eq(schema.emailOutbox.template, "wizard_existing"), gt(schema.emailOutbox.createdAt, new Date(Date.now() - 3600_000))));
+    if (existing.role === "customer" && !existing.disabledAt && !(recentMail?.n ?? 0)) {
       const url = portalUrl("/login");
       await sendEmail({
         to: existing.email,
@@ -305,8 +347,8 @@ export async function startWizardAccount(
     to: email,
     subject: "Din hjemmeside er gemt – vælg et kodeord",
     template: "wizard_welcome",
-    text: `Hej ${first}\n\nDin nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den: ${url}\n\nLinket virker i 7 dage.`,
-    html: layout("Din hjemmeside er gemt", [`Hej ${first}`, "Din nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den.", "Linket virker i 7 dage."], { label: "Vælg kodeord", url }),
+    text: `Hej ${first}\n\nDin nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den: ${url}\n\nLinket virker i 3 dage.`,
+    html: layout("Din hjemmeside er gemt", [`Hej ${first}`, "Din nye hjemmeside er gemt på din NemWeb-konto. Vælg et kodeord, så du altid kan komme tilbage og rette den.", "Linket virker i 3 dage."], { label: "Vælg kodeord", url }),
   });
   await audit({ actorId: user!.id, actorRole: "customer", action: "portal.wizard_signup", ip: req.ip });
   return { ok: true, token: await createSession(user!.id, "portal", req) };
@@ -326,13 +368,18 @@ export async function verifyEmail(token: string): Promise<boolean> {
   return true;
 }
 
+async function sendPasswordLink(user: User, label: string) {
+  if ((await linksLastHour(user.id, "reset_password")) >= LINKS_PER_HOUR) return;
+  const token = await issueToken(user.id, "reset_password", 3600_000);
+  await sendTemplate(user, "reset_password", label, portalUrl(`/nyt-kodeord?token=${encodeURIComponent(token)}`));
+}
+
 export async function requestPasswordReset(email: string): Promise<void> {
   const db = await getDb();
   const [user] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normEmail(email)}`);
   // Only customers reset through the portal; the superadmin resets via the seed script.
   if (!user || user.role !== "customer" || user.disabledAt) return;
-  const token = await issueToken(user.id, "reset_password", 3600_000);
-  await sendTemplate(user, "reset_password", "Vælg nyt kodeord", portalUrl(`/nyt-kodeord?token=${encodeURIComponent(token)}`));
+  await sendPasswordLink(user, "Vælg nyt kodeord");
 }
 
 export async function resetPassword(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -368,8 +415,8 @@ export async function sendSetPasswordLink(user: User): Promise<{ ok: true } | { 
     to: user.email,
     subject: "Vælg et kodeord til NemWeb",
     template: "wizard_welcome",
-    text: `Hej ${first}\n\nVælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside: ${url}\n\nLinket virker i 7 dage.`,
-    html: layout("Vælg et kodeord", [`Hej ${first}`, "Vælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside.", "Linket virker i 7 dage."], { label: "Vælg kodeord", url }),
+    text: `Hej ${first}\n\nVælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside: ${url}\n\nLinket virker i 3 dage.`,
+    html: layout("Vælg et kodeord", [`Hej ${first}`, "Vælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside.", "Linket virker i 3 dage."], { label: "Vælg kodeord", url }),
   });
   await audit({ actorId: user.id, actorRole: "customer", action: "portal.password_link_sent" });
   return { ok: true };

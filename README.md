@@ -41,6 +41,8 @@ Superadmin oprettes kun via `bun run db:seed`, som læser `ADMIN_USERNAME`, `ADM
 | `PUBLIC_BASE_URL` | Den offentlige adresse, som links i e-mails peger på. |
 | `VITE_PUBLIC_BASE_DOMAIN` | Fx `nemweb.dk`. Slår subdomænerne til. Bages ind ved build. |
 | `IP_HEADER` | Kun bag Cloudflare: `cf-connecting-ip`. Ellers tom. |
+| `TRUSTED_PROXY_HOPS` | Antal proxyer foran appen (Render alene: `1`). |
+| `AI_DAILY_LIMIT` | Højst så mange AI-kald i døgnet i alt (standard 400). |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Afsendelse af e-mails via Resend. Uden nøgle logges de kun. |
 | `UNSPLASH_ACCESS_KEY` | Fotobank i guiden og editoren. Uden nøgle er den skjult. |
 | `STRIPE_*`, `GOOGLE_*`, `ANTHROPIC_API_KEY` | Senere faser. |

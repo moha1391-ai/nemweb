@@ -747,6 +747,11 @@ export function applyInstruction(site: Site, text: string): { site: Site; applie
   return { site: next, applied };
 }
 
+// A way to answer someone: an e-mail address or a phone number with at least eight digits.
+export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+export const isPhone = (v: string) => /^\+?[\d\s()-]+$/.test(v.trim()) && v.replace(/\D/g, "").length >= 8 && v.replace(/\D/g, "").length <= 15;
+export const isReachable = (v: string) => isEmail(v) || isPhone(v);
+
 // Only plain web links may become hrefs on a site (no javascript:, data: …).
 export function safeUrl(u: string | undefined | null): string | undefined {
   if (!u) return undefined;

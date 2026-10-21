@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { desc, eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "@/server/db";
 import { hashPassword } from "@/server/auth/crypto";
-import { getSession, loginCustomer, PASSWORD_LINKS_PER_HOUR, resetPassword, sendSetPasswordLink, startWizardAccount, WIZARD_SIGNUPS_PER_HOUR } from "@/server/auth/service";
+import { getSession, LINKS_PER_HOUR, loginCustomer, PASSWORD_LINKS_PER_HOUR, requestPasswordReset, resetPassword, sendSetPasswordLink, signupCustomer, startWizardAccount, WIZARD_SIGNUPS_PER_HOUR } from "@/server/auth/service";
 import { buildSite, DEFAULT_HOURS, hoursSummary, type WizardData } from "@/lib/site";
 import { siteJsonLd } from "@/lib/structured-data";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
@@ -97,5 +97,37 @@ describe("what the wizard puts on the site", () => {
     expect(ld.openingHoursSpecification).toHaveLength(6);
     expect(ld.address.streetAddress).toBe("Søndergade 5, 8700 Horsens");
     expect(ld.logo).toBe("https://nemweb.dk/media/x.webp");
+  });
+});
+
+describe("links to choose a password", () => {
+  it("closes older links once one is used, and caps how many are sent", async () => {
+    const res = await startWizardAccount(input, req);
+    const user = (await getSession(res.ok ? res.token! : "", "portal"))!.user;
+    const db = await getDb();
+    const tokens = async () => (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt))).map((m) => decodeURIComponent(/token=([^\s&"]+)/.exec(m.text)![1]!));
+    await sendSetPasswordLink(user);
+    const [newest, oldest] = await tokens();
+    expect(await resetPassword(newest!, "foerste-kodeord-123")).toEqual({ ok: true });
+    expect((await resetPassword(oldest!, "andet-kodeord-1234")).ok).toBe(false);
+    expect((await loginCustomer("lise@salon.dk", "foerste-kodeord-123", req)).ok).toBe(true);
+    // "Glemt kodeord" many times: only a few mails.
+    const before = (await tokens()).length;
+    for (let i = 0; i < 6; i++) await requestPasswordReset("lise@salon.dk");
+    expect((await tokens()).length - before).toBeLessThanOrEqual(LINKS_PER_HOUR);
+  });
+
+  it("does not let someone who used the wizard first keep an account the owner later claims", async () => {
+    const attacker = await startWizardAccount(input, req);
+    const attackerToken = attacker.ok ? attacker.token! : "";
+    expect(await getSession(attackerToken, "portal")).not.toBeNull();
+    // The owner signs up normally and gets a link to choose a password, not a "confirm" link.
+    await signupCustomer({ email: "lise@salon.dk", password: "ejerens-kodeord-123", name: "Lise" });
+    const db = await getDb();
+    const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt));
+    expect(mail!.text).toContain("/nyt-kodeord?token=");
+    expect(await resetPassword(decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!), "ejerens-kodeord-123")).toEqual({ ok: true });
+    expect(await getSession(attackerToken, "portal")).toBeNull();
+    expect((await loginCustomer("lise@salon.dk", "ejerens-kodeord-123", req)).ok).toBe(true);
   });
 });

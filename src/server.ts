@@ -44,24 +44,69 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Server function calls carry JSON (an uploaded image is at most a few MB as base64).
+export const MAX_BODY_BYTES = 12 * 1024 * 1024;
+
+// Headers every response gets. Pages may only be framed by our own pages (the editor previews).
+export function withSecurityHeaders(request: Request, response: Response): Response {
+  const url = new URL(request.url);
+  const https = url.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
+  const set = (r: Response) => {
+    const h = r.headers;
+    h.set("X-Content-Type-Options", "nosniff");
+    h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+    const admin = url.hostname.startsWith("admin.") || url.pathname.startsWith("/admin");
+    h.set("X-Frame-Options", admin ? "DENY" : "SAMEORIGIN");
+    if (!h.has("Content-Security-Policy"))
+      h.set(
+        "Content-Security-Policy",
+        `frame-ancestors ${admin ? "'none'" : "'self'"}; base-uri 'self'; object-src 'none'`,
+      );
+    if (https) h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    return r;
+  };
+  try {
+    return set(response);
+  } catch {
+    // Some responses have immutable headers; copy them into a new one.
+    return set(new Response(response.body, response));
+  }
+}
+
+function tooLarge(request: Request): boolean {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  const length = Number(request.headers.get("content-length") ?? 0);
+  return length > MAX_BODY_BYTES;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    try {
-      // Uploaded images are served straight from the database, outside the app router.
-      if (new URL(request.url).pathname.startsWith("/media/")) {
-        const { serveMedia } = await import("./server/media");
-        const res = await serveMedia(request);
-        if (res) return res;
-      }
-      const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
-    } catch (error) {
-      console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
-    }
+    return withSecurityHeaders(request, await handle(request, env, ctx));
   },
 };
+
+async function handle(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+  if (tooLarge(request))
+    return new Response("For stor forespørgsel.", {
+      status: 413,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  try {
+    // Uploaded images are served straight from the database, outside the app router.
+    if (new URL(request.url).pathname.startsWith("/media/")) {
+      const { serveMedia } = await import("./server/media");
+      const res = await serveMedia(request);
+      if (res) return res;
+    }
+    const handler = await getServerEntry();
+    const response = await handler.fetch(request, env, ctx);
+    return await normalizeCatastrophicSsrResponse(response);
+  } catch (error) {
+    console.error(error);
+    return new Response(renderErrorPage(), {
+      status: 500,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+}

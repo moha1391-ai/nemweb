@@ -1,14 +1,17 @@
 // The contact form on published customer sites. Each message is stored and e-mailed to
-// the business (its own e-mail on the site, else the account's e-mail). The form is
-// public, so it has a honeypot field, a minimum fill time and a per-network rate limit.
+// the account's own e-mail: never to an address typed on the site, so the form cannot be
+// used to send mail to strangers. The form is public, so it has a honeypot field, a minimum
+// fill time, a per-network and a per-site rate limit.
 import { and, count, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { sha256 } from "./auth/crypto";
 import { anonymizeIp } from "./consent";
 import { layout, portalUrl, sendEmail } from "./email";
+import { isReachable } from "@/lib/site";
 import { getOwnedSite, listOwnedSites, rowToSite } from "./sites";
 
 export const MAX_MESSAGES_PER_HOUR = 5;
+export const MAX_MESSAGES_PER_SITE_PER_HOUR = 20;
 export const MIN_FILL_MS = 3000;
 
 export interface ContactInput {
@@ -27,6 +30,7 @@ export type ContactResult = { ok: true } | { ok: false; error: string };
 export async function submitContact(input: ContactInput, ip: string | null): Promise<ContactResult> {
   // Bots get a quiet "ok" so they learn nothing.
   if (input.website || input.elapsedMs < MIN_FILL_MS) return { ok: true };
+  if (!isReachable(input.contact)) return { ok: false, error: "Skriv en gyldig e-mail eller et telefonnummer, så vi kan svare dig." };
   const db = await getDb();
   const [row] = await db.select().from(schema.sites).where(and(eq(schema.sites.id, input.siteId), eq(schema.sites.status, "published")));
   if (!row) return { ok: false, error: "Siden tager ikke imod beskeder lige nu." };
@@ -38,14 +42,16 @@ export async function submitContact(input: ContactInput, ip: string | null): Pro
       .where(and(eq(schema.contactMessages.ipHash, ipHash), gt(schema.contactMessages.createdAt, new Date(Date.now() - 3600_000))));
     if ((recent?.n ?? 0) >= MAX_MESSAGES_PER_HOUR) return { ok: false, error: "Du har sendt mange beskeder. Prøv igen om lidt, eller ring til os." };
   }
+  const [siteRecent] = await db
+    .select({ n: count() })
+    .from(schema.contactMessages)
+    .where(and(eq(schema.contactMessages.siteId, row.id), gt(schema.contactMessages.createdAt, new Date(Date.now() - 3600_000))));
+  if ((siteRecent?.n ?? 0) >= MAX_MESSAGES_PER_SITE_PER_HOUR) return { ok: false, error: "Vi får mange beskeder lige nu. Prøv igen senere, eller ring til os." };
   await db.insert(schema.contactMessages).values({ siteId: row.id, name: input.name, contact: input.contact, message: input.message, ipHash });
 
   const site = rowToSite(row);
-  let to: string | undefined = site.business.email?.trim();
-  if (!to && row.userId) {
-    const [owner] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, row.userId));
-    to = owner?.email;
-  }
+  const [owner] = row.userId ? await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, row.userId)) : [];
+  const to = owner?.email;
   if (to) {
     const subject = `Ny besked fra ${input.name} via ${site.business.name}`;
     const lines = [`Navn: ${input.name}`, `Kontakt: ${input.contact}`, input.message];

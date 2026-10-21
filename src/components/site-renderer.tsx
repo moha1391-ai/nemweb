@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
-import { findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, isReachable, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
@@ -341,7 +341,10 @@ function PhotoCredits({ site, editing }: { site: Site; editing: boolean }) {
   const credits = Object.entries(site.credits ?? {}).filter(([url]) => used.has(url)).map(([, c]) => c);
   const unique = credits.filter((c, i) => credits.findIndex((x) => x.url === c.url) === i);
   if (!unique.length) return null;
-  const link = (href: string, text: string) => (editing ? <span>{text}</span> : <a href={href} target="_blank" rel="noopener" className="underline">{text}</a>);
+  const link = (href: string, text: string) => {
+    const safe = safeUrl(href);
+    return editing || !safe ? <span>{text}</span> : <a href={safe} target="_blank" rel="noopener" className="underline">{text}</a>;
+  };
   return (
     <p className="mt-4 text-[12px] opacity-50">
       Fotos:{" "}
@@ -813,6 +816,7 @@ function ContactForm({ ctx }: { ctx: Ctx }) {
     e.preventDefault();
     if (!ctx.onContact) return;
     const f = new FormData(e.currentTarget);
+    if (!isReachable(String(f.get("contact") ?? ""))) return setState({ status: "error", error: "Skriv en gyldig e-mail eller et telefonnummer, så vi kan svare dig." });
     setState({ status: "sending" });
     const res = await ctx.onContact({
       name: String(f.get("name") ?? ""),

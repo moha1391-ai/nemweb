@@ -180,3 +180,29 @@ describe("settings validation", () => {
     expect(SETTING_SCHEMAS["texts.supportEmail"].safeParse("ikke-en-mail").success).toBe(false);
   });
 });
+
+describe("lockout under attack", () => {
+  beforeEach(async () => {
+    await resetDbForTests();
+  });
+
+  it("counts wrong passwords sent all at once", async () => {
+    const { email } = await verifiedCustomer();
+    await Promise.all(Array.from({ length: 12 }, () => loginCustomer(email, "forkert-kodeord-123", req)));
+    const db = await getDb();
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email));
+    expect(u!.failedLogins).toBe(12);
+    expect(u!.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("cannot lock the admin out from the customer login or from another connection", async () => {
+    await seedAdmin();
+    for (let i = 0; i < 8; i++) await loginCustomer("chef@nemweb.dk", "forkert", req);
+    expect((await loginAdmin("chef", ADMIN_PW, req)).ok).toBe(true);
+    const attacker = { ip: "198.51.100.66", userAgent: "x" };
+    for (let i = 0; i < MAX_FAILED_LOGINS + 2; i++) await loginAdmin("chef", "forkert", attacker);
+    expect((await loginAdmin("chef", ADMIN_PW, attacker)).ok).toBe(false);
+    // The owner, on their own connection, still gets in.
+    expect((await loginAdmin("chef", ADMIN_PW, req)).ok).toBe(true);
+  });
+});

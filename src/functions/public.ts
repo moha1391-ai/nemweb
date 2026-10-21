@@ -25,18 +25,25 @@ export const getPublicConfig = createServerFn({ method: "GET" }).handler(async (
 
 // Stock photo search for the wizard and the editor. Public (the wizard runs before
 // login), so each network gets a modest number of searches; results are cached.
+// Unsplash allows 50 requests an hour on a demo key, so one network may not use them all.
 const searches = new Map<string, number[]>();
-const SEARCHES_PER_HOUR = 60;
+const SEARCHES_PER_HOUR = 20;
+
+function allowStockCall(): boolean {
+  const ip = anonymizeIp(requestInfo().ip ?? "ukendt");
+  const now = Date.now();
+  if (searches.size > 5000) for (const [k, v] of searches) if (!v.some((t) => now - t < 3600_000)) searches.delete(k);
+  const recent = (searches.get(ip) ?? []).filter((t) => now - t < 3600_000);
+  if (recent.length >= SEARCHES_PER_HOUR) return false;
+  searches.set(ip, [...recent, now]);
+  return true;
+}
 
 export const searchStockPhotos = createServerFn({ method: "GET" })
   .validator(z.object({ query: z.string().trim().max(80).optional(), industry: z.string().max(40).optional(), page: z.number().int().min(1).max(10).optional() }))
   .handler(async ({ data }) => {
     if (!stockEnabled()) return { ok: false as const, error: "Fotobanken er ikke slået til." };
-    const ip = anonymizeIp(requestInfo().ip ?? "ukendt");
-    const now = Date.now();
-    const recent = (searches.get(ip) ?? []).filter((t) => now - t < 3600_000);
-    if (recent.length >= SEARCHES_PER_HOUR) return { ok: false as const, error: "Du har søgt mange gange. Prøv igen om lidt." };
-    searches.set(ip, [...recent, now]);
+    if (!allowStockCall()) return { ok: false as const, error: "Du har søgt mange gange. Prøv igen om lidt." };
     const query = data.query || STOCK_QUERIES[data.industry ?? ""] || "small business";
     try {
       return { ok: true as const, query, photos: await searchStock(query, data.page ?? 1) };
@@ -48,7 +55,7 @@ export const searchStockPhotos = createServerFn({ method: "GET" })
 // Called when a customer picks a photo (Unsplash's "download" event for the photographer).
 export const trackStockDownload = createServerFn({ method: "POST" })
   .validator(z.object({ downloadLocation: z.string().url().max(500) }))
-  .handler(async ({ data }) => ({ ok: await trackDownload(data.downloadLocation).catch(() => false) }));
+  .handler(async ({ data }) => ({ ok: allowStockCall() && (await trackDownload(data.downloadLocation).catch(() => false)) }));
 
 export const recordConsent = createServerFn({ method: "POST" })
   .validator(
