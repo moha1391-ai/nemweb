@@ -177,6 +177,7 @@ export function SiteRenderer({
       {sections.map((s, i) => (
         <div
           key={s.id}
+          data-sid={s.id}
           onClick={onSelect ? () => onSelect(s.id) : undefined}
           className={
             onSelect

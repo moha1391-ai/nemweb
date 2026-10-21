@@ -1,7 +1,7 @@
 // Named designs, like a template gallery, built from the design DNA: each one
 // fixes the genes that give it its character and lets the rest (hue, details) follow
 // the customer, so two salons choosing "Lumo" still don't look identical.
-import { sampleDesign, type Candidate, type DesignInput, type Gene } from "./dna";
+import { geneValue, sampleDesign, type Candidate, type Design, type DesignInput, type Gene } from "./dna";
 import { NEUTRAL_PERSONA } from "./persona";
 
 export type PresetTag = "lys" | "moerk" | "stort-billede" | "flere-billeder" | "formular";
@@ -43,4 +43,9 @@ export const presetById = (id: string | undefined) => PRESETS.find((p) => p.id =
 // The preset's design for this customer. Different seeds give variations of the same design.
 export function presetDesign(p: DesignPreset, input: DesignInput, seed: string): Candidate {
   return sampleDesign({ ...input, persona: input.persona ?? NEUTRAL_PERSONA }, `${seed}|${p.id}`, p.genes);
+}
+
+// The named design a site's theme currently follows, if any (all of the preset's genes match).
+export function presetOf(theme: Design): DesignPreset | undefined {
+  return PRESETS.find((p) => (Object.entries(p.genes) as [Gene, string][]).every(([g, v]) => geneValue(theme, g) === v));
 }

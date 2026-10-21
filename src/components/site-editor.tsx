@@ -1,21 +1,22 @@
-// The site editor. One panel on the left (Indhold, Design, Indstillinger), the page in
-// the middle at its real width, global actions in the top bar. On phones the panel
-// becomes a sheet from the bottom. Used for browser drafts (/editor) and for saved
-// sites in the customer portal.
+// The site editor. The page fills the screen; a top bar says which page is being edited
+// (and switches to a service's own page), saves on its own and publishes. Under it a row of
+// tasks (Design, Farver, Logo og firma …) each opens one panel on the right, or a sheet from
+// the bottom on phones. Used for browser drafts (/editor) and for saved sites in the portal.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, LayoutList, Monitor, Paintbrush, Redo2, Settings2, Smartphone, Sparkles, Tablet, Trash2, Undo2, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Building2, CalendarCheck, Check, ChevronDown, CircleCheck, CircleHelp, Copy, ExternalLink, FileText, House, Images, Inbox, LayoutList, LayoutTemplate, Loader2, Menu as MenuIcon, Monitor, Palette, Plus, Redo2, Search, Smartphone, Sparkles, Tablet, Trash2, Undo2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { type UploadImage } from "@/components/image-picker";
 import { StockContext, type PickedPhoto } from "@/components/stock-picker";
 import { ScaledCanvas } from "@/components/editor/scaled-canvas";
-import { DesignPanel } from "@/components/editor/design-panel";
+import { ColorsPanel, DesignPicker, MenuPanel } from "@/components/editor/design-panel";
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
-import { SettingsPanel, type CheckSlug } from "@/components/editor/settings-panel";
+import { BookingFields, BusinessFields, GoogleFields, type CheckSlug } from "@/components/editor/settings-panel";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,12 +31,21 @@ const DEVICES = {
   mobile: { width: 390, icon: Smartphone, label: "Mobil" },
 } as const;
 type Device = keyof typeof DEVICES;
-type Tab = "content" | "design" | "settings";
-const TABS: { id: Tab; label: string; icon: typeof LayoutList }[] = [
-  { id: "content", label: "Indhold", icon: LayoutList },
-  { id: "design", label: "Design", icon: Paintbrush },
-  { id: "settings", label: "Indstillinger", icon: Settings2 },
+// The editor's tasks, each a button in the row under the top bar that opens its own panel.
+type PanelId = "design" | "colors" | "business" | "gallery" | "services" | "menu" | "sections" | "section" | "booking" | "google" | "assistant";
+const TASKS: { id: Exclude<PanelId, "section">; label: string; icon: typeof LayoutList }[] = [
+  { id: "design", label: "Design", icon: LayoutTemplate },
+  { id: "colors", label: "Farver", icon: Palette },
+  { id: "business", label: "Logo og firma", icon: Building2 },
+  { id: "gallery", label: "Galleri", icon: Images },
+  { id: "services", label: "Ydelser", icon: Wrench },
+  { id: "menu", label: "Menu", icon: MenuIcon },
+  { id: "sections", label: "Afsnit", icon: LayoutList },
+  { id: "booking", label: "Booking", icon: CalendarCheck },
+  { id: "google", label: "Google", icon: Search },
+  { id: "assistant", label: "Assistent", icon: Sparkles },
 ];
+const PANEL_TITLE: Record<Exclude<PanelId, "section">, string> = Object.fromEntries(TASKS.map((t) => [t.id, t.label])) as never;
 
 export interface SiteEditorProps {
   initial: Site;
@@ -85,7 +95,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     const types = initialSection === "images" ? ["gallery", "hero"] : [initialSection];
     return types.map((t) => all.find((x) => x.type === t)?.id).find(Boolean);
   });
-  const [tab, setTab] = useState<Tab>(initialPanel ?? "content");
+  // Which panel is open on the right (or in the sheet on phones); none shows the page alone.
+  const [panel, setPanel] = useState<PanelId | null>(() => (sel ? "section" : initialPanel === "design" ? "design" : initialPanel === "settings" ? "business" : initialPanel === "content" ? "sections" : null));
   const [device, setDevice] = useState<Device>("desktop");
   const [sheet, setSheet] = useState(false);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
@@ -238,12 +249,33 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     undoable("Sektionen har fået ny tekst.");
   };
 
+  // Shows a section in the page: scrolls the canvas to it.
+  const reveal = (id: string) => requestAnimationFrame(() => document.querySelector(`[data-sid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   const select = (id: string | undefined) => {
     setSel(id);
     if (id) {
-      setTab("content");
+      setPanel("section");
       if (!isDesktopScreen()) setSheet(true);
+    } else if (panel === "section") setPanel(null);
+  };
+  const openPanel = (id: PanelId) => {
+    // Galleri and Ydelser are sections of the page: open the section itself, if the page has one.
+    const type = id === "gallery" ? "gallery" : id === "services" ? "services" : null;
+    const target = type ? site.sections.find((x) => x.type === type) : undefined;
+    if (target) {
+      setServicePage(null);
+      setSel(target.id);
+      setPanel("section");
+      reveal(target.id);
+    } else {
+      setPanel(id);
     }
+    if (!isDesktopScreen()) setSheet(true);
+  };
+  const close = () => {
+    setPanel(null);
+    setSel(undefined);
+    setSheet(false);
   };
 
   const tools = (s: Section, i: number) => (
@@ -256,94 +288,125 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     </div>
   );
 
-  const panel = (
-    <>
-      {tab === "content" &&
-        (section ? (
-          <SectionEditor
-            site={site}
-            section={section}
-            update={update}
-            patch={(p) => patchSection(section.id, p)}
-            upload={uploadImage}
-            reviews={reviews}
-            reviewsLink={reviewsLink}
-            onBack={() => setSel(undefined)}
-            onMove={(d) => move(section.id, d)}
-            onDuplicate={() => duplicate(section.id)}
-            onDelete={() => remove(section.id)}
-            onRewrite={() => void rewrite(section.id)}
-            onOpenPage={(slug) => setServicePage(slug)}
-            rewriting={rewriting}
-            onOpenSettings={() => setTab("settings")}
-          />
-        ) : (
-          <SectionList site={site} onOpen={select} onMove={move} onAdd={add} />
-        ))}
-      {tab === "design" && <DesignPanel site={site} update={update} input={input} others={others} />}
-      {tab === "settings" && <SettingsPanel site={site} update={update} upload={uploadImage} checkSlug={checkSlug} />}
-    </>
+  const missingSection = (type: SectionType, text: string) => (
+    <div className="space-y-4 text-[15px]">
+      <p className="text-muted-foreground">{text}</p>
+      <Button onClick={() => { add(type); setPanel("section"); }}><Plus className="h-4 w-4" /> Tilføj {SECTION_INFO[type].label.toLowerCase()}</Button>
+    </div>
   );
 
-  const tabBar = (
-    <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1" role="tablist">
-      {TABS.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[13px] font-semibold transition ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-          <t.icon className="h-4 w-4" /> {t.label}
-        </button>
-      ))}
-    </div>
+  const body =
+    panel === "section" && section ? (
+      <SectionEditor
+        site={site}
+        section={section}
+        update={update}
+        patch={(p) => patchSection(section.id, p)}
+        upload={uploadImage}
+        reviews={reviews}
+        reviewsLink={reviewsLink}
+        onBack={() => { setSel(undefined); setPanel("sections"); }}
+        onMove={(d) => move(section.id, d)}
+        onDuplicate={() => duplicate(section.id)}
+        onDelete={() => remove(section.id)}
+        onRewrite={() => void rewrite(section.id)}
+        onOpenPage={(slug) => setServicePage(slug)}
+        rewriting={rewriting}
+        onOpenSettings={() => setPanel("business")}
+      />
+    ) : panel === "sections" || panel === "section" ? (
+      <SectionList site={site} onOpen={(id) => { select(id); reveal(id); }} onMove={move} onAdd={(t) => { add(t); setPanel("section"); }} />
+    ) : panel === "design" ? (
+      <DesignPicker site={site} update={update} input={input} reviews={reviews} />
+    ) : panel === "colors" ? (
+      <ColorsPanel site={site} update={update} />
+    ) : panel === "business" ? (
+      <BusinessFields site={site} update={update} upload={uploadImage} />
+    ) : panel === "gallery" ? (
+      missingSection("gallery", "Siden har ikke et galleri endnu. Et galleri viser jeres arbejde, lokaler eller produkter.")
+    ) : panel === "services" ? (
+      missingSection("services", "Siden har ikke en sektion med ydelser endnu.")
+    ) : panel === "menu" ? (
+      <MenuPanel site={site} update={update} />
+    ) : panel === "booking" ? (
+      <BookingFields site={site} update={update} />
+    ) : panel === "google" ? (
+      <GoogleFields site={site} update={update} checkSlug={checkSlug} />
+    ) : panel === "assistant" ? (
+      <Assistant onApply={(text) => { let res: string[] = []; update((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
+    ) : null;
+  const title = panel === "section" && section ? SECTION_INFO[section.type].label : panel && panel !== "section" ? PANEL_TITLE[panel] : "";
+  const TitleIcon = panel === "section" && section ? SECTION_INFO[section.type].icon : TASKS.find((t) => t.id === panel)?.icon ?? LayoutList;
+  const activeTask: PanelId | null = panel === "section" && section ? (section.type === "gallery" ? "gallery" : section.type === "services" ? "services" : "sections") : panel;
+
+  const status = (
+    <span role="status" aria-live="polite" className={`flex shrink-0 items-center gap-1.5 text-[14px] font-medium ${saved === "error" ? "text-destructive" : "text-primary"}`}>
+      {saved === "error" ? <><AlertTriangle className="h-4 w-4" />Kunne ikke gemme</> : saved === "saving" ? <><Loader2 className="h-4 w-4 animate-spin" /><span className="sr-only lg:not-sr-only">Gemmer…</span></> : <><CircleCheck className="h-4 w-4" /><span className="sr-only lg:not-sr-only">Gemmes automatisk</span></>}
+    </span>
   );
 
   const stockSettings = useMemo(
     () => ({ enabled: stock, industry: site.business.industry, onPicked: (photos: PickedPhoto[]) => update((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
     [stock, site.business.industry, update],
   );
+  const cheapest = Math.min(...plans.map((p) => p.monthly));
+  const live = site.status === "published";
+  const awaiting = site.status === "published-pending";
+  const wideDesign = panel === "design";
 
   return (
     <StockContext.Provider value={stockSettings}>
     <div className="flex h-[100dvh] flex-col bg-muted">
-      {/* Top bar: everything that concerns the whole site. */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2 sm:px-3">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {back}
-          <span className="truncate font-display font-bold">{site.business.name}</span>
-          {/* On phones only the icon shows (an error is always spelled out). */}
-          <span role="status" aria-live="polite" title={saved === "saved" ? "Gemt" : saved === "error" ? "Kunne ikke gemme" : "Gemmer"} className={`flex shrink-0 items-center gap-1 text-xs ${saved === "error" ? "text-destructive" : "text-muted-foreground"}`}>
-            {saved === "saved" ? <><Check className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Gemt</span></> : saved === "error" ? <><AlertTriangle className="h-3.5 w-3.5" />Kunne ikke gemme</> : <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span className="sr-only sm:not-sr-only">Gemmer…</span></>}
-          </span>
-        </div>
-        <div className="hidden rounded-lg bg-secondary p-0.5 md:flex" role="radiogroup" aria-label="Vis siden som">
-          {(Object.keys(DEVICES) as Device[]).map((k) => { const D = DEVICES[k]; return (
-            <button key={k} type="button" role="radio" aria-checked={device === k} onClick={() => setDevice(k)} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold ${device === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-              <D.icon className="h-4 w-4" /><span className="hidden xl:inline">{D.label}</span>
+      {/* Top bar: which page, how it is shown, saving, undo and publishing. */}
+      <header className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2 py-2 sm:gap-3 sm:px-4">
+        {back}
+        <PageSwitcher site={site} current={openService?.title ?? null} onHome={() => setServicePage(null)} onService={(slug) => { setServicePage(slug); }} onSection={(id) => { setServicePage(null); select(id); reveal(id); }} />
+        <div className="hidden rounded-xl bg-secondary p-1 md:flex" role="radiogroup" aria-label="Vis siden som">
+          {(["desktop", "mobile"] as const).map((k) => { const D = DEVICES[k]; return (
+            <button key={k} type="button" role="radio" aria-checked={device === k} onClick={() => setDevice(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold ${device === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+              <D.icon className="h-4 w-4" />{D.label}
             </button>
           ); })}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button variant="ghost" size="icon" onClick={undo} disabled={!past.length} aria-label="Fortryd" title="Fortryd (Ctrl+Z)"><Undo2 className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={redo} disabled={!future.length} aria-label="Gentag" title="Gentag"><Redo2 className="h-4 w-4" /></Button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm" aria-label="Assistent"><Sparkles className="h-4 w-4" /><span className="hidden sm:inline">Assistent</span></Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80">
-              <Assistant onApply={(text) => { let res: string[] = []; update((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
-            </PopoverContent>
-          </Popover>
-          <Button size="sm" onClick={() => setPublish(true)} className="ml-1">Udgiv</Button>
+        {status}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={undo} disabled={!past.length} title="Fortryd (Ctrl+Z)"><Undo2 className="h-4 w-4" /><span className="hidden xl:inline">Fortryd</span></Button>
+          <Button variant="ghost" size="icon" onClick={redo} disabled={!future.length} aria-label="Gentag" title="Gentag" className="hidden sm:inline-flex"><Redo2 className="h-4 w-4" /></Button>
+          {live ? (
+            <a href={`/site/${site.seo.slug}`} target="_blank" rel="noreferrer" onClick={(e) => { if (mode !== "portal") e.preventDefault(); }} className="ml-1 flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-4 pr-1 text-[14px] font-semibold">
+              <span className="h-2 w-2 rounded-full bg-primary" /> Live <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground"><ExternalLink className="h-4 w-4" /></span>
+            </a>
+          ) : (
+            <button type="button" onClick={() => setPublish(true)} className="ml-1 flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-4 pr-1 text-[14px] font-semibold transition hover:bg-primary/15">
+              <span className="hidden sm:inline">{awaiting ? "Afventer udgivelse" : <>Udgiv · fra {cheapest} kr./md.</>}</span>
+              <span className="sm:hidden">{awaiting ? "Afventer" : "Udgiv"}</span>
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground"><ArrowRight className="h-4 w-4" /></span>
+            </button>
+          )}
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* The one panel (computer and large tablets). */}
-        <aside className="hidden w-[360px] shrink-0 flex-col border-r border-border bg-card lg:flex">
-          <div className="border-b border-border p-3">{tabBar}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
-        </aside>
+      {/* The tasks: each opens its own panel. */}
+      <nav aria-label="Rediger" className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-card px-2 py-2 sm:px-4">
+        {TASKS.map((t) => {
+          const on = activeTask === t.id;
+          return (
+            <button key={t.id} type="button" onClick={() => (on ? close() : openPanel(t.id))} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition sm:text-[15px] ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
+              <t.icon className="h-4 w-4" /> {t.label}
+            </button>
+          );
+        })}
+        {mode === "portal" && (
+          <>
+            <a href={areaHref("portal", "/henvendelser")} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><Inbox className="h-4 w-4" /> Henvendelser</a>
+            <a href={areaHref("portal", "/hjaelp")} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><CircleHelp className="h-4 w-4" /> Hjælp</a>
+          </>
+        )}
+      </nav>
 
+      <div className="flex min-h-0 flex-1">
         {/* The page, at the chosen device width. */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6 lg:pb-6" onClick={(e) => { if (e.target === e.currentTarget) setSel(undefined); }}>
+        <main className="relative min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) select(undefined); }}>
           {servicePage && (
             <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm shadow-card">
               <span>Du ser undersiden for <strong>{openService?.title}</strong>. Teksterne retter du under Ydelser.</span>
@@ -353,27 +416,36 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
           <ScaledCanvas width={DEVICES[device].width}>
             {servicePage ? (
               // A service page is made from the services section, so a click there opens it.
-              <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => { const id = site.sections.find((x) => x.type === "services")?.id; if (id) select(id); }} compact={device === "mobile"} />
+              <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => openPanel("services")} compact={device === "mobile"} />
             ) : (
               <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={setServicePage} onEditText={patchSection} compact={device === "mobile"} sectionTools={tools} />
             )}
           </ScaledCanvas>
+          <EditHint />
         </main>
+
+        {/* The open task, on the right (computer and large tablets). */}
+        {panel && body && (
+          <aside className={`hidden shrink-0 flex-col border-l border-border bg-card lg:flex ${wideDesign ? "w-[min(52vw,680px)]" : "w-[440px]"}`}>
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><TitleIcon className="h-5 w-5" /></span>
+              <h2 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h2>
+              <Button variant="ghost" size="icon" onClick={close} aria-label="Luk" className="rounded-full bg-secondary"><X className="h-4 w-4" /></Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-5">{body}</div>
+            <div className="border-t border-border px-5 py-3">{status}</div>
+          </aside>
+        )}
       </div>
 
-      {/* Phones and small tablets: the panel opens as a sheet. */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 gap-1 border-t border-border bg-card p-2 lg:hidden">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" onClick={() => { setTab(t.id); setSheet(true); }} className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground">
-            <t.icon className="h-5 w-5" /> {t.label}
-          </button>
-        ))}
-      </nav>
-      <Sheet open={sheet} onOpenChange={setSheet}>
-        <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto rounded-t-2xl p-4 lg:hidden">
-          <SheetHeader className="sr-only"><SheetTitle>Rediger</SheetTitle></SheetHeader>
-          <div className="mb-4 pr-8">{tabBar}</div>
-          {panel}
+      {/* Phones and small tablets: the task opens as a sheet from the bottom. */}
+      <Sheet open={sheet && !!body} onOpenChange={(o) => { setSheet(o); if (!o) { setPanel(null); setSel(undefined); } }}>
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-4 lg:hidden">
+          <SheetHeader className="mb-3 flex-row items-center gap-3 space-y-0 pr-8 text-left">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><TitleIcon className="h-4 w-4" /></span>
+            <SheetTitle>{title}</SheetTitle>
+          </SheetHeader>
+          {body}
         </SheetContent>
       </Sheet>
 
@@ -392,6 +464,93 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       }} />
     </div>
     </StockContext.Provider>
+  );
+}
+
+// "Du retter: Forside · Skift side": the front page, each service's own page, and a jump to
+// any section of the front page.
+function PageSwitcher({ site, current, onHome, onService, onSection }: { site: Site; current: string | null; onHome: () => void; onService: (slug: string) => void; onSection: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const match = (t: string) => t.toLowerCase().includes(q.trim().toLowerCase());
+  const services = (site.sections.find((x) => x.type === "services")?.items ?? []).filter((it) => it.title.trim() && match(it.title));
+  const sections = site.sections.filter((x) => match(x.heading || SECTION_INFO[x.type].label) || match(SECTION_INFO[x.type].label));
+  const go = (fn: () => void) => { fn(); setOpen(false); setQ(""); };
+  const row = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] hover:bg-secondary";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex min-w-0 items-center gap-2 rounded-2xl border border-border py-1 pl-3 pr-1 transition hover:border-foreground/30" aria-label="Skift side">
+          <FileText className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />
+          <span className="min-w-0 text-left leading-tight">
+            <span className="hidden text-[12px] text-muted-foreground sm:block">Du retter</span>
+            <span className="block max-w-[9rem] truncate text-[15px] font-semibold sm:max-w-[12rem]">{current ?? "Forside"}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 rounded-xl bg-primary/10 px-2.5 py-1.5 text-[14px] font-semibold"><span className="hidden sm:inline">Skift side</span><ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} /></span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[22rem] max-w-[calc(100vw-1rem)] p-3">
+        <div className="mb-2 px-1 text-[15px] font-semibold">Hvilken side vil du rette?</div>
+        <div className="relative mb-2">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Søg efter en side" className="pl-9" autoFocus aria-label="Søg efter en side" />
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto">
+          <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sider</div>
+          {match("Forside") && (
+            <button type="button" className={`${row} ${current === null ? "bg-primary/10 font-semibold" : ""}`} onClick={() => go(onHome)}>
+              <House className="h-4 w-4 text-muted-foreground" /> <span className="flex-1">Forside</span>{current === null && <Check className="h-4 w-4 text-primary" />}
+            </button>
+          )}
+          {services.map((it) => (
+            <button key={it.title} type="button" className={`${row} ${current === it.title ? "bg-primary/10 font-semibold" : ""}`} onClick={() => go(() => onService(serviceSlug(it.title)))}>
+              <Wrench className="h-4 w-4 text-muted-foreground" /> <span className="min-w-0 flex-1 truncate">{it.title}</span>{current === it.title && <Check className="h-4 w-4 text-primary" />}
+            </button>
+          ))}
+          {sections.length > 0 && <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Afsnit på forsiden</div>}
+          {sections.map((x) => {
+            const info = SECTION_INFO[x.type];
+            return (
+              <button key={x.id} type="button" className={row} onClick={() => go(() => onSection(x.id))}>
+                <info.icon className="h-4 w-4 text-muted-foreground" />
+                <span className="min-w-0 flex-1"><span className="block truncate">{info.label}</span>{x.heading && <span className="block truncate text-[12px] text-muted-foreground">{x.heading}</span>}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const remember = (key: string) => {
+  try {
+    localStorage.setItem(key, "1");
+  } catch {
+    // Private mode: the hint simply comes back next time.
+  }
+};
+
+// The one thing to know, shown over the page until it is closed.
+function EditHint() {
+  const KEY = "nemweb.editor.hint";
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    try {
+      setShow(localStorage.getItem(KEY) !== "1");
+    } catch {
+      setShow(true);
+    }
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="pointer-events-none sticky bottom-4 z-20 mt-4 flex justify-center">
+      <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-foreground px-5 py-3 text-[14px] font-medium text-background shadow-lg sm:text-[15px]">
+        <Sparkles className="h-4 w-4 shrink-0" />
+        Klik på en tekst for at rette den. Klik på et afsnit for at skifte billede og meget mere.
+        <button type="button" aria-label="Luk tippet" onClick={() => { setShow(false); remember(KEY); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-background/15"><X className="h-4 w-4" /></button>
+      </div>
+    </div>
   );
 }
 

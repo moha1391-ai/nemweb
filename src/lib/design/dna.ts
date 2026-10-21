@@ -261,7 +261,7 @@ function sampleGene(
   );
 }
 
-const geneValue = (d: Design, gene: Gene): GeneValue =>
+export const geneValue = (d: Design, gene: Gene): GeneValue =>
   gene === "shape" ? shapeOf(d.radius) : gene === "navLayout" ? (d.navLayout ?? "bar") : gene === "divider" ? (d.divider ?? "none") : d[gene];
 
 export interface Candidate {

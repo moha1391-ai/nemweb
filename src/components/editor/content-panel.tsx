@@ -116,12 +116,11 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
 
   return (
     <div className="space-y-5">
+      {/* The panel around it shows the section's name; here only where it is and how to move it. */}
       <div className="flex items-center gap-2">
-        <IconBtn label="Tilbage til alle sektioner" onClick={onBack}><ArrowLeft className="h-4 w-4" /></IconBtn>
-        <div className="min-w-0 flex-1">
-          <div className="text-xs text-muted-foreground">Sektion {index + 1} af {site.sections.length}</div>
-          <h2 className="truncate font-display text-lg font-bold">{info.label}</h2>
-        </div>
+        <button type="button" onClick={onBack} className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground" aria-label={`Tilbage til alle afsnit. ${info.label} er afsnit ${index + 1} af ${site.sections.length}`}>
+          <ArrowLeft className="h-4 w-4" /> Alle afsnit · {index + 1} af {site.sections.length}
+        </button>
         <IconBtn label="Flyt op" disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" /></IconBtn>
         <IconBtn label="Flyt ned" disabled={index === site.sections.length - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" /></IconBtn>
       </div>

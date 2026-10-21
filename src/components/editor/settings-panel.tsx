@@ -46,15 +46,23 @@ function SlugStatus({ slug, check }: { slug: string; check: CheckSlug }) {
   );
 }
 
-export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site; update: Update; upload: UploadImage; checkSlug?: CheckSlug | undefined }) {
+function useFields(site: Site, update: Update) {
   const b = site.business;
   const setB = (patch: Partial<Site["business"]>) => update((s) => ({ ...s, business: { ...s.business, ...patch } }));
   const setSeo = (patch: Partial<Site["seo"]>) => update((s) => ({ ...s, seo: { ...s.seo, ...patch } }));
-  const bookingBad = !!b.bookingUrl?.trim() && !safeUrl(b.bookingUrl);
+  return { b, setB, setSeo };
+}
+
+// "Logo og firma": who the business is and how to reach it.
+export function BusinessFields({ site, update, upload }: { site: Site; update: Update; upload: UploadImage }) {
+  const { b, setB } = useFields(site, update);
   const phoneBad = !!b.phone.trim() && !isPhone(b.phone);
   const emailBad = !!b.email.trim() && !isEmail(b.email);
   return (
     <div className="space-y-8">
+      <Group title="Logo" hint="Vises i toppen og bunden af siden. Uden logo skrives navnet i sidens skrift.">
+        <ImagePicker value={b.logo ?? ""} onChange={(url) => setB({ logo: url || undefined })} upload={upload} />
+      </Group>
       <Group title="Virksomheden" hint="Vises i toppen, i kontaktsektionen og i bunden af siden.">
         <Field label="Navn"><Input value={b.name} onChange={(e) => setB({ name: e.target.value })} /></Field>
         <Field label="Telefon">
@@ -71,11 +79,6 @@ export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site;
         </Field>
         <Field label="By eller område"><Input value={b.location} onChange={(e) => setB({ location: e.target.value })} /></Field>
       </Group>
-
-      <Group title="Logo" hint="Vises i toppen og bunden af siden. Uden logo skrives navnet i sidens skrift.">
-        <ImagePicker value={b.logo ?? ""} onChange={(url) => setB({ logo: url || undefined })} upload={upload} />
-      </Group>
-
       <Group title="Butik eller salon" hint="Har I et sted, kunderne kan besøge? Så vises adresse, “Find vej” og åbningstider.">
         <label className="flex items-center justify-between gap-3 text-sm">
           Kunderne kan besøge os
@@ -88,7 +91,15 @@ export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site;
           </>
         )}
       </Group>
+    </div>
+  );
+}
 
+export function BookingFields({ site, update }: { site: Site; update: Update }) {
+  const { b, setB } = useFields(site, update);
+  const bookingBad = !!b.bookingUrl?.trim() && !safeUrl(b.bookingUrl);
+  return (
+    <div className="space-y-8">
       <Group title="Booking" hint="Har I et bookingsystem? Så fører knapperne som “Book tid” og “Book bord” direkte dertil.">
         <Field label="Link til jeres booking">
           <Input value={b.bookingUrl ?? ""} placeholder="https://…" inputMode="url" onChange={(e) => setB({ bookingUrl: e.target.value })} aria-invalid={bookingBad} />
@@ -99,7 +110,15 @@ export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site;
           )}
         </Field>
       </Group>
+    </div>
+  );
+}
 
+// "Google": the title, description and address the page is found by.
+export function GoogleFields({ site, update, checkSlug }: { site: Site; update: Update; checkSlug?: CheckSlug | undefined }) {
+  const { setSeo } = useFields(site, update);
+  return (
+    <div className="space-y-8">
       <Group title="Google og søgning" hint="Sådan ser siden ud i Google-søgninger.">
         <Field label="Sidetitel"><Input value={site.seo.title} onChange={(e) => setSeo({ title: e.target.value })} /><Count n={site.seo.title.length} max={60} /></Field>
         <Field label="Beskrivelse"><Textarea rows={3} value={site.seo.description} onChange={(e) => setSeo({ description: e.target.value })} /><Count n={site.seo.description.length} max={155} /></Field>
@@ -114,6 +133,16 @@ export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site;
           <div className="mt-1 line-clamp-2 text-xs">{site.seo.description}</div>
         </div>
       </Group>
+    </div>
+  );
+}
+
+export function SettingsPanel({ site, update, upload, checkSlug }: { site: Site; update: Update; upload: UploadImage; checkSlug?: CheckSlug | undefined }) {
+  return (
+    <div className="space-y-8">
+      <BusinessFields site={site} update={update} upload={upload} />
+      <BookingFields site={site} update={update} />
+      <GoogleFields site={site} update={update} checkSlug={checkSlug} />
     </div>
   );
 }
