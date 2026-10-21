@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Download, Globe, Plus } from "lucide-react";
+import { ArrowRight, Download, Globe, Plus, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { portalImportDrafts, portalOverview } from "@/functions/portal";
+import { portalDeleteSite, portalImportDrafts, portalOverview } from "@/functions/portal";
 import { clearDrafts, loadSites, type Site } from "@/lib/site";
 
 export const Route = createFileRoute("/portal/_app/")({
@@ -26,6 +27,19 @@ function Overview() {
   // Sites made in this browser before the account existed.
   const [drafts, setDrafts] = useState<Site[]>([]);
   useEffect(() => setDrafts(loadSites()), []);
+
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const deleteSite = async () => {
+    if (!deleting) return;
+    const res = await portalDeleteSite({ data: { id: deleting.id } }).catch(() => ({ ok: false as const, error: "Kladden kunne ikke slettes. Prøv igen." }));
+    setDeleting(null);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(`${deleting.name} er slettet.`);
+    router.invalidate();
+  };
 
   const importDrafts = async () => {
     const { ids } = await portalImportDrafts({ data: { sites: drafts as never } });
@@ -81,6 +95,11 @@ function Overview() {
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button size="sm" onClick={() => nav({ to: "/portal/sites/$siteId", params: { siteId: s.id } })}>Redigér <ArrowRight className="h-4 w-4" /></Button>
               {s.status === "published" && <a href={`/site/${s.slug}`} target="_blank" rel="noreferrer" className="text-[14px] font-semibold text-primary hover:underline">Se siden</a>}
+              {s.status === "draft" && !me.impersonatedBy && (
+                <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleting({ id: s.id, name: s.name })}>
+                  <Trash2 className="h-4 w-4" /> Slet
+                </Button>
+              )}
             </div>
           </div>
         ))}
@@ -104,6 +123,19 @@ function Overview() {
           <Link to="/portal/tilkoeb" className="mt-3 inline-block text-[14px] font-semibold text-primary hover:underline">Se tilkøbsmoduler</Link>
         </div>
       </div>
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Slet {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>Kladden slettes for altid, med tekster, anmeldelser og henvendelser. Det kan ikke fortrydes. Dine uploadede billeder bliver liggende på kontoen.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Behold kladden</AlertDialogCancel>
+            <AlertDialogAction onClick={deleteSite} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Slet kladden</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <p className="mt-10 text-[14px] text-muted-foreground">Brug for hjælp? Skriv til <span className="font-semibold text-foreground">{d.supportEmail}</span>.</p>
     </div>
   );

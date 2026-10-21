@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "@/server/db";
 import { hashPassword } from "@/server/auth/crypto";
 import { changePassword, createSession, getSession } from "@/server/auth/service";
-import { createOwnedSite, getOwnedSite, listOwnedSites, saveOwnedSite, siteDocSchema } from "@/server/sites";
+import { createOwnedSite, deleteOwnedDraft, getOwnedSite, listOwnedSites, saveOwnedSite, siteDocSchema } from "@/server/sites";
 import { buildSite, type Site, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -67,6 +67,24 @@ describe("customer sites", () => {
   it("rejects documents that are not sites", () => {
     expect(siteDocSchema.safeParse({ id: "x" }).success).toBe(false);
     expect(siteDocSchema.safeParse({ ...buildSite(wizard), sections: Array.from({ length: 41 }, (_, i) => ({ id: `s${i}`, type: "text" })) }).success).toBe(false);
+  });
+});
+
+describe("deleting drafts", () => {
+  it("lets an owner delete only their own drafts", async () => {
+    const a = await customer("a@eksempel.dk");
+    const b = await customer("b@eksempel.dk");
+    const draft = await createOwnedSite(a.id, buildSite(wizard));
+    const sent = await createOwnedSite(a.id, buildSite(wizard));
+    await saveOwnedSite(a.id, { ...(sent.data as Site), status: "published-pending" });
+    // Someone else's draft, a site sent for publishing, and a site that does not exist are refused.
+    expect((await deleteOwnedDraft(b.id, draft.id)).ok).toBe(false);
+    expect((await deleteOwnedDraft(a.id, sent.id)).ok).toBe(false);
+    expect((await deleteOwnedDraft(a.id, "findes-ikke")).ok).toBe(false);
+    expect(await getOwnedSite(a.id, draft.id)).not.toBeNull();
+    expect(await deleteOwnedDraft(a.id, draft.id)).toEqual({ ok: true });
+    expect(await getOwnedSite(a.id, draft.id)).toBeNull();
+    expect(await getOwnedSite(a.id, sent.id)).not.toBeNull();
   });
 });
 

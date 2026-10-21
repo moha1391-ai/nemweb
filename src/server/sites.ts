@@ -74,6 +74,17 @@ export async function createOwnedSite(userId: string, site: Site): Promise<Row> 
   return row!;
 }
 
+// Customers may delete their own drafts. A site sent for publishing or live stays: taking it
+// down goes through us. Reviews and messages for the site go with it (cascade).
+export async function deleteOwnedDraft(userId: string, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const current = await getOwnedSite(userId, id);
+  if (!current) return { ok: false, error: "Hjemmesiden findes ikke." };
+  if (current.status !== "draft") return { ok: false, error: "Kun kladder kan slettes. Skriv til os, hvis siden skal tages ned." };
+  const db = await getDb();
+  await db.delete(schema.sites).where(and(eq(schema.sites.id, id), eq(schema.sites.userId, userId), eq(schema.sites.status, "draft")));
+  return { ok: true };
+}
+
 // Customers may move a draft to "klar til udgivelse"; only an admin publishes.
 export async function saveOwnedSite(userId: string, site: Site): Promise<Row | null> {
   const current = await getOwnedSite(userId, site.id);

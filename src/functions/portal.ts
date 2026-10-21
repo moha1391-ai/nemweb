@@ -12,7 +12,7 @@ import { saveImage } from "@/server/media";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
-import { createOwnedSite, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
+import { createOwnedSite, deleteOwnedDraft, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
 import type { Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -83,6 +83,15 @@ export const portalSaveSite = createServerFn({ method: "POST" })
     if (before && before.status !== row.status) await audit({ ...actor(session), action: "site.publish_requested", targetType: "site", targetId: row.id });
     else if (session.impersonator) await audit({ ...actor(session), action: "site.edited", targetType: "site", targetId: row.id });
     return { ok: true, status: row.status };
+  });
+
+export const portalDeleteSite = createServerFn({ method: "POST" })
+  .validator(z.object({ id: siteId }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const res = await deleteOwnedDraft(session.user.id, data.id);
+    if (res.ok) await audit({ ...actor(session), action: "site.deleted", targetType: "site", targetId: data.id });
+    return res;
   });
 
 export const portalCreateSite = createServerFn({ method: "POST" })
