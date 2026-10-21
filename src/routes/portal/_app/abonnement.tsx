@@ -37,13 +37,14 @@ function Billing() {
 
       <div className="mt-8 flex items-center gap-2 text-[14px] font-semibold">
         <button type="button" onClick={() => setYearly(false)} className={`rounded-full px-3 py-1.5 ${!yearly ? "bg-accent/30" : "text-muted-foreground"}`}>Månedlig</button>
-        <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-3 py-1.5 ${yearly ? "bg-accent/30" : "text-muted-foreground"}`}>Årlig</button>
+        <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-3 py-1.5 ${yearly ? "bg-accent/30" : "text-muted-foreground"}`}>Årlig – spar 20%</button>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         {d.plans.map((p) => (
           <div key={p.id} className={`flex flex-col rounded-2xl border bg-card p-5 shadow-card ${p.highlight ? "border-accent" : "border-border"}`}>
             <h2 className="font-display text-lg">{p.name}</h2>
-            <p className="mt-1 text-2xl font-bold">{yearly ? p.yearlyPerMonth : p.monthly} kr. <span className="text-[14px] font-normal text-muted-foreground">/ md.</span></p>
+            <p className="mt-1 text-2xl font-bold">{yearly ? p.yearlyPerMonth : p.monthly} kr. <span className="text-[14px] font-normal text-muted-foreground">/md. ekskl. moms</span></p>
+            {yearly && <p className="text-[13px] text-muted-foreground">Faktureres årligt ({p.yearlyPerMonth * 12} kr.)</p>}
             <ul className="mt-3 flex-1 space-y-1 text-[14px] text-muted-foreground">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
             {current?.planId === p.id ? (
               <span className="mt-4 text-[14px] font-semibold text-emerald-700">Din nuværende plan</span>

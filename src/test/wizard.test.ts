@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { desc, eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "@/server/db";
 import { hashPassword } from "@/server/auth/crypto";
-import { getSession, loginCustomer, resetPassword, startWizardAccount, WIZARD_SIGNUPS_PER_HOUR } from "@/server/auth/service";
+import { getSession, loginCustomer, PASSWORD_LINKS_PER_HOUR, resetPassword, sendSetPasswordLink, startWizardAccount, WIZARD_SIGNUPS_PER_HOUR } from "@/server/auth/service";
 import { buildSite, DEFAULT_HOURS, hoursSummary, type WizardData } from "@/lib/site";
 import { siteJsonLd } from "@/lib/structured-data";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
@@ -29,6 +29,22 @@ describe("account from the wizard", () => {
     const token = decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!);
     expect(await resetPassword(token, "et-godt-kodeord-123")).toEqual({ ok: true });
     expect((await loginCustomer("lise@salon.dk", "et-godt-kodeord-123", req)).ok).toBe(true);
+  });
+
+  it("lets a wizard account ask for a new link until it has a password", async () => {
+    const res = await startWizardAccount(input, req);
+    const user = (await getSession(res.ok ? res.token! : "", "portal"))!.user;
+    expect(user.passwordSet).toBe(false);
+    for (let i = 0; i < PASSWORD_LINKS_PER_HOUR; i++) expect(await sendSetPasswordLink(user)).toEqual({ ok: true });
+    expect((await sendSetPasswordLink(user)).ok).toBe(false);
+    const db = await getDb();
+    const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt));
+    expect(mail?.subject).toBe("Vælg et kodeord til NemWeb");
+    const token = decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!);
+    expect(await resetPassword(token, "et-godt-kodeord-123")).toEqual({ ok: true });
+    const [after] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
+    expect(after!.passwordSet).toBe(true);
+    expect((await sendSetPasswordLink(after!)).ok).toBe(false);
   });
 
   it("never logs in to an account that already exists", async () => {

@@ -85,7 +85,7 @@ function Index() {
   const { plans, templateOverrides } = Route.useLoaderData();
   const [a, b, c] = useMemo(() => heroSites(templateOverrides), [templateOverrides]) as [Site, Site, Site];
   const examples = useMemo(() => electricians(templateOverrides), [templateOverrides]);
-  const FROM_PRICE = Math.min(...plans.map((p) => p.yearlyPerMonth));
+  const FROM_PRICE = Math.min(...plans.map((p) => p.monthly));
 
   return (
     <MarketingShell>
@@ -126,6 +126,7 @@ function Index() {
                 <div className="text-[11px] opacity-80">fra</div>
                 <div className="text-2xl font-bold text-accent">{FROM_PRICE},-</div>
                 <div className="text-[10px] opacity-80">pr. md.</div>
+                <div className="text-[9px] opacity-70">ekskl. moms</div>
               </div>
             </div>
             <form onSubmit={start} className="rounded-[28px] border border-border bg-card p-8 text-center shadow-float md:p-10">
@@ -195,7 +196,7 @@ function Index() {
           <div className="text-center">
             <Tag>Priser</Tag>
             <h2 className="display-xl mt-4">
-              Én fast pris.
+              Enkle priser.
               <br />
               <span className="text-leaf">Alt er med.</span>
             </h2>

@@ -50,6 +50,16 @@ function Overview() {
         </div>
       )}
 
+      {!me.user.passwordSet && !me.impersonatedBy && (
+        <Link to="/portal/profil" className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-accent bg-accent/15 p-5 hover:bg-accent/25">
+          <span>
+            <span className="block font-semibold">Vælg et kodeord, så du kan logge ind igen</span>
+            <span className="text-[14px] text-muted-foreground">Vi har sendt et link til {me.user.email}. Har du ikke fået det, kan du sende det igen under Profil.</span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
+        </Link>
+      )}
+
       {d.unreadMessages > 0 && (
         <Link to="/portal/henvendelser" className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-accent bg-accent/15 p-5 font-semibold hover:bg-accent/25">
           <span>Du har {d.unreadMessages === 1 ? "en ny henvendelse" : `${d.unreadMessages} nye henvendelser`} fra din hjemmeside</span>

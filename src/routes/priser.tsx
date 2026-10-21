@@ -18,7 +18,7 @@ export const Route = createFileRoute("/priser")({
       <section className="container-page pb-24 pt-16 md:pt-24">
         <div className="text-center"><span className="tag">Priser</span></div>
         <h1 className="display-xl mx-auto mt-4 max-w-3xl text-center">
-          Én fast pris.
+          Enkle priser.
           <br />
           <span className="text-leaf">Alt er med.</span>
         </h1>

@@ -49,7 +49,8 @@ export const portalOverview = createServerFn({ method: "GET" }).handler(async ()
   ]);
   const sub = subs[0];
   return {
-    unreadMessages: await unreadCount(user.id),
+    // A badge count must never take the whole overview down.
+    unreadMessages: await unreadCount(user.id).catch(() => 0),
     welcome: settings["texts.portalWelcome"],
     supportEmail: settings["texts.supportEmail"],
     sites: sites.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug, status: s.status, updatedAt: iso(s.updatedAt)!, customDomain: s.customDomain })),

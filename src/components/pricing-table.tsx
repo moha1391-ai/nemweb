@@ -4,7 +4,7 @@ import { Check, ArrowRight } from "lucide-react";
 import { PLANS, type Plan } from "@/lib/plans";
 
 export function PricingTable({ plans = PLANS }: { plans?: Plan[] }) {
-  const [yearly, setYearly] = useState(true);
+  const [yearly, setYearly] = useState(false);
   return (
     <div>
       <div className="mx-auto mb-10 flex w-fit rounded-full border border-border bg-card p-1 text-[14px] font-semibold shadow-card">

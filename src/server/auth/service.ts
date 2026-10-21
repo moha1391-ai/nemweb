@@ -294,6 +294,7 @@ export async function startWizardAccount(
       company: input.company.trim() || null,
       // No password yet: nobody can log in with it until one is chosen via the mail.
       passwordHash: await hashPassword(newToken()),
+      passwordSet: false,
       role: "customer",
     })
     .returning();
@@ -343,10 +344,34 @@ export async function resetPassword(token: string, password: string): Promise<{ 
   // A working reset link also proves the e-mail address.
   await db
     .update(schema.users)
-    .set({ passwordHash: await hashPassword(password), failedLogins: 0, lockedUntil: null, emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())`, updatedAt: new Date() })
+    .set({ passwordHash: await hashPassword(password), passwordSet: true, failedLogins: 0, lockedUntil: null, emailVerifiedAt: sql`coalesce(${schema.users.emailVerifiedAt}, now())`, updatedAt: new Date() })
     .where(eq(schema.users.id, row.userId));
   await destroyAllSessions(row.userId);
   await audit({ actorId: row.userId, actorRole: "customer", action: "portal.password_reset" });
+  return { ok: true };
+}
+
+// A wizard account picks its first password through a mailed link, which also proves the address.
+export const PASSWORD_LINKS_PER_HOUR = 3;
+export async function sendSetPasswordLink(user: User): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (user.passwordSet) return { ok: false, error: "Du har allerede et kodeord." };
+  const db = await getDb();
+  const [recent] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, "portal.password_link_sent"), eq(schema.auditLog.actorId, user.id), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
+  if ((recent?.n ?? 0) >= PASSWORD_LINKS_PER_HOUR) return { ok: false, error: "Vi har lige sendt linket. Tjek din indbakke og spam, eller prøv igen om en time." };
+  const link = await issueToken(user.id, "reset_password", WIZARD_LINK_TTL_MS);
+  const url = portalUrl(`/nyt-kodeord?token=${encodeURIComponent(link)}`);
+  const first = user.name?.split(" ")[0] ?? "";
+  await sendEmail({
+    to: user.email,
+    subject: "Vælg et kodeord til NemWeb",
+    template: "wizard_welcome",
+    text: `Hej ${first}\n\nVælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside: ${url}\n\nLinket virker i 7 dage.`,
+    html: layout("Vælg et kodeord", [`Hej ${first}`, "Vælg et kodeord, så du altid kan komme tilbage og rette din hjemmeside.", "Linket virker i 7 dage."], { label: "Vælg kodeord", url }),
+  });
+  await audit({ actorId: user.id, actorRole: "customer", action: "portal.password_link_sent" });
   return { ok: true };
 }
 
@@ -356,7 +381,7 @@ export async function changePassword(user: User, current: string, next: string, 
   const problem = passwordProblem(next);
   if (problem) return { ok: false, error: problem };
   const db = await getDb();
-  await db.update(schema.users).set({ passwordHash: await hashPassword(next), updatedAt: new Date() }).where(eq(schema.users.id, user.id));
+  await db.update(schema.users).set({ passwordHash: await hashPassword(next), passwordSet: true, updatedAt: new Date() }).where(eq(schema.users.id, user.id));
   const keep = keepToken ? await sha256(keepToken) : null;
   await db.delete(schema.sessions).where(keep ? and(eq(schema.sessions.userId, user.id), ne(schema.sessions.id, keep)) : eq(schema.sessions.userId, user.id));
   return { ok: true };

@@ -314,7 +314,7 @@ function ToolBtn({ label, onClick, disabled, children }: { label: string; onClic
 function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; site: Site; missing: string[]; plans: Plan[]; mode: "draft" | "portal"; onSubmit: () => void }) {
   const pending = site.status === "published-pending";
   const live = site.status === "published";
-  const cheapest = Math.min(...plans.map((p) => p.yearlyPerMonth));
+  const cheapest = Math.min(...plans.map((p) => p.monthly));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">

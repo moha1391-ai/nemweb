@@ -19,6 +19,8 @@ export const users = pgTable(
     // Only the superadmin logs in with a username; customers use their e-mail.
     username: text("username"),
     passwordHash: text("password_hash").notNull(),
+    // False for accounts made in the wizard until the owner picks a password via the mailed link.
+    passwordSet: boolean("password_set").notNull().default(true),
     role: roleEnum("role").notNull().default("customer"),
     name: text("name"),
     company: text("company"),

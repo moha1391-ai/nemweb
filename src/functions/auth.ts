@@ -16,6 +16,7 @@ import {
   signupCustomer,
   verifyEmail,
   type User,
+  sendSetPasswordLink,
   startWizardAccount,
 } from "@/server/auth/service";
 import { newTotpSecret, totpUri, verifyTotp } from "@/server/auth/totp";
@@ -32,8 +33,9 @@ export interface PublicUser {
   phone: string | null;
   role: "superadmin" | "customer";
   totpEnabled: boolean;
+  passwordSet: boolean;
 }
-const publicUser = (u: User): PublicUser => ({ id: u.id, email: u.email, username: u.username, name: u.name, company: u.company, phone: u.phone, role: u.role, totpEnabled: u.totpEnabled });
+const publicUser = (u: User): PublicUser => ({ id: u.id, email: u.email, username: u.username, name: u.name, company: u.company, phone: u.phone, role: u.role, totpEnabled: u.totpEnabled, passwordSet: u.passwordSet });
 
 const email = z.string().trim().email("Skriv en gyldig e-mail.").max(200);
 const password = z.string().min(1, "Skriv dit kodeord.").max(200);
@@ -154,6 +156,12 @@ export const changePasswordFn = createServerFn({ method: "POST" })
     if (impersonator) return { ok: false as const, error: "Kodeordet kan ikke ændres, mens du er logget ind som kunden." };
     return changePassword(user, data.current, data.next, sessionToken("portal"));
   });
+
+export const sendPasswordLinkFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { user, impersonator } = await requireCustomer();
+  if (impersonator) return { ok: false as const, error: "Linket kan ikke sendes, mens du er logget ind som kunden." };
+  return sendSetPasswordLink(user);
+});
 
 // Last step of the wizard: name and e-mail before any proposals are shown.
 export const wizardSignup = createServerFn({ method: "POST" })

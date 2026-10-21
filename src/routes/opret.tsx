@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Children, cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type DragEvent } from "react";
 import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, FileText, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/marketing-shell";
@@ -21,9 +21,8 @@ import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalUploadImage } from "@/functions/portal";
-import { HERO_LABELS, SERVICES_LABELS, type Candidate } from "@/lib/design/dna";
-import { FONTS } from "@/lib/design/fonts";
-import { PALETTES } from "@/lib/design/palette";
+import { type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
+import { hexToOklch } from "@/lib/design/color";
 
 export const Route = createFileRoute("/opret")({
   head: () => ({
@@ -112,6 +111,9 @@ function Wizard() {
       toast.error("Browseren har ikke plads til flere billeder. Fjern nogle, eller fortsæt uden.");
     }
   }, [d, step, visit, owner, regions, loaded]);
+
+  // An error is about the answer as it was; it goes as soon as the answer changes.
+  useEffect(() => setErr(null), [d, owner, visit, regions]);
 
   const setB = <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => setD((p) => ({ ...p, business: { ...p.business, [k]: v } }));
   const b = d.business;
@@ -696,8 +698,9 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
   const shown = PRESETS.filter((p) => filter === "alle" || p.tags.includes(filter));
   const fullSite = full ? sites[full] : undefined;
   return (
-    <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
-      <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
+    // min-w-0: a grid item otherwise grows to its widest child, and the filter row scrolls instead of the page.
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[230px_1fr]">
+      <aside className="min-w-0 space-y-5 lg:sticky lg:top-6 lg:self-start">
         <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-2 lg:flex-col">
           {PRESET_FILTERS.map((f) => {
             const n = f.id === "alle" ? PRESETS.length : PRESETS.filter((p) => p.tags.includes(f.id as never)).length;
@@ -722,7 +725,7 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
         </div>
         <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Du kan ændre det senere.</span> Design, tekst, billeder og farver kan altid rettes.</p>
       </aside>
-      <div>
+      <div className="min-w-0">
         <StepHead title="Hvilket design kan du bedst lide?" text="Her er jeres side i forskellige designs. Vælg det, der føles mest som jer." />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((p) => {
@@ -818,7 +821,7 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-4xl font-bold">Vælg en retning</h1>
-          <p className="mt-2 text-muted-foreground">Tre forslag med hver sit layout, skrift, farver og grafik. Alt kan justeres bagefter.</p>
+          <p className="mt-2 text-muted-foreground">{presetById(data.preset) ? `Tre udgaver af ${presetById(data.preset)!.name}, det design du valgte. Alt kan justeres bagefter.` : "Tre forslag med hver sit udtryk. Alt kan justeres bagefter."}</p>
         </div>
         <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Tre nye forslag</Button>
       </div>
@@ -832,24 +835,14 @@ function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, sav
               </ScaledPreview>
             </div>
             <div className="flex flex-col gap-3 p-5">
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                <span className="rounded-full bg-foreground px-2.5 py-1 font-semibold text-background">Forslag {i + 1}</span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground" title="Hvor godt designet passer til den personlighed, I har valgt">Match {Math.round(c.fit * 100)} %</span>
-                <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground" title="Forskel fra den mest lignende side, der allerede findes">Unikhed {Math.round(c.novelty * 100)} %</span>
-              </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-                <dt className="text-muted-foreground">Top</dt><dd>{HERO_LABELS[c.design.heroLayout]}</dd>
-                <dt className="text-muted-foreground">Ydelser</dt><dd>{SERVICES_LABELS[c.design.servicesLayout]}</dd>
-                <dt className="text-muted-foreground">Skrift</dt><dd>{FONTS[c.design.font].label}</dd>
-                <dt className="text-muted-foreground">Farver</dt><dd>{PALETTES[c.design.palette].label}</dd>
-              </dl>
+              <span className="w-fit rounded-full bg-foreground px-2.5 py-1 text-xs font-semibold text-background">Forslag {i + 1}</span>
+              <p className="text-[15px]">{describe(c.design)}</p>
               <p className="text-xs text-muted-foreground">Scroll i forhåndsvisningen for at se hele siden.</p>
               <Button className="mt-auto" onClick={() => choose(c)}>Vælg forslag {i + 1}</Button>
             </div>
           </div>
         ))}
       </ProposalCarousel>
-      <p className="rounded-lg bg-secondary px-4 py-3 text-xs text-muted-foreground">Demo: teksterne sammensættes ud fra branchen og jeres oplysninger. Ægte AI-skrevne tekster kobles på i fase 5.</p>
     </div>
   );
 }
@@ -905,11 +898,16 @@ function ProposalCarousel({ count, children }: { count: number; children: React.
   );
 }
 
+// The label points at the field inside it, so screen readers announce it and a click focuses it.
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  const id = useId();
+  const [first, ...rest] = Children.toArray(children);
+  const labelled = isValidElement<{ id?: string }>(first) && (first.type === Input || first.type === Textarea);
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
-      {children}
+      <Label htmlFor={labelled ? id : undefined}>{label}</Label>
+      {labelled ? cloneElement(first, { id }) : first}
+      {rest}
     </div>
   );
 }
@@ -919,4 +917,20 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       {children}
     </button>
   );
+}
+
+const HERO_WORDS: Record<HeroLayout, string> = {
+  split: "billede ved siden af teksten",
+  full: "stort billede bag teksten",
+  centered: "centreret tekst med billede under",
+  giant: "store, markante overskrifter",
+  editorial: "rolig magasinstil",
+  collage: "flere billeder i collage",
+};
+
+// One plain sentence per proposal instead of design jargon.
+function describe(d: Design): string {
+  const dark = (hexToOklch(d.background)?.l ?? 1) < 0.5;
+  const words = HERO_WORDS[d.heroLayout];
+  return `${dark ? "Mørk" : "Lys"} side med ${words}.`;
 }

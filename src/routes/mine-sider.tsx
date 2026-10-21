@@ -27,7 +27,7 @@ function MySites() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-4xl font-bold">Mine hjemmesider</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Gemt i denne browser. Log ind og synkronisering kommer i næste version.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Gemt i denne browser. <Link to="/portal" className="underline">Log ind</Link>, så gemmer vi dem på din konto.</p>
           </div>
           <Button asChild><Link to="/opret">Ny hjemmeside</Link></Button>
         </div>
