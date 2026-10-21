@@ -31,6 +31,8 @@ export type SectionType =
 export interface SectionItem {
   title: string;
   text: string;
+  // Ydelser shown side by side with a photo (zigzag): each item's own photo.
+  image?: string | undefined;
 }
 
 export interface Section {
@@ -140,6 +142,8 @@ export interface Site {
   // Credits for stock photos, by image URL; only photos still in use are shown.
   credits?: Record<string, PhotoCredit> | undefined;
   status: "draft" | "published-pending" | "published";
+  // 1: every picture slot has its own photo field (see fixPhotoSlots).
+  photoSlots?: 1 | undefined;
   createdAt: number;
   updatedAt: number;
 }
@@ -373,6 +377,8 @@ export function generateSections(d: WizardData, seed = d.business.name, override
   const images = d.images?.length ? d.images : (t.photos ?? []).map((p) => p.url);
   const cta = wantsBooking ? "Book tid" : wantsQuote ? "Få et uforpligtende tilbud" : "Kontakt os";
   const copy = industryCopy(b.industry, b.location);
+  // Each picture slot gets its own photo now, so changing one never changes another.
+  const pick = (i: number) => (images.length ? images[i % images.length]! : "");
   const s: Section[] = [
     {
       id: uid(),
@@ -381,6 +387,8 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       body: b.description || `Vi hjælper ${d.audience || "kunder"} i ${loc} med kvalitet, ærlige priser og personlig service.`,
       // Empty image = generated graphics in the site's own style; the customer can upload a photo.
       image: images[0] ?? "",
+      // The extra photos of the collage and mosaic layouts.
+      images: images.slice(1, 4),
       ctaLabel: cta,
     },
     {
@@ -388,7 +396,8 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       type: "services",
       heading: "Det hjælper vi med",
       body: `Udvalgte ydelser fra ${b.name}.`,
-      items: (d.specialties?.length ? d.specialties : t.services).map((x) => ({ ...x })),
+      image: pick(2),
+      items: (d.specialties?.length ? d.specialties : t.services).map((x, i) => ({ ...x, image: pick(i + 1) })),
     },
     { id: uid(), type: "why", heading: `Derfor vælger kunderne ${b.name}`, body: "", items: copy.why.map((x) => ({ ...x })) },
     {
@@ -450,6 +459,7 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
     theme,
     pages: d.pages.map((title) => ({ id: uid(), title, enabled: true })),
     sections: generateSections(d, theme.seed, overrides),
+    photoSlots: 1,
     credits: { ...Object.fromEntries((t.photos ?? []).map((p) => [p.url, p.credit])), ...d.credits },
     seo: {
       title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
@@ -460,6 +470,28 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/*
+ * Sites made before every picture slot had its own field borrowed photos from each other when
+ * shown, so one upload could change several places. This writes down, once, what such a site
+ * showed, so it keeps its look and each slot can then be changed on its own.
+ */
+export function fixPhotoSlots(site: Site): Site {
+  if (site.photoSlots) return site;
+  const of = (type: SectionType) => site.sections.filter((x) => x.type === type);
+  const gallery = of("gallery").flatMap((x) => (x.images?.length ? x.images : x.image ? [x.image] : []));
+  const heroOwn = of("hero")[0]?.image ?? "";
+  const pool = [...new Set([...gallery, ...of("about").map((x) => x.image), heroOwn].filter((x): x is string => !!x))];
+  const heroImg = heroOwn || pool[0] || "";
+  const sections = site.sections.map((x): Section => {
+    if (x.type === "hero") return { ...x, image: heroImg, images: x.images ?? pool.filter((p) => p !== heroImg).slice(0, 3) };
+    if (x.type === "about") return { ...x, image: x.image || pool.find((p) => p !== heroImg) || "" };
+    if (x.type === "services")
+      return { ...x, image: x.image ?? pool[0] ?? "", items: x.items?.map((it, i) => ({ ...it, image: it.image ?? (pool.length ? pool[i % pool.length] : "") })) };
+    return x;
+  });
+  return { ...site, sections, photoSlots: 1 };
 }
 
 // Content the customer still has to supply before the site should go live.
@@ -582,6 +614,7 @@ export function imagesInUse(site: Site): Set<string> {
   for (const s of site.sections) {
     if (s.image) out.add(s.image);
     for (const i of s.images ?? []) out.add(i);
+    for (const it of s.items ?? []) if (it.image) out.add(it.image);
   }
   return out;
 }

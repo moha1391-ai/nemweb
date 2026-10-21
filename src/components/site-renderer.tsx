@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
-import { hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { fixPhotoSlots, hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
@@ -67,6 +67,7 @@ export function SiteRenderer({
   onSelect?: ((id: string) => void) | undefined;
   compact?: boolean | undefined;
 }) {
+  site = fixPhotoSlots(site);
   const t = site.theme;
   const font = FONTS[t.font];
   const ctx: Ctx = {
@@ -502,14 +503,6 @@ function ServiceIcon({ ctx, title, inverse, className = "" }: { ctx: Ctx; title:
   );
 }
 
-const heroPhoto = (site: Site) => site.sections.find((x) => x.type === "hero")?.image || sitePhotos(site)[0];
-
-// The site's own photos, gallery first, so sections without one can borrow.
-function sitePhotos(site: Site): string[] {
-  const of = (type: Section["type"]) => site.sections.filter((x) => x.type === type);
-  return [...new Set([...of("gallery").flatMap(galleryImages), ...of("about").map((x) => x.image), ...of("hero").map((x) => x.image)].filter((x): x is string => !!x))];
-}
-
 function Heading({ ctx, s, eyebrow }: { ctx: Ctx; s: Section; eyebrow?: string }) {
   return (
     <div className={`${ctx.center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"} ${ctx.editing || ctx.compact ? "" : "reveal"}`}>
@@ -562,7 +555,7 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
     case "about":
       return (
         <section className={`${pad} grid items-center gap-12 @3xl:grid-cols-[1fr_1.1fr] @3xl:gap-20`}>
-          <Visual ctx={ctx} s={s} slot={1} image={s.image || sitePhotos(ctx.site).find((x) => x !== heroPhoto(ctx.site))} w={700} h={760} className={reveal} />
+          <Visual ctx={ctx} s={s} slot={1} image={s.image} w={700} h={760} className={reveal} />
           <div className={reveal}>
             <Eyebrow>Om os</Eyebrow>
             <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
@@ -842,7 +835,9 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
   const services = site.sections.find((x) => x.type === "services")?.items ?? [];
   const eyebrow = [services[0]?.title, site.business.location].filter(Boolean).join(" · ");
   // The hero's own photo, else one of the site's other photos.
-  const heroImg = s.image || sitePhotos(site)[0] || "";
+  const heroImg = s.image ?? "";
+  // The collage and mosaic: the hero photo, then the section's own extra photos.
+  const extra = [heroImg, ...(s.images ?? [])];
   const title = "s-head leading-[1.05] text-4xl @3xl:text-6xl @5xl:text-7xl";
   switch (t.heroLayout) {
     case "full":
@@ -902,9 +897,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         </section>
       );
     case "collage": {
-      // Three different photos: the hero's own, then the gallery's and "Om os"; generated art fills any gap.
-      const others = [...site.sections.filter((x) => x.type === "gallery").flatMap((x) => x.images ?? []), ...site.sections.filter((x) => x.type === "about").map((x) => x.image)];
-      const photos = [...new Set([s.image, ...others].filter(Boolean))];
+      const photos = extra;
       return (
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-2`}>
           <div>
@@ -958,7 +951,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         </section>
       );
     case "mosaic": {
-      const photos = [...new Set([heroImg, ...sitePhotos(site)].filter(Boolean))];
+      const photos = extra;
       const tile = (i: number, cls: string) => <Visual ctx={ctx} s={s} slot={i} image={photos[i] ?? ""} w={600} h={400} className={`h-full ${cls}`} style={{ aspectRatio: "auto" }} />;
       return (
         <section className={pad}>
@@ -1001,7 +994,6 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
   const items = s.items ?? [];
   const num = (i: number) => String(i + 1).padStart(2, "0");
   const onSurface = !(t.servicesLayout === "cards" && t.elevation === "flat");
-  const photos = sitePhotos(ctx.site);
   let body: ReactNode;
   switch (t.servicesLayout) {
     case "numbered":
@@ -1019,7 +1011,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               </li>
             ))}
           </ol>
-          <Visual ctx={ctx} s={s} slot={40} image={photos[0] ?? ""} w={700} h={820} className="hidden @3xl:block" />
+          <Visual ctx={ctx} s={s} slot={40} image={s.image} w={700} h={820} className="hidden @3xl:block" />
         </div>
       );
       break;
@@ -1029,7 +1021,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
           {items.slice(0, 4).map((it, i) => (
             <article key={i} className="grid items-center gap-10 @3xl:grid-cols-2 @3xl:gap-16">
               <div className={i % 2 ? "@3xl:order-2" : ""}>
-                <Visual ctx={ctx} s={s} slot={20 + i} image={photos.length ? photos[i % photos.length] : ""} w={800} h={560} />
+                <Visual ctx={ctx} s={s} slot={20 + i} image={it.image ?? ""} w={800} h={560} />
               </div>
               <div>
                 <Eyebrow>{num(i)}</Eyebrow>
@@ -1056,7 +1048,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
             </div>
           ))}
           <div className="hidden overflow-hidden rounded-[var(--s-radius)] @3xl:block">
-            <Visual ctx={ctx} s={s} slot={30} image={photos[0] ?? ""} w={500} h={400} className="h-full" style={{ borderRadius: 0, aspectRatio: "auto" }} />
+            <Visual ctx={ctx} s={s} slot={30} image={s.image} w={500} h={400} className="h-full" style={{ borderRadius: 0, aspectRatio: "auto" }} />
           </div>
         </div>
       );

@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
-import { type Review, applyInstruction, designInput, generateSections, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { type Review, applyInstruction, designInput, fixPhotoSlots, generateSections, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -66,7 +66,8 @@ const draftUpload: UploadImage = async (file) => {
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
 export function SiteEditor({ initial, save, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
-  const [site, setSite] = useState<Site>(initial);
+  // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
+  const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
   const [sel, setSel] = useState<string | undefined>();

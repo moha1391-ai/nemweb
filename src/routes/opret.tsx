@@ -623,7 +623,8 @@ async function uploadInlineImages(site: Site): Promise<Site> {
   const sections = [];
   for (const sec of site.sections) {
     const images = sec.images ? await Promise.all(sec.images.map(async (x) => (await up(x)) ?? x)) : sec.images;
-    sections.push({ ...sec, image: sec.image === undefined ? undefined : (await up(sec.image)) ?? "", images });
+    const items = sec.items ? await Promise.all(sec.items.map(async (it) => (it.image ? { ...it, image: (await up(it.image)) ?? it.image } : it))) : sec.items;
+    sections.push({ ...sec, image: sec.image === undefined ? undefined : (await up(sec.image)) ?? "", images, items });
   }
   return { ...site, business: { ...site.business, logo: await up(site.business.logo) }, sections };
 }

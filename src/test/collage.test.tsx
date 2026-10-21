@@ -61,3 +61,32 @@ describe("photos before graphics", () => {
     }
   });
 });
+
+describe("each picture slot has its own photo", () => {
+  const imgs = (html: string) => [...html.matchAll(/<img[^>]*src="(https:[^"]+)"/g)].map((m) => m[1]!);
+  it("changing one section's photo changes only that section", async () => {
+    const { PRESETS } = await import("@/lib/design/presets");
+    const urls = ["a", "b", "c", "d"].map((x) => `https://images.unsplash.com/photo-${x}?w=1600`);
+    const fresh = "https://images.unsplash.com/photo-NY?w=1600";
+    for (const p of PRESETS) {
+      const site = buildSite(data(urls), presetDesign(p, { industry: "skoenhed" }, "x").design, {});
+      const before = imgs(renderToString(<SiteRenderer site={site} />));
+      const about = site.sections.find((s) => s.type === "about")!;
+      const edited = { ...site, sections: site.sections.map((s) => (s.id === about.id ? { ...s, image: fresh } : s)) };
+      const after = imgs(renderToString(<SiteRenderer site={edited} />));
+      expect(after.filter((u) => u === fresh), p.id).toHaveLength(1);
+    }
+  });
+
+  it("keeps the look of a site saved before, then lets its slots change on their own", async () => {
+    const { fixPhotoSlots } = await import("@/lib/site");
+    const { PRESETS } = await import("@/lib/design/presets");
+    const site = buildSite(data(["https://images.unsplash.com/photo-a?w=1600", "https://images.unsplash.com/photo-b?w=1600"]), presetDesign(PRESETS[0]!, { industry: "skoenhed" }, "x").design, {});
+    // As saved before: no own fields for the extra slots.
+    const legacy = { ...site, photoSlots: undefined, sections: site.sections.map((s) => ({ ...s, ...(s.type === "hero" ? { images: undefined } : {}), ...(s.type === "services" ? { image: undefined, items: s.items?.map(({ image: _, ...it }) => it) } : {}) })) };
+    const fixed = fixPhotoSlots(legacy);
+    expect(fixed.photoSlots).toBe(1);
+    expect(fixed.sections.find((s) => s.type === "hero")!.images!.length).toBeGreaterThan(0);
+    expect(fixPhotoSlots(fixed)).toBe(fixed);
+  });
+});

@@ -106,6 +106,9 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
       return { ...s, pages: exists ? s.pages.map((p) => (p.title === pageTitle ? { ...p, enabled: on } : p)) : [...s.pages, { id: crypto.randomUUID().slice(0, 8), title: pageTitle!, enabled: on }] };
     });
   const items = section.items;
+  // Which picture fields the chosen services layout shows.
+  const sideImage = site.theme.servicesLayout === "numbered" || site.theme.servicesLayout === "bento";
+  const itemImages = section.type === "services" && site.theme.servicesLayout === "zigzag";
   const isReviews = section.type === "testimonials";
   const booking = safeUrl(site.business.bookingUrl);
 
@@ -137,9 +140,14 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
         <Field label="Billeder">
           <GalleryPicker images={section.images ?? (section.image ? [section.image] : [])} onChange={(images) => patch({ images, image: "" })} upload={upload} />
         </Field>
-      ) : section.image !== undefined && (
-        <Field label="Billede">
-          <ImagePicker value={section.image} photo emptyHint="Uden eget foto bruger siden et af jeres andre billeder." onChange={(image) => patch({ image })} upload={upload} />
+      ) : section.image !== undefined && (section.type !== "services" || sideImage) && (
+        <Field label={section.type === "services" ? "Billede ved siden af ydelserne" : "Billede"}>
+          <ImagePicker value={section.image} photo emptyHint="Uden foto vises grafik i sidens stil." onChange={(image) => patch({ image })} upload={upload} />
+        </Field>
+      )}
+      {section.type === "hero" && (site.theme.heroLayout === "collage" || site.theme.heroLayout === "mosaic") && (
+        <Field label={site.theme.heroLayout === "collage" ? "Flere billeder i collagen" : "Flere billeder i mosaikken"}>
+          <GalleryPicker images={section.images ?? []} max={3} onChange={(images) => patch({ images })} upload={upload} />
         </Field>
       )}
 
@@ -156,6 +164,7 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
                 <button type="button" aria-label="Fjern" onClick={() => patch({ items: items.filter((_, j) => j !== i) })} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
                 <Input value={it.title} placeholder={isReviews ? "Navn" : section.type === "faq" ? "Spørgsmål" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
                 <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : section.type === "faq" ? "Svar" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+                {itemImages && <ImagePicker value={it.image ?? ""} photo onChange={(image) => patch({ items: items.map((x, j) => (j === i ? { ...x, image } : x)) })} upload={upload} />}
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={() => patch({ items: [...items, isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" }] })}><Plus className="h-3.5 w-3.5" /> {isReviews ? "Tilføj anmeldelse" : "Tilføj punkt"}</Button>
