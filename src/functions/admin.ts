@@ -12,6 +12,7 @@ import { listTables, queryTable } from "@/server/admin/db-viewer";
 import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
 import { diagnoseStock } from "@/server/stock";
+import { diagnoseAi } from "@/server/ai";
 
 const PAGE_SIZE = 25;
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -26,6 +27,11 @@ const json = (v: unknown) => (v === null || v === undefined ? null : JSON.string
 export const adminTestStock = createServerFn({ method: "POST" }).handler(async () => {
   await requireAdmin();
   return diagnoseStock();
+});
+
+export const adminTestAi = createServerFn({ method: "POST" }).handler(async () => {
+  await requireAdmin();
+  return diagnoseAi();
 });
 
 /* ---------- Dashboard ---------- */

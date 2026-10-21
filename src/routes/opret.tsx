@@ -11,7 +11,7 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { DictateButton } from "@/components/dictate-button";
 import { HoursEditor } from "@/components/hours-editor";
-import { DEFAULT_HOURS, INDUSTRIES, designInput, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SectionItem, type Site, type WizardData } from "@/lib/site";
+import { DEFAULT_HOURS, INDUSTRIES, designInput, hoursSummary, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SiteCopy, type SectionItem, type Site, type WizardData } from "@/lib/site";
 import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
@@ -20,7 +20,7 @@ import { DesignDialog } from "@/components/design-dialog";
 import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
-import { portalCreateSite, portalUploadImage } from "@/functions/portal";
+import { portalCreateSite, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
 import { type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
 import { hexToOklch } from "@/lib/design/color";
 
@@ -184,7 +184,7 @@ function Wizard() {
         <div key={step} className="fade-up">
           {step === S.welcome && <WelcomeStep owner={owner} setOwner={setOwner} onEnter={next} />}
           {step === S.industry && <IndustryStep d={d} setD={setD} owner={owner} />}
-          {step === S.business && <BusinessStep d={d} setB={setB} visit={visit} setVisit={setVisit} />}
+          {step === S.business && <BusinessStep d={d} setD={setD} setB={setB} visit={visit} setVisit={setVisit} />}
           {step === S.areas && <AreasStep regions={regions} setRegions={setRegions} location={b.location} setLocation={(v) => setB("location", v)} />}
           {step === S.style && <StyleStep d={d} setD={setD} logoColor={logoColor} preview={finalData} />}
           {step === S.choice && <ChoiceStep owner={owner} onMore={() => go(S.features)} onAuto={() => go(account ? S.proposals : S.gate)} />}
@@ -209,7 +209,7 @@ function Wizard() {
               }}
             />
           )}
-          {step === S.proposals && <Generate data={finalData} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
+          {step === S.proposals && <Generate data={finalData} owner={owner} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
         </div>
 
         {err && <p className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{err}</p>}
@@ -384,7 +384,7 @@ function IndustryStep({ d, setD, owner }: { d: WizardData; setD: SetD; owner: st
   );
 }
 
-function BusinessStep({ d, setB, visit, setVisit }: { d: WizardData; setB: <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => void; visit: boolean | null; setVisit: (v: boolean) => void }) {
+function BusinessStep({ d, setD, setB, visit, setVisit }: { d: WizardData; setD: SetD; setB: <K extends keyof WizardData["business"]>(k: K, v: WizardData["business"][K]) => void; visit: boolean | null; setVisit: (v: boolean) => void }) {
   const b = d.business;
   const choice = (on: boolean, icon: LucideIcon, label: string, value: boolean) => {
     const I = icon;
@@ -403,6 +403,13 @@ function BusinessStep({ d, setB, visit, setVisit }: { d: WizardData; setB: <K ex
       <Field label="Kort beskrivelse (valgfri)">
         <Textarea value={b.description} onChange={(e) => setB("description", e.target.value)} placeholder="Hvad laver I, og hvad gør jer gode?" rows={3} />
         <div className="flex justify-end"><DictateButton onText={(t) => setB("description", b.description ? `${b.description} ${t}` : t)} /></div>
+      </Field>
+      {/* Optional, but the more they tell, the more the texts sound like them. */}
+      <Field label="Hvad gør jer anderledes? (valgfri)">
+        <Textarea value={d.difference ?? ""} onChange={(e) => setD((p) => ({ ...p, difference: e.target.value }))} placeholder="Fx: Vi har faste folk, kommer til tiden og rydder op efter os." rows={2} />
+      </Field>
+      <Field label="Hvem er jeres typiske kunder? (valgfri)">
+        <Input value={d.audience} onChange={(e) => setD((p) => ({ ...p, audience: e.target.value }))} placeholder="Fx børnefamilier i Horsens, små kontorer eller par" />
       </Field>
       <div className="space-y-2">
         <Label>Kan kunderne besøge jer? *</Label>
@@ -763,10 +770,31 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
 type AutoPhoto = PickedPhoto & { downloadLocation: string };
 const AUTO_PHOTOS = 6;
 
-function Generate({ data: given, onDone }: { data: WizardData; onDone: (id: string, saved: boolean) => void }) {
-  const { templateOverrides, stockPhotos } = Route.useLoaderData();
+// What the AI copywriter gets: only the customer's own answers.
+function copyBrief(d: WizardData, owner: string) {
+  const b = d.business;
+  const services = d.specialties?.length ? d.specialties : templateFor(b.industry).services;
+  return {
+    name: b.name,
+    trade: b.trade || INDUSTRIES.find((i) => i.id === b.industry)?.label || "",
+    location: b.location,
+    description: b.description,
+    difference: d.difference ?? "",
+    audience: d.audience,
+    services: services.map((s) => ({ title: s.title, text: s.text })),
+    visit: b.address ? ("address" as const) : ("comes-out" as const),
+    address: b.address ?? "",
+    hours: b.hours ? hoursSummary(b.hours).map((r) => `${r.days} ${r.time}`).join(", ") : "",
+    cta: d.cta ?? (d.goals.includes("Online booking") ? "booking" : d.goals.includes("Modtage tilbudsforespørgsler") ? "quote" : "contact"),
+    ownerFirstName: owner.trim().split(/\s+/)[0] ?? "",
+  };
+}
+const AI_WAIT_MS = 75_000;
+
+function Generate({ data: given, owner, onDone }: { data: WizardData; owner: string; onDone: (id: string, saved: boolean) => void }) {
+  const { templateOverrides, stockPhotos, aiTexts } = Route.useLoaderData();
   const needsPhotos = stockPhotos && !given.images?.length && !templateFor(given.business.industry, templateOverrides).photos?.length;
-  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
+  const tasks = [aiTexts ? "Skriver jeres tekster (tager typisk under et minut)" : "Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
   const [proposals, setProposals] = useState<Candidate[] | null>(null);
@@ -782,11 +810,26 @@ function Generate({ data: given, onDone }: { data: WizardData; onDone: (id: stri
     return () => clearTimeout(give);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Copy written by AI for this business; null while it is being written, false when the
+  // standard copy is used (AI off, not logged in, an error, or it took too long).
+  const [copy, setCopy] = useState<SiteCopy | false | null>(aiTexts ? null : false);
+  useEffect(() => {
+    if (!aiTexts) return;
+    const give = setTimeout(() => setCopy((c) => c ?? false), AI_WAIT_MS);
+    portalWriteSiteTexts({ data: copyBrief(given, owner) })
+      .then((res) => setCopy((c) => c ?? (res.ok ? res.texts : false)))
+      .catch(() => setCopy((c) => c ?? false))
+      .finally(() => clearTimeout(give));
+    return () => clearTimeout(give);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const data = useMemo<WizardData>(() => {
-    if (!auto?.length) return given;
-    const pages = auto.length >= 3 && !given.pages.includes("Galleri") ? [...given.pages, "Galleri"] : given.pages;
-    return { ...given, pages, images: auto.map((p) => p.url), credits: { ...given.credits, ...Object.fromEntries(auto.map((p) => [p.url, p.credit])) } };
-  }, [given, auto]);
+    let d = copy ? { ...given, texts: copy } : given;
+    if (!auto?.length) return d;
+    const pages = auto.length >= 3 && !d.pages.includes("Galleri") ? [...d.pages, "Galleri"] : d.pages;
+    d = { ...d, pages, images: auto.map((p) => p.url), credits: { ...d.credits, ...Object.fromEntries(auto.map((p) => [p.url, p.credit])) } };
+    return d;
+  }, [given, auto, copy]);
   useEffect(() => {
     // Each status reflects a real step in assembling the proposals; the short pause keeps it readable.
     let i = 0;
@@ -826,15 +869,17 @@ function Generate({ data: given, onDone }: { data: WizardData; onDone: (id: stri
   };
 
   // The photo search may still run when the designs are ready; its line keeps spinning until then.
-  if (!proposals || auto === null) {
-    const shown = auto === null ? Math.min(done, tasks.length - 1) : done;
+  if (!proposals || auto === null || copy === null) {
+    // Each line is ticked when its own work is done; the copy and the photos may take longer than the rest.
+    const finished = tasks.map((_, i) => (i === 0 && copy === null ? false : i === tasks.length - 1 && auto === null ? false : done > i));
+    const current = finished.indexOf(false);
     return (
       <div className="space-y-6">
         <h1 className="text-4xl font-bold">Vi designer {data.business.name}</h1>
         <ul className="space-y-3">
           {tasks.map((t, i) => (
-            <li key={t} className={`flex items-center gap-3 text-sm transition ${i <= shown ? "opacity-100" : "opacity-40"}`}>
-              {i < shown ? <Check className="h-4 w-4 text-primary" /> : i === shown ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
+            <li key={t} className={`flex items-center gap-3 text-sm transition ${finished[i] || i === current || (copy === null && i === 0) ? "opacity-100" : "opacity-40"}`}>
+              {finished[i] ? <Check className="h-4 w-4 text-primary" /> : i === current || (i === 0 && copy === null) ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <span className="h-4 w-4 rounded-full border border-border" />}
               {t}
             </li>
           ))}

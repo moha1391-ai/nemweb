@@ -352,6 +352,10 @@ export interface WizardData {
   credits?: Record<string, PhotoCredit> | undefined;
   // A named design picked in the wizard (src/lib/design/presets.ts).
   preset?: string | undefined;
+  // In their own words: what sets them apart (used for the AI-written copy).
+  difference?: string | undefined;
+  // Copy written by AI from the answers above; without it the standard copy is used.
+  texts?: SiteCopy | undefined;
   persona: Persona;
   mode: "any" | "light" | "dark";
   primary: string;
@@ -365,6 +369,43 @@ export const designInput = (d: Pick<WizardData, "business" | "persona" | "mode" 
   persona: d.persona ?? NEUTRAL_PERSONA,
   mode: d.mode ?? "any",
 });
+
+// The shape of the AI-written copy (src/server/ai.ts writes it).
+export interface SiteCopy {
+  hero: { heading: string; body: string };
+  services: SectionItem[];
+  servicesIntro: string;
+  why: { heading: string; items: SectionItem[] };
+  about: { heading: string; body: string };
+  help: { heading: string; body: string; items: SectionItem[] };
+  faq: SectionItem[];
+  cta: { heading: string; body: string };
+  seo: { title: string; description: string };
+}
+
+// Puts the AI-written copy into freshly generated sections; photos and layout stay as they are.
+function withCopy(sections: Section[], c: SiteCopy): Section[] {
+  return sections.map((s): Section => {
+    switch (s.type) {
+      case "hero":
+        return { ...s, heading: c.hero.heading, body: c.hero.body };
+      case "services":
+        return { ...s, body: c.servicesIntro || s.body, items: s.items?.map((it) => ({ ...it, text: c.services.find((x) => x.title === it.title)?.text || it.text })) };
+      case "why":
+        return c.why.items.length ? { ...s, heading: c.why.heading, items: c.why.items.map((x) => ({ ...x })) } : s;
+      case "about":
+        return { ...s, heading: c.about.heading, body: c.about.body };
+      case "help":
+        return c.help.items.length ? { ...s, heading: c.help.heading, body: c.help.body, items: c.help.items.map((x) => ({ ...x })) } : s;
+      case "faq":
+        return c.faq.length ? { ...s, items: c.faq.map((x) => ({ ...x })) } : s;
+      case "cta":
+        return { ...s, heading: c.cta.heading, body: c.cta.body };
+      default:
+        return s;
+    }
+  });
+}
 
 export function generateSections(d: WizardData, seed = d.business.name, overrides: TemplateOverrides = {}): Section[] {
   const t = templateFor(d.business.industry, overrides);
@@ -435,7 +476,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
   s.push({ id: uid(), type: "faq", heading: "Ofte stillede spørgsmål", body: "Finder du ikke svaret, er du altid velkommen til at spørge.", items: copy.faq.map((x) => ({ ...x })) });
   s.push({ id: uid(), type: "cta", heading: wantsBooking ? "Klar til at booke?" : "Skal vi tage en snak?", body: `Ring på ${b.phone || "telefon"} eller skriv til os – vi svarer inden for én hverdag.`, ctaLabel: cta });
   if (d.pages.includes("Kontakt")) s.push({ id: uid(), type: "contact", heading: "Kontakt", body: `${b.name} · ${loc}` });
-  return s;
+  return d.texts ? withCopy(s, d.texts) : s;
 }
 
 // Three designs that fit the customer and differ from each other and from the
@@ -462,8 +503,8 @@ export function buildSite(d: WizardData, design?: Design, overrides: TemplateOve
     photoSlots: 1,
     credits: { ...Object.fromEntries((t.photos ?? []).map((p) => [p.url, p.credit])), ...d.credits },
     seo: {
-      title: `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
-      description: (d.business.description || t.tagline).slice(0, 155),
+      title: d.texts?.seo.title || `${d.business.name} | ${INDUSTRIES.find((i) => i.id === d.business.industry)?.label ?? ""} i ${d.business.location || "Danmark"}`,
+      description: (d.texts?.seo.description || d.business.description || t.tagline).slice(0, 155),
       slug: slugify(d.business.name),
     },
     status: "draft",

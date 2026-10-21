@@ -1,7 +1,7 @@
 // Server functions for the customer portal. Each handler checks the session itself
 // (requireCustomer) and only reads or writes the logged-in customer's own data.
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -9,6 +9,7 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { saveImage } from "@/server/media";
+import { aiEnabled, writeSiteTexts } from "@/server/ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
@@ -23,6 +24,46 @@ const actor = (s: Awaited<ReturnType<typeof requireCustomer>>) =>
   s.impersonator
     ? { actorId: s.impersonator.id, actorRole: "superadmin" as const, impersonatedUserId: s.user.id }
     : { actorId: s.user.id, actorRole: "customer" as const };
+
+/* ---------- AI copy ---------- */
+
+export const AI_TEXTS_PER_HOUR = 8;
+const text = (n: number) => z.string().trim().max(n);
+export const portalWriteSiteTexts = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      name: text(120).min(1),
+      trade: text(120),
+      location: text(200),
+      description: text(1500),
+      difference: text(800),
+      audience: text(300),
+      services: z.array(z.object({ title: text(120), text: text(400) })).max(12),
+      visit: z.enum(["address", "comes-out"]),
+      address: text(200),
+      hours: text(300),
+      cta: z.enum(["contact", "booking", "quote"]),
+      ownerFirstName: text(60),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
+    // Each call costs money: a few per hour per customer is plenty for "Tre nye forslag".
+    const db = await getDb();
+    const [recent] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "ai.site_texts"), eq(schema.auditLog.actorId, session.user.id), gt(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
+    if ((recent?.n ?? 0) >= AI_TEXTS_PER_HOUR) return { ok: false as const, error: "Du har fået skrevet mange tekster den seneste time. Prøv igen lidt senere." };
+    await audit({ actorId: session.user.id, actorRole: "customer", action: "ai.site_texts" });
+    try {
+      return { ok: true as const, texts: await writeSiteTexts(data) };
+    } catch (e) {
+      console.error("[ai] teksterne kunne ikke skrives:", e instanceof Error ? e.message : e);
+      return { ok: false as const, error: "Teksterne kunne ikke skrives lige nu." };
+    }
+  });
 
 // Second half of "log ind som kunde": turns the one-minute link from the admin into a
 // portal session on the portal's own host.

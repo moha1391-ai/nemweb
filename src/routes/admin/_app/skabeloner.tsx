@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminGetSettings, adminTestStock, adminUpdateSetting } from "@/functions/admin";
+import { adminGetSettings, adminTestAi, adminTestStock, adminUpdateSetting } from "@/functions/admin";
 import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker } from "@/components/stock-picker";
 import { TEMPLATES, type TemplateOverrides } from "@/lib/site";
@@ -61,7 +61,10 @@ function TemplatesAdmin() {
         }
       />
       {error && <div className="mb-4"><FormError>{error}</FormError></div>}
-      <StockCheck />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <StockCheck />
+        <AiCheck />
+      </div>
       <Panel title="Sektioner og designvarianter" className="mb-4">
         <div className="grid gap-4 p-4 text-[14px] md:grid-cols-3">
           <div><div className="mb-1 font-medium">Sektioner</div><p className="text-muted-foreground">{SECTION_LABELS.join(", ")}</p></div>
@@ -126,6 +129,24 @@ function StockCheck() {
           )}
         </div>
         <Button size="sm" variant="outline" onClick={run} disabled={busy}>{busy ? "Tester…" : "Test fotobanken"}</Button>
+      </div>
+    </Panel>
+  );
+}
+
+function AiCheck() {
+  const [res, setRes] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setRes(await adminTestAi().catch(() => ({ ok: false, message: "Testen kunne ikke køres." })));
+    setBusy(false);
+  };
+  return (
+    <Panel title="AI-tekster (Claude)" className="mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 p-4 text-[14px]">
+        <p className={`min-w-0 flex-1 ${!res ? "text-muted-foreground" : res.ok ? "font-semibold text-emerald-700" : "font-semibold text-destructive"}`}>{res ? res.message : "Test om serveren kan skrive tekster med Claude. Koster under en øre."}</p>
+        <Button size="sm" variant="outline" onClick={run} disabled={busy}>{busy ? "Tester…" : "Test AI"}</Button>
       </div>
     </Panel>
   );

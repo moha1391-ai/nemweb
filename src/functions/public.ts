@@ -9,6 +9,7 @@ import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
 import { STOCK_QUERIES, searchStock, stockEnabled, trackDownload } from "@/server/stock";
 import { anonymizeIp } from "@/server/consent";
+import { aiEnabled } from "@/server/ai";
 
 export const getPublicConfig = createServerFn({ method: "GET" }).handler(async () => {
   const s = await getAllSettings();
@@ -18,6 +19,7 @@ export const getPublicConfig = createServerFn({ method: "GET" }).handler(async (
     features: { signup: s["features.signup"], reviews: s["features.reviews"] },
     cookiePolicyVersion: s["cookies.policyVersion"],
     stockPhotos: stockEnabled(),
+    aiTexts: aiEnabled(),
   };
 });
 
