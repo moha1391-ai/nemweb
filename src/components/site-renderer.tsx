@@ -395,9 +395,9 @@ function Eyebrow({ children, rule, light }: { children: ReactNode; rule?: boolea
 }
 
 // The customer's own photo when there is one, otherwise graphics generated in the site's style.
-function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties }) {
-  const src = s.image || artDataUri(ctx.t.art, ctx.t, `${ctx.t.seed}|${s.type}|${slot}`, w, h);
-  return <img src={src} alt={s.image ? s.heading : ""} loading="lazy" className={`w-full object-cover ${className}`} style={{ aspectRatio: `${w}/${h}`, borderRadius: "var(--s-radius)", ...style }} />;
+function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style, image = s.image }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties; image?: string | undefined }) {
+  const src = image || artDataUri(ctx.t.art, ctx.t, `${ctx.t.seed}|${s.type}|${slot}`, w, h);
+  return <img src={src} alt={image ? s.heading : ""} loading="lazy" className={`w-full object-cover ${className}`} style={{ aspectRatio: `${w}/${h}`, borderRadius: "var(--s-radius)", ...style }} />;
 }
 
 function Heading({ ctx, s, eyebrow }: { ctx: Ctx; s: Section; eyebrow?: string }) {
@@ -671,7 +671,11 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           </div>
         </section>
       );
-    case "collage":
+    case "collage": {
+      // Three different photos: the hero's own, then the gallery's and "Om os"; generated art fills any gap.
+      const others = [...site.sections.filter((x) => x.type === "gallery").flatMap((x) => x.images ?? []), ...site.sections.filter((x) => x.type === "about").map((x) => x.image)];
+      const extra = [...new Set(others.filter((x) => x && x !== s.image))];
+      const pic = (i: number) => extra[i - 1] ?? "";
       return (
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-2`}>
           <div>
@@ -682,11 +686,12 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           </div>
           <div className="relative aspect-square">
             <Visual ctx={ctx} s={s} slot={0} w={600} h={700} className="absolute left-0 top-[6%] !w-[62%] -rotate-3 shadow-2xl" />
-            <Visual ctx={ctx} s={s} slot={1} w={600} h={600} className="absolute right-0 top-0 !w-[48%] rotate-[5deg] shadow-2xl" />
-            <Visual ctx={ctx} s={s} slot={2} w={700} h={520} className="absolute bottom-0 right-[10%] !w-[52%] -rotate-2 shadow-2xl" />
+            <Visual ctx={ctx} s={s} slot={1} image={pic(1)} w={600} h={600} className="absolute right-0 top-0 !w-[48%] rotate-[5deg] shadow-2xl" />
+            <Visual ctx={ctx} s={s} slot={2} image={pic(2)} w={700} h={520} className="absolute bottom-0 right-[10%] !w-[52%] -rotate-2 shadow-2xl" />
           </div>
         </section>
       );
+    }
     default:
       return (
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
