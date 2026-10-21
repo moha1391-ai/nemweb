@@ -807,12 +807,12 @@ function copyBrief(d: WizardData, owner: string) {
     ownerFirstName: owner.trim().split(/\s+/)[0] ?? "",
   };
 }
-const AI_WAIT_MS = 75_000;
+const AI_WAIT_MS = 120_000;
 
 function Generate({ data: given, owner, onDone }: { data: WizardData; owner: string; onDone: (id: string, saved: boolean) => void }) {
   const { templateOverrides, stockPhotos, aiTexts } = Route.useLoaderData();
   const needsPhotos = stockPhotos && !given.images?.length && !templateFor(given.business.industry, templateOverrides).photos?.length;
-  const tasks = [aiTexts ? "Skriver jeres tekster (tager typisk under et minut)" : "Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
+  const tasks = [aiTexts ? "Skriver jeres tekster og undersider (tager typisk et minut)" : "Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
   const [proposals, setProposals] = useState<Candidate[] | null>(null);

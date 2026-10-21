@@ -9,10 +9,12 @@ export const aiEnabled = () => !!env("ANTHROPIC_API_KEY")?.trim();
 export const AI_MODEL = "claude-opus-5-5";
 
 const item = z.object({ title: z.string(), text: z.string() });
+// A service with the texts for its own page.
+const service = z.object({ title: z.string(), text: z.string(), intro: z.string(), points: z.array(z.string()), details: z.string(), faq: z.array(item) });
 export const SiteTextsSchema = z.object({
   hero: z.object({ heading: z.string(), body: z.string() }),
   // Same titles and order as the services we were given; only the descriptions are written.
-  services: z.array(item),
+  services: z.array(service),
   servicesIntro: z.string(),
   why: z.object({ heading: z.string(), items: z.array(item) }),
   about: z.object({ heading: z.string(), body: z.string() }),
@@ -46,7 +48,7 @@ Brug kun det, virksomheden har fortalt i briefen, og det, der almindeligvis gæl
 - Nævn kun ydelser, der står i briefen.
 - Brug byen/området fra briefen, så siden kan findes lokalt, men gentag det ikke i hver sætning.
 
-Længder: overskrifter 3–8 ord. Topsektionens tekst 1–2 sætninger. Ydelsesbeskrivelser 1–2 sætninger hver. "Derfor os": præcis 3 punkter med en titel på 2–4 ord og én sætning. "Om os": 3–5 sætninger. "Brug for hjælp": en overskrift formet som et spørgsmål, én sætning og præcis 3 typiske situationer (titel og én sætning). Spørgsmål og svar: 4–5 spørgsmål, som kunder i faget typisk stiller, med korte svar; svar på pris med at det afhænger af opgaven, og at man kan få et tilbud. Afslutning: en kort overskrift og én sætning, der opfordrer til at tage kontakt. SEO-titel højst 60 tegn med fag og by; SEO-beskrivelse højst 155 tegn.`;
+Længder: overskrifter 3–8 ord. Topsektionens tekst 1–2 sætninger. Ydelsesbeskrivelser 1–2 sætninger hver. Hver ydelse har også sin egen underside: en indledning på 1–2 sætninger, 3–4 korte punkter om, hvad kunden får (2–5 ord hver), en uddybende tekst på 4–6 sætninger om, hvordan det foregår, og 2–3 spørgsmål og svar om netop den ydelse. "Derfor os": præcis 3 punkter med en titel på 2–4 ord og én sætning. "Om os": 3–5 sætninger. "Brug for hjælp": en overskrift formet som et spørgsmål, én sætning og præcis 3 typiske situationer (titel og én sætning). Spørgsmål og svar: 4–5 spørgsmål, som kunder i faget typisk stiller, med korte svar; svar på pris med at det afhænger af opgaven, og at man kan få et tilbud. Afslutning: en kort overskrift og én sætning, der opfordrer til at tage kontakt. SEO-titel højst 60 tegn med fag og by; SEO-beskrivelse højst 155 tegn.`;
 
 function briefText(b: CopyBrief): string {
   const lines = [
@@ -66,7 +68,7 @@ function briefText(b: CopyBrief): string {
 }
 
 let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic({ apiKey: env("ANTHROPIC_API_KEY")!.trim(), timeout: 90_000, maxRetries: 1 }));
+const anthropic = () => (client ??= new Anthropic({ apiKey: env("ANTHROPIC_API_KEY")!.trim(), timeout: 150_000, maxRetries: 1 }));
 
 export async function writeSiteTexts(brief: CopyBrief): Promise<SiteTexts> {
   const response = await anthropic().beta.messages.parse({
@@ -93,7 +95,10 @@ export function sanitize(t: SiteTexts, brief: CopyBrief): SiteTexts {
   const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
   return {
     ...t,
-    services: brief.services.map((s, i) => ({ title: s.title, text: t.services.find((x) => x.title === s.title)?.text ?? t.services[i]?.text ?? s.text })),
+    services: brief.services.map((s, i) => {
+      const w = t.services.find((x) => x.title === s.title) ?? t.services[i];
+      return { title: s.title, text: w?.text || s.text, intro: w?.intro ?? "", points: (w?.points ?? []).slice(0, 4), details: w?.details ?? "", faq: (w?.faq ?? []).slice(0, 3) };
+    }),
     why: { ...t.why, items: t.why.items.slice(0, 3) },
     help: { ...t.help, items: t.help.items.slice(0, 3) },
     faq: t.faq.slice(0, 6),

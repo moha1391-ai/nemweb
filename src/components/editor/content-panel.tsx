@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { GalleryPicker, ImagePicker, type UploadImage } from "@/components/image-picker";
-import { safeUrl, type Review, type Section, type SectionType, type Site } from "@/lib/site";
+import { safeUrl, serviceSlug, type Review, type Section, type SectionType, type Site } from "@/lib/site";
 import { HERO_LABELS, REVIEWS_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
 import { HERO_THUMBS, REVIEWS_THUMBS, SERVICES_THUMBS, ThumbPicker } from "./layout-thumbs";
 
@@ -91,11 +91,12 @@ interface EditorProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onRewrite: () => void;
+  onOpenPage?: ((slug: string) => void) | undefined;
   rewriting?: boolean;
   onOpenSettings: () => void;
 }
 
-export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, rewriting, onOpenSettings }: EditorProps) {
+export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, rewriting, onOpenPage, onOpenSettings }: EditorProps) {
   const info = SECTION_INFO[section.type];
   const pageTitle = SECTION_PAGE[section.type];
   const page = pageTitle ? site.pages.find((p) => p.title === pageTitle) : undefined;
@@ -166,6 +167,18 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
                 <Input value={it.title} placeholder={isReviews ? "Navn" : section.type === "faq" ? "Spørgsmål" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
                 <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : section.type === "faq" ? "Svar" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
                 {itemImages && <ImagePicker value={it.image ?? ""} photo onChange={(image) => patch({ items: items.map((x, j) => (j === i ? { ...x, image } : x)) })} upload={upload} />}
+                {section.type === "services" && (
+                  // Each service has its own page; its texts are edited here.
+                  <details className="rounded-lg bg-secondary/60 px-3 py-2 text-sm">
+                    <summary className="cursor-pointer font-semibold">Underside</summary>
+                    <div className="mt-2 space-y-2">
+                      <Textarea rows={2} value={it.intro ?? ""} placeholder="Indledning øverst på undersiden" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, intro: e.target.value } : x)) })} />
+                      <Textarea rows={3} value={(it.points ?? []).join("\n")} placeholder="Det får du (én pr. linje)" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, points: e.target.value.split("\n") } : x)) })} />
+                      <Textarea rows={4} value={it.details ?? ""} placeholder="Mere om ydelsen" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, details: e.target.value } : x)) })} />
+                      {onOpenPage && <Button size="sm" variant="outline" onClick={() => onOpenPage(serviceSlug(it.title))}>Vis undersiden</Button>}
+                    </div>
+                  </details>
+                )}
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={() => patch({ items: [...items, isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" }] })}><Plus className="h-3.5 w-3.5" /> {isReviews ? "Tilføj anmeldelse" : "Tilføj punkt"}</Button>

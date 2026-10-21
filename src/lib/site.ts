@@ -33,6 +33,11 @@ export interface SectionItem {
   text: string;
   // Ydelser shown side by side with a photo (zigzag): each item's own photo.
   image?: string | undefined;
+  // Ydelser: the service's own page (/site/<slug>/<service>).
+  intro?: string | undefined;
+  points?: string[] | undefined;
+  details?: string | undefined;
+  faq?: SectionItem[] | undefined;
 }
 
 export interface Section {
@@ -373,7 +378,7 @@ export const designInput = (d: Pick<WizardData, "business" | "persona" | "mode" 
 // The shape of the AI-written copy (src/server/ai.ts writes it).
 export interface SiteCopy {
   hero: { heading: string; body: string };
-  services: SectionItem[];
+  services: (SectionItem & { intro: string; points: string[]; details: string; faq: SectionItem[] })[];
   servicesIntro: string;
   why: { heading: string; items: SectionItem[] };
   about: { heading: string; body: string };
@@ -390,7 +395,14 @@ function withCopy(sections: Section[], c: SiteCopy): Section[] {
       case "hero":
         return { ...s, heading: c.hero.heading, body: c.hero.body };
       case "services":
-        return { ...s, body: c.servicesIntro || s.body, items: s.items?.map((it) => ({ ...it, text: c.services.find((x) => x.title === it.title)?.text || it.text })) };
+        return {
+          ...s,
+          body: c.servicesIntro || s.body,
+          items: s.items?.map((it) => {
+            const w = c.services.find((x) => x.title === it.title);
+            return w ? { ...it, text: w.text || it.text, intro: w.intro, points: w.points, details: w.details, faq: w.faq } : it;
+          }),
+        };
       case "why":
         return c.why.items.length ? { ...s, heading: c.why.heading, items: c.why.items.map((x) => ({ ...x })) } : s;
       case "about":
@@ -594,6 +606,42 @@ export function fixPhotoSlots(site: Site): Site {
     return x;
   });
   return { ...site, sections, photoSlots: 1 };
+}
+
+/* ---------- Service pages ---------- */
+
+export const serviceSlug = (title: string) => slugify(title);
+
+export function findService(site: Site, slug: string): SectionItem | undefined {
+  return site.sections.find((s) => s.type === "services")?.items?.find((it) => serviceSlug(it.title) === slug);
+}
+
+/*
+ * A service's own page, built from the same sections as the front page so it has the same
+ * look: top with the service, what you get, more about it, other services, questions,
+ * a closing call to action and contact. Never stored; made when shown.
+ */
+export function servicePageSections(site: Site, item: SectionItem): Section[] {
+  const of = (t: SectionType) => site.sections.find((s) => s.type === t);
+  const b = site.business;
+  const hero = of("hero");
+  const about = of("about");
+  const services = of("services");
+  const others = (services?.items ?? []).filter((it) => it.title !== item.title);
+  const faq = item.faq?.length ? item.faq : (of("faq")?.items ?? []);
+  const out: Section[] = [
+    { id: `svc-hero`, type: "hero", heading: item.title, body: item.intro || item.text, image: item.image || hero?.image || "", images: hero?.images ?? [], ctaLabel: hero?.ctaLabel ?? "Kontakt os" },
+  ];
+  const points = (item.points ?? []).map((p) => p.trim()).filter(Boolean);
+  if (points.length) out.push({ id: "svc-points", type: "why", heading: "Det får du", body: "", items: points.map((p) => ({ title: p, text: "" })) });
+  out.push({ id: "svc-details", type: "about", heading: `Om ${item.title.toLowerCase()}`, body: item.details || `${item.text} Hos ${b.name} tager vi udgangspunkt i det, du har brug for. Kontakt os, så hører du mere.`, image: about?.image || "" });
+  if (others.length) out.push({ id: "svc-others", type: "services", heading: "Andre ydelser", body: `Det hjælper ${b.name} også med.`, image: services?.image ?? "", items: others.map((x) => ({ ...x })) });
+  if (faq.length) out.push({ id: "svc-faq", type: "faq", heading: `Spørgsmål om ${item.title.toLowerCase()}`, body: "Finder du ikke svaret, er du altid velkommen til at spørge.", items: faq.map((x) => ({ ...x })) });
+  const cta = of("cta");
+  if (cta) out.push({ ...cta, id: "svc-cta" });
+  const contact = of("contact");
+  if (contact) out.push({ ...contact, id: "svc-contact" });
+  return out;
 }
 
 // Content the customer still has to supply before the site should go live.

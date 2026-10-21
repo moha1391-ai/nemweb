@@ -44,6 +44,7 @@ function PublicSite() {
     <>
       <SiteRenderer
         site={site}
+        basePath={`/site/${site.seo.slug}`}
         reviews={reviews}
         onContact={(m) => sendContactMessage({ data: { siteId: site.id, ...m } })}
         footerExtra={<button type="button" className="opacity-60 underline hover:opacity-100" onClick={openCookieSettings}>Cookieindstillinger</button>}

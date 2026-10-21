@@ -11,7 +11,11 @@ const brief: CopyBrief = {
 };
 const texts: SiteTexts = {
   hero: { heading: "Parterapi og hjælp ved stress", body: "Samtaler i rolige rammer." },
-  services: [{ title: "Samtaler ved stress", text: "Ro og overblik." }, { title: "Parterapi", text: "Redskaber til dialog." }, { title: "Opfundet ydelse", text: "Skal væk." }],
+  services: [
+    { title: "Samtaler ved stress", text: "Ro og overblik.", intro: "Når stress fylder.", points: ["Ro", "Overblik", "Redskaber", "Dit tempo", "For mange"], details: "Forløbet tilpasses dig.", faq: [{ title: "Hvor længe?", text: "Det aftaler vi." }] },
+    { title: "Parterapi", text: "Redskaber til dialog.", intro: "For par.", points: ["Dialog"], details: "Sammen.", faq: [] },
+    { title: "Opfundet ydelse", text: "Skal væk.", intro: "", points: [], details: "", faq: [] },
+  ],
   servicesIntro: "Det får du i samtalerne.",
   why: { heading: "Derfor vælger kunderne os", items: [1, 2, 3, 4].map((i) => ({ title: `Punkt ${i}`, text: "Tekst." })) },
   about: { heading: "Om MH psych", body: "Vi tager udgangspunkt i jeres situation." },
@@ -30,6 +34,7 @@ describe("AI-written copy", () => {
     const t = sanitize(texts, brief);
     expect(t.services.map((s) => s.title)).toEqual(["Parterapi", "Samtaler ved stress"]);
     expect(t.services[0]!.text).toBe("Redskaber til dialog.");
+    expect(t.services[1]!.points).toHaveLength(4);
     expect(t.why.items).toHaveLength(3);
     expect(t.seo.title.length).toBeLessThanOrEqual(60);
     expect(t.seo.description.length).toBeLessThanOrEqual(155);
@@ -45,6 +50,7 @@ describe("AI-written copy", () => {
     const sec = (t: string) => site.sections.find((s) => s.type === t)!;
     expect(sec("hero")).toMatchObject({ heading: "Parterapi og hjælp ved stress", image: "https://images.unsplash.com/photo-a" });
     expect(sec("services").items!.map((i) => i.text)).toEqual(["Redskaber til dialog.", "Ro og overblik."]);
+    expect(sec("services").items![1]).toMatchObject({ intro: "Når stress fylder.", details: "Forløbet tilpasses dig." });
     expect(sec("why").items).toHaveLength(3);
     expect(sec("faq").items![0]!.title).toBe("Hvad koster det?");
     expect(site.seo.title).toMatch(/^Psykolog i Hovedstaden/);

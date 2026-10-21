@@ -45,6 +45,7 @@ import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/a
 import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/henvendelser'
 import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
 import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
+import { Route as SiteSlugServiceRouteImport } from './routes/site.$slug_.$service'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
 import { Route as AdminAppKunderIdRouteImport } from './routes/admin/_app/kunder/$id'
 import { Route as PortalAppSitesSiteIdRouteImport } from './routes/portal/_app/sites/$siteId'
@@ -227,6 +228,11 @@ const PortalAppTilkoebRoute = PortalAppTilkoebRouteImport.update({
   path: '/tilkoeb',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const SiteSlugServiceRoute = SiteSlugServiceRouteImport.update({
+  id: '/site/$slug_/$service',
+  path: '/site/$slug/$service',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAppKunderIndexRoute = AdminAppKunderIndexRouteImport.update({
   id: '/kunder/',
   path: '/kunder/',
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
+  '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/': typeof AdminAppIndexRoute
   '/portal/': typeof PortalAppIndexRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
@@ -315,6 +322,7 @@ export interface FileRoutesByTo {
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/profil': typeof PortalAppProfilRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
+  '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
   '/admin/kunder': typeof AdminAppKunderIndexRoute
@@ -355,6 +363,7 @@ export interface FileRoutesById {
   '/portal/_app/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/_app/profil': typeof PortalAppProfilRoute
   '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
+  '/site/$slug_/$service': typeof SiteSlugServiceRoute
   '/admin/_app/': typeof AdminAppIndexRoute
   '/portal/_app/': typeof PortalAppIndexRoute
   '/admin/_app/kunder/$id': typeof AdminAppKunderIdRoute
@@ -396,6 +405,7 @@ export interface FileRouteTypes {
     | '/portal/henvendelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
+    | '/site/$slug/$service'
     | '/admin/'
     | '/portal/'
     | '/admin/kunder/$id'
@@ -435,6 +445,7 @@ export interface FileRouteTypes {
     | '/portal/henvendelser'
     | '/portal/profil'
     | '/portal/tilkoeb'
+    | '/site/$slug/$service'
     | '/admin/kunder/$id'
     | '/portal/sites/$siteId'
     | '/admin/kunder'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '/portal/_app/henvendelser'
     | '/portal/_app/profil'
     | '/portal/_app/tilkoeb'
+    | '/site/$slug_/$service'
     | '/admin/_app/'
     | '/portal/_app/'
     | '/admin/_app/kunder/$id'
@@ -494,6 +506,7 @@ export interface RootRouteChildren {
   VilkaarRoute: typeof VilkaarRoute
   EditorSiteIdRoute: typeof EditorSiteIdRoute
   SiteSlugRoute: typeof SiteSlugRoute
+  SiteSlugServiceRoute: typeof SiteSlugServiceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -750,6 +763,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppTilkoebRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/site/$slug_/$service': {
+      id: '/site/$slug_/$service'
+      path: '/site/$slug/$service'
+      fullPath: '/site/$slug/$service'
+      preLoaderRoute: typeof SiteSlugServiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/_app/kunder/': {
       id: '/admin/_app/kunder/'
       path: '/kunder'
@@ -881,6 +901,7 @@ const rootRouteChildren: RootRouteChildren = {
   VilkaarRoute: VilkaarRoute,
   EditorSiteIdRoute: EditorSiteIdRoute,
   SiteSlugRoute: SiteSlugRoute,
+  SiteSlugServiceRoute: SiteSlugServiceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
-import { type Review, applyInstruction, designInput, fixPhotoSlots, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { type Review, applyInstruction, designInput, findService, fixPhotoSlots, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -171,6 +171,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, b
     setSel(ns.id);
   };
   const [rewriting, setRewriting] = useState(false);
+  // A service's own page shown in the canvas (its slug), or the front page.
+  const [servicePage, setServicePage] = useState<string | null>(null);
   const rewrite = async (id: string) => {
     const cur = site.sections.find((x) => x.id === id);
     if (!cur) return;
@@ -225,6 +227,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, b
             onDuplicate={() => duplicate(section.id)}
             onDelete={() => remove(section.id)}
             onRewrite={() => void rewrite(section.id)}
+            onOpenPage={(slug) => setServicePage(slug)}
             rewriting={rewriting}
             onOpenSettings={() => setTab("settings")}
           />
@@ -292,8 +295,19 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, others, b
 
         {/* The page, at the chosen device width. */}
         <main className="min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6 lg:pb-6" onClick={(e) => { if (e.target === e.currentTarget) setSel(undefined); }}>
+          {servicePage && (
+            <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm shadow-card">
+              <span>Du ser undersiden for <strong>{findService(site, servicePage)?.title}</strong>. Teksterne retter du under Ydelser.</span>
+              <Button size="sm" variant="outline" onClick={() => setServicePage(null)}>Tilbage til forsiden</Button>
+            </div>
+          )}
           <ScaledCanvas width={DEVICES[device].width}>
-            <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} compact={device === "mobile"} sectionTools={tools} />
+            {servicePage && findService(site, servicePage) ? (
+              // A service page is made from the services section, so a click there opens it.
+              <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => { const id = site.sections.find((x) => x.type === "services")?.id; if (id) select(id); }} compact={device === "mobile"} />
+            ) : (
+              <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={setServicePage} compact={device === "mobile"} sectionTools={tools} />
+            )}
           </ScaledCanvas>
         </main>
       </div>

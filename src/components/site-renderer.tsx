@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
-import { fixPhotoSlots, hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
@@ -26,6 +26,8 @@ interface Ctx {
   center: boolean;
   reviews: Review[];
   onContact?: ContactHandler | undefined;
+  // Where a service's own page is: a link on the live site, or the editor opening it.
+  serviceLink?: ((title: string) => { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined }) | undefined;
 }
 
 export type ContactHandler = (m: { name: string; contact: string; message: string; website: string; elapsedMs: number }) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -53,7 +55,16 @@ export function SiteRenderer({
   footerExtra,
   onContact,
   sectionTools,
+  page,
+  basePath,
+  onOpenPage,
 }: {
+  // A service's own page (its slug) instead of the front page.
+  page?: string | undefined;
+  // Live site: where the front page is (e.g. /site/salon-lyng), for links between pages.
+  basePath?: string | undefined;
+  // Editor: open a service's page (or the front page with null).
+  onOpenPage?: ((slug: string | null) => void) | undefined;
   // Editor only: buttons shown on the selected section (move, copy, delete).
   sectionTools?: ((s: Section, index: number) => ReactNode) | undefined;
   // Public site only: sends the contact form. Without it the form is a preview.
@@ -68,6 +79,9 @@ export function SiteRenderer({
   compact?: boolean | undefined;
 }) {
   site = fixPhotoSlots(site);
+  const service = page ? findService(site, page) : undefined;
+  // On a service page, the page's own sections; everything else (menu, footer) stays the site's.
+  const shown: Site = service ? { ...site, sections: servicePageSections(site, service) } : site;
   const t = site.theme;
   const font = FONTS[t.font];
   const ctx: Ctx = {
@@ -76,6 +90,11 @@ export function SiteRenderer({
     compact: !!compact,
     editing: !!onSelect,
     onContact,
+    serviceLink: basePath
+      ? (title) => ({ href: `${basePath}/${serviceSlug(title)}` })
+      : onOpenPage
+        ? (title) => ({ onClick: (e) => { e.preventDefault(); e.stopPropagation(); onOpenPage(serviceSlug(title)); } })
+        : undefined,
     reviews: reviews ?? reviewsFromItems(site.sections.find((x) => x.type === "testimonials")),
     center: t.align === "center",
     pad: compact
@@ -104,7 +123,9 @@ export function SiteRenderer({
     hyphens: "auto",
     overflowWrap: "break-word",
   } as CSSProperties;
-  const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
+  const sections = shown.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
+  // Menu links on a service page lead back to the front page's sections.
+  const home = service ? (basePath ?? (onOpenPage ? "" : undefined)) : undefined;
   // Arms the scroll reveal: what is already in view is shown at once, the rest as it arrives.
   const root = useRef<HTMLDivElement>(null);
   const animate = !ctx.editing && !ctx.compact;
@@ -125,7 +146,7 @@ export function SiteRenderer({
   }, [animate, sections.length]);
   // Menu items that have a section to jump to (Blog has none yet).
   const nav = site.pages
-    .filter((p) => p.enabled && PAGE_SECTION[p.title] && sections.some((s) => s.type === PAGE_SECTION[p.title]))
+    .filter((p) => p.enabled && PAGE_SECTION[p.title] && site.sections.some((s) => s.type === PAGE_SECTION[p.title] && (ctx.editing || !isEmptyPublic(s, ctx))))
     .map((p) => ({ id: p.id, title: p.title, target: `s-${PAGE_SECTION[p.title]}` }));
 
   return (
@@ -136,7 +157,16 @@ export function SiteRenderer({
       <Suspense fallback={null}>
         <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
       </Suspense>
-      <SiteHeader site={site} nav={nav} links={actions(ctx)} />
+      <SiteHeader site={site} nav={nav} links={actions(ctx)} home={home} onHome={service && onOpenPage ? () => onOpenPage(null) : undefined} />
+      {service && (
+        <nav aria-label="Brødkrumme" className="px-6 pt-6 text-[14px] @3xl:px-14">
+          <a href={basePath} onClick={onOpenPage ? (e) => { e.preventDefault(); onOpenPage(null); } : undefined} className="opacity-60 hover:opacity-100">Forside</a>
+          <span className="mx-2 opacity-40">/</span>
+          <a href={basePath ? `${basePath}#s-services` : undefined} onClick={onOpenPage ? (e) => { e.preventDefault(); onOpenPage(null); } : undefined} className="opacity-60 hover:opacity-100">Ydelser</a>
+          <span className="mx-2 opacity-40">/</span>
+          <span className="font-semibold" style={{ color: "var(--s-primary)" }}>{service.title}</span>
+        </nav>
+      )}
       {sections.map((s, i) => (
         <div
           key={s.id}
@@ -341,13 +371,18 @@ function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
   e.currentTarget.closest(".site-root")?.querySelector(`#${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions> }) {
+function SiteHeader({ site, nav, links, home, onHome }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions>; home?: string | undefined; onHome?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
   const line = "color-mix(in srgb, var(--s-fg) 8%, transparent)";
   const layout = site.theme.navLayout ?? "bar";
   const b = site.business;
   const linkCls = "hover:opacity-100";
-  const links_ = (items: NavItem[], cls = "") => items.map((p) => <a key={p.id} href={`#${p.target}`} onClick={(e) => jump(e, p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>);
+  // On the front page a menu item scrolls to its section; on a service page it goes back to it.
+  const go = (target: string) =>
+    home === undefined
+      ? { href: `#${target}`, onClick: (e: MouseEvent<HTMLAnchorElement>) => jump(e, target) }
+      : { href: home ? `${home}#${target}` : undefined, onClick: onHome ? (e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); onHome(); } : undefined };
+  const links_ = (items: NavItem[], cls = "") => items.map((p) => <a key={p.id} {...go(p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>);
   const call = <span className="hidden @md:inline-flex"><Btn small href={b.phone ? links.phone : links.main}>{b.phone ? <><Phone className="h-3.5 w-3.5" />{b.phone}</> : "Kontakt"}</Btn></span>;
   const burger = nav.length > 0 && (
     <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
@@ -357,7 +392,7 @@ function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: R
   const drawer = open && (
     <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
       {nav.map((p) => (
-        <a key={p.id} href={`#${p.target}`} onClick={(e) => { jump(e, p.target); setOpen(false); }} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
+        <a key={p.id} {...go(p.target)} onClickCapture={() => setOpen(false)} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
       ))}
       {b.phone && (
         <a href={links.phone ?? "#"} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
@@ -804,7 +839,7 @@ function Why({ s, ctx }: { s: Section; ctx: Ctx }) {
   const items = s.items ?? [];
   return (
     <section className={ctx.pad}>
-      <Heading ctx={ctx} s={s} eyebrow="Derfor os" />
+      <Heading ctx={ctx} s={s} eyebrow={s.id === "svc-points" ? "Ydelsen" : "Derfor os"} />
       <div className="mt-12 grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}>
         {items.map((it, i) => (
           // The first reason stands out in the brand colour; the rest are calm cards.
@@ -1059,6 +1094,17 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
   }
 }
 
+// "Læs mere" into a service's own page (live site), or opening it in the editor.
+function MoreLink({ ctx, title, light }: { ctx: Ctx; title: string; light?: boolean }) {
+  const link = ctx.serviceLink?.(title);
+  if (!link) return null;
+  return (
+    <a {...link} className="group mt-5 inline-flex items-center gap-1.5 text-[14px] font-semibold hover:underline" style={{ color: light ? "currentColor" : "var(--s-primary)" }}>
+      Læs mere <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+    </a>
+  );
+}
+
 function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
   const { pad, t } = ctx;
   const items = s.items ?? [];
@@ -1077,6 +1123,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
                 <div>
                   <h3 className="s-head text-2xl @3xl:text-3xl">{it.title}</h3>
                   <p className="mt-2 opacity-70">{it.text}</p>
+                  <MoreLink ctx={ctx} title={it.title} />
                 </div>
               </li>
             ))}
@@ -1097,6 +1144,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
                 <Eyebrow>{num(i)}</Eyebrow>
                 <h3 className="s-head text-3xl @3xl:text-5xl">{it.title}</h3>
                 <p className="mt-4 text-lg opacity-75">{it.text}</p>
+                <MoreLink ctx={ctx} title={it.title} />
               </div>
             </article>
           ))}
@@ -1115,6 +1163,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               <ServiceIcon ctx={ctx} title={it.title} inverse={i === 0} className="mb-auto" />
               <h3 className={`s-head mt-8 ${i === 0 ? "text-4xl @3xl:text-5xl" : "text-2xl"}`}>{it.title}</h3>
               <p className="mt-2 text-[15px] opacity-80">{it.text}</p>
+              <MoreLink ctx={ctx} title={it.title} light={i === 0} />
             </div>
           ))}
           <div className="hidden overflow-hidden rounded-[var(--s-radius)] @3xl:block">
@@ -1131,6 +1180,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               <ServiceIcon ctx={ctx} title={it.title} className="mb-5" />
               <h3 className="s-head text-2xl @3xl:text-3xl">{it.title}</h3>
               <p className="mt-3 opacity-75">{it.text}</p>
+              <MoreLink ctx={ctx} title={it.title} />
             </article>
           ))}
         </div>
@@ -1144,6 +1194,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               <ServiceIcon ctx={ctx} title={it.title} className="mb-8" />
               <h3 className="s-head text-2xl">{it.title}</h3>
               <p className="mt-3 text-[15px] opacity-75">{it.text}</p>
+              <MoreLink ctx={ctx} title={it.title} />
             </div>
           ))}
         </div>

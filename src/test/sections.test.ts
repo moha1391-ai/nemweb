@@ -54,3 +54,21 @@ describe("Skriv ny tekst", () => {
     }
   });
 });
+
+describe("service pages", () => {
+  it("has a page per service, made from the site's own sections", async () => {
+    const { findService, servicePageSections, serviceSlug } = await import("@/lib/site");
+    const site = buildSite({ ...data("skoenhed"), pages: ["Forside", "Galleri", "Kontakt"], images: ["https://images.unsplash.com/photo-a"] });
+    const items = site.sections.find((s) => s.type === "services")!.items!;
+    const first = { ...items[0]!, intro: "Kort intro.", points: ["Rådgivning", "", "  Skånsomme produkter "], details: "Mere tekst." };
+    const withPage = { ...site, sections: site.sections.map((s) => (s.type === "services" ? { ...s, items: [first, ...items.slice(1)] } : s)) };
+    expect(findService(withPage, serviceSlug(first.title))?.title).toBe(first.title);
+    expect(findService(withPage, "findes-ikke")).toBeUndefined();
+    const page = servicePageSections(withPage, first);
+    expect(page.map((s) => s.type)).toEqual(["hero", "why", "about", "services", "faq", "cta", "contact"]);
+    expect(page[0]).toMatchObject({ heading: first.title, body: "Kort intro.", image: "https://images.unsplash.com/photo-a" });
+    expect(page[1]!.items!.map((i) => i.title)).toEqual(["Rådgivning", "Skånsomme produkter"]);
+    // Other services link on; the page's own service is not among them.
+    expect(page[3]!.items!.some((i) => i.title === first.title)).toBe(false);
+  });
+});
