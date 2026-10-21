@@ -1,5 +1,5 @@
-import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
+import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
 import { fixPhotoSlots, hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
@@ -105,13 +105,31 @@ export function SiteRenderer({
     overflowWrap: "break-word",
   } as CSSProperties;
   const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
+  // Arms the scroll reveal: what is already in view is shown at once, the rest as it arrives.
+  const root = useRef<HTMLDivElement>(null);
+  const animate = !ctx.editing && !ctx.compact;
+  useEffect(() => {
+    const el = root.current;
+    if (!el || !animate || typeof IntersectionObserver === "undefined") return;
+    const items = [...el.querySelectorAll<HTMLElement>(".reveal")];
+    for (const it of items) if (it.getBoundingClientRect().top < window.innerHeight) it.classList.add("in");
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      },
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    for (const it of items) if (!it.classList.contains("in")) io.observe(it);
+    el.classList.add("motion");
+    return () => io.disconnect();
+  }, [animate, sections.length]);
   // Menu items that have a section to jump to (Blog has none yet).
   const nav = site.pages
     .filter((p) => p.enabled && PAGE_SECTION[p.title] && sections.some((s) => s.type === PAGE_SECTION[p.title]))
     .map((p) => ({ id: p.id, title: p.title, target: `s-${PAGE_SECTION[p.title]}` }));
 
   return (
-    <div style={vars} lang="da" className="site-root @container min-h-full">
+    <div ref={root} style={vars} lang="da" className="site-root @container min-h-full">
       {/* React hoists this into <head>; each site only loads its own font pair. Its own
           Suspense boundary: while a new font loads only this link waits, instead of the
           whole page (which made the wizard remount and lose its proposals). */}
@@ -153,6 +171,8 @@ export function SiteRenderer({
         </div>
       </footer>
       <MobileActions ctx={ctx} />
+      {/* Only on the published site: fixed buttons would float oddly inside previews and the editor. */}
+      {ctx.onContact && !ctx.editing && <CornerActions ctx={ctx} />}
     </div>
   );
 }
@@ -405,6 +425,20 @@ function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: R
   );
 }
 
+// On the live site, on larger screens: call and write, always within reach in the corner.
+function CornerActions({ ctx }: { ctx: Ctx }) {
+  const phone = ctx.site.business.phone;
+  const hasContact = ctx.site.sections.some((x) => x.type === "contact");
+  if (!phone && !hasContact) return null;
+  const btn = "grid h-14 w-14 place-items-center rounded-full shadow-xl transition hover:-translate-y-0.5";
+  return (
+    <div className="fixed bottom-6 right-6 z-30 hidden flex-col gap-3 @2xl:flex">
+      {phone && <a href={actions(ctx).phone} aria-label={`Ring ${phone}`} title={`Ring ${phone}`} className={btn} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><Phone className="h-5 w-5" /></a>}
+      {hasContact && <a href="#s-contact" onClick={(e) => jump(e, "s-contact")} aria-label="Skriv til os" title="Skriv til os" className={btn} style={{ background: "var(--s-bg)", color: "var(--s-primary)", border: "1.5px solid var(--s-primary)" }}><MessageCircle className="h-5 w-5" /></a>}
+    </div>
+  );
+}
+
 // On phones the two things a visitor wants are always one tap away.
 function MobileActions({ ctx }: { ctx: Ctx }) {
   const phone = ctx.site.business.phone;
@@ -454,7 +488,7 @@ function Btn({ children, small, variant = "solid", href }: { children: ReactNode
     outline: { border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" },
     "outline-light": { border: "1px solid rgb(255 255 255 / .6)", color: "#fff" },
   }[variant];
-  const cls = `inline-flex items-center gap-2 rounded-[var(--s-btn-radius)] font-semibold ${small ? "px-4 py-2 text-[13px]" : "px-6 py-3 text-[15px]"}`;
+  const cls = `group inline-flex items-center gap-2 rounded-[var(--s-btn-radius)] font-semibold ${small ? "px-4 py-2 text-[13px]" : "px-6 py-3 text-[15px]"}`;
   if (href) {
     const external = /^https?:/.test(href);
     return (
@@ -481,6 +515,35 @@ function Eyebrow({ children, rule, light }: { children: ReactNode; rule?: boolea
 }
 
 // The customer's own photo when there is one, otherwise graphics generated in the site's style.
+// Small cards floating on the hero photo: what they do and where, with a way into the page.
+function HeroBadges({ ctx }: { ctx: Ctx }) {
+  const b = ctx.site.business;
+  const first = ctx.site.sections.find((x) => x.type === "services")?.items?.[0];
+  const trade = b.trade || first?.title;
+  const glass: CSSProperties = { background: "color-mix(in srgb, var(--s-bg) 92%, transparent)", color: "var(--s-fg)", boxShadow: "0 18px 40px -16px rgb(0 0 0 / .35)" };
+  return (
+    <>
+      {b.location && trade && (
+        <span className="absolute right-4 top-4 hidden items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold backdrop-blur @2xl:inline-flex" style={glass}>
+          <MapPin className="h-4 w-4" style={{ color: "var(--s-primary)" }} /> {trade} i {b.location}
+        </span>
+      )}
+      {first && (
+        <a href={ctx.editing ? undefined : "#s-services"} onClick={(e) => !ctx.editing && jump(e, "s-services")} className="absolute -bottom-5 left-4 flex max-w-[80%] items-center gap-3 rounded-[min(var(--s-radius),22px)] py-3 pl-3 pr-5 backdrop-blur transition hover:-translate-y-0.5 @3xl:-left-6" style={glass}>
+          <ServiceIcon ctx={ctx} title={first.title} />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{first.title}</span>
+            <span className="flex items-center gap-1 text-[13px] opacity-70">Se ydelser <ArrowRight className="h-3.5 w-3.5" /></span>
+          </span>
+        </a>
+      )}
+    </>
+  );
+}
+
+// Scroll reveal for the i-th card in a row: each one a little after the one before.
+const rise = (ctx: Ctx, i = 0) => (ctx.editing || ctx.compact ? {} : { className: "reveal", style: { "--d": `${Math.min(i, 5) * 90}ms` } as CSSProperties });
+
 // A photo; only when the site has none at all, generated art in its own style.
 function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style, image = s.image }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties | undefined; image?: string | undefined }) {
   const src = image || artDataUri(ctx.t.art, ctx.t, `${ctx.t.seed}|${s.type}|${slot}`, w, h);
@@ -570,7 +633,7 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
           <div className="mt-12 columns-2 gap-3 @3xl:columns-4">
             {galleryImages(s).length
               ? galleryImages(s).map((src, i) => (
-                  <img key={i} src={src} alt={`${s.heading} ${i + 1}`} loading="lazy" className="mb-3 w-full break-inside-avoid object-cover" style={{ borderRadius: "var(--s-radius)" }} />
+                  <img key={i} src={src} alt={`${s.heading} ${i + 1}`} loading="lazy" className={`mb-3 w-full break-inside-avoid object-cover transition duration-500 hover:scale-[1.02] ${rise(ctx, i % 4).className ?? ""}`} style={{ borderRadius: "var(--s-radius)", ...rise(ctx, i % 4).style }} />
                 ))
               : null}
           </div>
@@ -717,7 +780,7 @@ function HeroActions({ s, ctx, light, center }: { s: Section; ctx: Ctx; light?: 
   return (
     <>
       <div className={`mt-9 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
-        {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
+        {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Btn>}
         <Btn variant={light ? "outline-light" : "outline"} href={phone ? actions(ctx).phone : ctx.editing ? undefined : "#s-services"}>{phone ? <><Phone className="h-4 w-4" />Ring {phone}</> : <>Se ydelser <ChevronRight className="h-4 w-4" /></>}</Btn>
       </div>
       {reasons.length > 0 && (
@@ -745,7 +808,7 @@ function Why({ s, ctx }: { s: Section; ctx: Ctx }) {
       <div className="mt-12 grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}>
         {items.map((it, i) => (
           // The first reason stands out in the brand colour; the rest are calm cards.
-          <article key={i} className="relative overflow-hidden rounded-[var(--s-radius)] p-8" style={i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(ctx.t)}>
+          <article key={i} className={`relative overflow-hidden rounded-[var(--s-radius)] p-8 ${rise(ctx, i).className ?? ""}`} style={{ ...(i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(ctx.t)), ...rise(ctx, i).style }}>
             <ServiceIcon ctx={ctx} title={it.title} inverse={i === 0} />
             <h3 className="s-head mt-6 text-2xl">{it.title}</h3>
             <p className="mt-2 opacity-80">{it.text}</p>
@@ -772,7 +835,7 @@ function Help({ s, ctx }: { s: Section; ctx: Ctx }) {
         </div>
         <ul className="space-y-3">
           {(s.items ?? []).map((it, i) => (
-            <li key={i} className="flex items-center gap-4 rounded-[var(--s-radius)] p-5" style={{ background: "color-mix(in srgb, currentColor 9%, transparent)" }}>
+            <li key={i} className={`flex items-center gap-4 rounded-[var(--s-radius)] p-5 ${rise(ctx, i).className ?? ""}`} style={{ background: "color-mix(in srgb, currentColor 9%, transparent)", ...rise(ctx, i).style }}>
               <ServiceIcon ctx={ctx} title={`${it.title} ${it.text}`} inverse />
               <div>
                 <p className="s-head text-xl">{it.title}</p>
@@ -892,7 +955,10 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
               <p className="text-lg leading-relaxed opacity-75 @3xl:text-xl">{s.body}</p>
               <HeroActions s={s} ctx={ctx} />
             </div>
-            <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1000} h={640} />
+            <div className="relative">
+              <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1000} h={640} />
+              <HeroBadges ctx={ctx} />
+            </div>
           </div>
         </section>
       );
@@ -947,6 +1013,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="relative">
             <div className="absolute -right-4 -top-6 h-3/4 w-3/4 rounded-full" style={{ background: "color-mix(in srgb, var(--s-primary) 16%, transparent)" }} aria-hidden="true" />
             <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={800} h={860} className="relative shadow-2xl" style={{ borderRadius: "58% 42% 52% 48% / 46% 54% 46% 54%" }} />
+            <HeroBadges ctx={ctx} />
           </div>
         </section>
       );
@@ -983,7 +1050,10 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
             <HeroActions s={s} ctx={ctx} />
           </div>
-          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={800} h={900} />
+          <div className="relative">
+            <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={800} h={900} />
+            <HeroBadges ctx={ctx} />
+          </div>
         </section>
       );
   }
@@ -1019,7 +1089,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
       body = (
         <div className="mt-16 grid gap-16 @3xl:gap-24">
           {items.slice(0, 4).map((it, i) => (
-            <article key={i} className="grid items-center gap-10 @3xl:grid-cols-2 @3xl:gap-16">
+            <article key={i} className={`grid items-center gap-10 @3xl:grid-cols-2 @3xl:gap-16 ${rise(ctx).className ?? ""}`}>
               <div className={i % 2 ? "@3xl:order-2" : ""}>
                 <Visual ctx={ctx} s={s} slot={20 + i} image={it.image ?? ""} w={800} h={560} />
               </div>
@@ -1039,8 +1109,8 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
           {items.map((it, i) => (
             <div
               key={i}
-              className={`flex flex-col justify-end rounded-[var(--s-radius)] p-7 ${i === 0 ? "min-h-64 @3xl:col-span-2 @3xl:row-span-2" : "min-h-44"}`}
-              style={i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(t, true)}
+              className={`flex flex-col justify-end rounded-[var(--s-radius)] p-7 ${i === 0 ? "min-h-64 @3xl:col-span-2 @3xl:row-span-2" : "min-h-44"} ${rise(ctx, i).className ?? ""}`}
+              style={{ ...(i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(t, true)), ...rise(ctx, i).style }}
             >
               <ServiceIcon ctx={ctx} title={it.title} inverse={i === 0} className="mb-auto" />
               <h3 className={`s-head mt-8 ${i === 0 ? "text-4xl @3xl:text-5xl" : "text-2xl"}`}>{it.title}</h3>
@@ -1057,7 +1127,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
       body = (
         <div className="mt-14 grid gap-12 @2xl:grid-cols-3">
           {items.map((it, i) => (
-            <article key={i} className="border-t-2 border-[var(--s-primary)] pt-6">
+            <article key={i} className={`border-t-2 border-[var(--s-primary)] pt-6 ${rise(ctx, i).className ?? ""}`} style={rise(ctx, i).style}>
               <ServiceIcon ctx={ctx} title={it.title} className="mb-5" />
               <h3 className="s-head text-2xl @3xl:text-3xl">{it.title}</h3>
               <p className="mt-3 opacity-75">{it.text}</p>
@@ -1070,7 +1140,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
       body = (
         <div className="mt-14 grid gap-5 @2xl:grid-cols-3">
           {items.map((it, i) => (
-            <div key={i} className="rounded-[var(--s-radius)] p-8" style={cardStyle(t, onSurface)}>
+            <div key={i} className={`rounded-[var(--s-radius)] p-8 ${rise(ctx, i).className ?? ""}`} style={{ ...cardStyle(t, onSurface), ...rise(ctx, i).style }}>
               <ServiceIcon ctx={ctx} title={it.title} className="mb-8" />
               <h3 className="s-head text-2xl">{it.title}</h3>
               <p className="mt-3 text-[15px] opacity-75">{it.text}</p>
