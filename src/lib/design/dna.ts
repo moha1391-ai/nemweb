@@ -17,6 +17,7 @@ export type Density = "airy" | "balanced" | "compact";
 export type Align = "left" | "center";
 export type HeadCase = "normal" | "upper";
 export type ReviewsLayout = "featured" | "carousel" | "grid";
+export type NavLayout = "bar" | "topbar" | "floating" | "centered";
 
 export interface Design {
   primary: string;
@@ -35,6 +36,8 @@ export interface Design {
   art: ArtStyle;
   headCase: HeadCase;
   reviewsLayout: ReviewsLayout;
+  // Optional: sites saved before menu variants have the classic bar.
+  navLayout?: NavLayout | undefined;
   seed: string;
 }
 
@@ -68,6 +71,12 @@ export const REVIEWS_LABELS: Record<ReviewsLayout, string> = {
   featured: "Fremhævet citat",
   carousel: "Karrusel",
   grid: "Gitter",
+};
+export const NAV_LABELS: Record<NavLayout, string> = {
+  bar: "Klassisk",
+  topbar: "Med infolinje",
+  floating: "Svævende",
+  centered: "Centreret logo",
 };
 export const SERVICES_LABELS: Record<ServicesLayout, string> = {
   cards: "Kort",
@@ -167,6 +176,15 @@ export const GENES = {
       grid: P(0.4, 0.4, 0.3, 0.5),
     },
   },
+  navLayout: {
+    weight: 1,
+    options: {
+      bar: P(0.5, 0.4, 0.4, 0.5),
+      topbar: P(0.4, 0.3, 0.3, 0.4),
+      floating: P(0.85, 0.6, 0.6, 0.5),
+      centered: P(0.4, 0.4, 0.6, 0.85),
+    },
+  },
 } as const;
 
 export type Gene = keyof typeof GENES;
@@ -226,7 +244,7 @@ function sampleGene(
 }
 
 const geneValue = (d: Design, gene: Gene): GeneValue =>
-  gene === "shape" ? shapeOf(d.radius) : d[gene];
+  gene === "shape" ? shapeOf(d.radius) : gene === "navLayout" ? (d.navLayout ?? "bar") : d[gene];
 
 export interface Candidate {
   design: Design;
@@ -246,7 +264,7 @@ export function sampleDesign(
   const g = {} as Record<Gene, GeneValue>;
   for (const gene of GENE_NAMES) {
     // Added later: drawn from its own stream below, so existing seeds keep their looks.
-    if (gene === "reviewsLayout") continue;
+    if (gene === "reviewsLayout" || gene === "navLayout") continue;
     const f = forced[gene];
     if (f) {
       g[gene] = f;
@@ -282,6 +300,7 @@ export function sampleDesign(
     art: g.art as ArtStyle,
     headCase: g.headCase as HeadCase,
     reviewsLayout: (forced.reviewsLayout ?? sampleGene("reviewsLayout", persona, createRng(`${seed}|reviews`))) as ReviewsLayout,
+    navLayout: (forced.navLayout ?? sampleGene("navLayout", persona, createRng(`${seed}|nav`))) as NavLayout,
     seed,
   };
   return { design, persona, fit: scoreFit(design, persona), novelty: 1 };
@@ -399,6 +418,7 @@ export function normalizeDesign(
     art: t.art ?? "geometric",
     headCase: t.headCase ?? "normal",
     reviewsLayout: t.reviewsLayout ?? "featured",
+    navLayout: t.navLayout ?? "bar",
     seed: t.seed ?? fallbackSeed,
   };
 }

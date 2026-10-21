@@ -151,6 +151,7 @@ export function SiteRenderer({
           {footerExtra}
         </div>
       </footer>
+      <MobileActions ctx={ctx} />
     </div>
   );
 }
@@ -322,37 +323,104 @@ function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
 function SiteHeader({ site, nav, links }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions> }) {
   const [open, setOpen] = useState(false);
   const line = "color-mix(in srgb, var(--s-fg) 8%, transparent)";
+  const layout = site.theme.navLayout ?? "bar";
+  const b = site.business;
+  const linkCls = "hover:opacity-100";
+  const links_ = (items: NavItem[], cls = "") => items.map((p) => <a key={p.id} href={`#${p.target}`} onClick={(e) => jump(e, p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>);
+  const call = <span className="hidden @md:inline-flex"><Btn small href={b.phone ? links.phone : links.main}>{b.phone ? <><Phone className="h-3.5 w-3.5" />{b.phone}</> : "Kontakt"}</Btn></span>;
+  const burger = nav.length > 0 && (
+    <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+      {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+    </button>
+  );
+  const drawer = open && (
+    <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
+      {nav.map((p) => (
+        <a key={p.id} href={`#${p.target}`} onClick={(e) => { jump(e, p.target); setOpen(false); }} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
+      ))}
+      {b.phone && (
+        <a href={links.phone ?? "#"} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
+          <Phone className="h-4 w-4" /> Ring {b.phone}
+        </a>
+      )}
+    </nav>
+  );
+  const navCls = "hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex";
+  const glass = { background: "color-mix(in srgb, var(--s-bg) 88%, transparent)" };
+
+  if (layout === "floating")
+    // A rounded bar that floats over the page, with room around it.
+    return (
+      <header className="sticky top-0 z-20 px-3 pt-3 @3xl:px-8 @3xl:pt-4">
+        <div className="border shadow-lg backdrop-blur-xl" style={{ ...glass, borderColor: line, borderRadius: site.theme.radius >= 18 ? "28px" : "calc(var(--s-radius) + 6px)" }}>
+          <div className="flex items-center justify-between gap-4 py-2.5 pl-5 pr-2.5">
+            <BrandMark site={site} className="text-[1.1rem]" height="h-8" />
+            <nav className={navCls}>{links_(nav)}</nav>
+            <div className="flex items-center gap-2">{call}{burger}</div>
+          </div>
+          {drawer}
+        </div>
+      </header>
+    );
+
+  if (layout === "centered") {
+    // Logo in the middle, the links split around it.
+    const half = Math.ceil(nav.length / 2);
+    return (
+      <header className="sticky top-0 z-20 border-b backdrop-blur-xl" style={{ ...glass, borderColor: line }}>
+        <div className="flex items-center justify-between gap-4 px-6 py-4 @2xl:grid @2xl:grid-cols-[1fr_auto_1fr] @3xl:px-12">
+          <nav className={navCls}>{links_(nav.slice(0, half))}</nav>
+          <BrandMark site={site} className="text-[1.3rem] @2xl:justify-self-center" height="h-10" />
+          <div className="flex items-center justify-end gap-7">
+            <nav className={navCls}>{links_(nav.slice(half))}</nav>
+            {call}
+            {burger}
+          </div>
+        </div>
+        {drawer}
+      </header>
+    );
+  }
+
   return (
-    <header className="sticky top-0 z-20 border-b backdrop-blur-xl" style={{ background: "color-mix(in srgb, var(--s-bg) 88%, transparent)", borderColor: line }}>
+    <header className="sticky top-0 z-20 border-b backdrop-blur-xl" style={{ ...glass, borderColor: line }}>
+      {layout === "topbar" && (b.phone || b.email || b.location) && (
+        // Phone, e-mail and town above the menu: what a visitor in a hurry looks for.
+        <div className="hidden items-center justify-between gap-6 px-6 py-2 text-[13px] @2xl:flex @3xl:px-12" style={{ background: "var(--s-fg)", color: "var(--s-bg)" }}>
+          <div className="flex items-center gap-6">
+            {b.phone && <span className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 opacity-70" />{b.phone}</span>}
+            {b.email && <span className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 opacity-70" />{b.email}</span>}
+          </div>
+          {b.location && <span className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 opacity-70" />{b.location}</span>}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-4 px-6 py-3.5 @3xl:px-12">
         <BrandMark site={site} className="text-[1.15rem]" height="h-9" />
-        <nav className="hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex">
-          {nav.map((p) => (
-            <a key={p.id} href={`#${p.target}`} onClick={(e) => jump(e, p.target)} className="hover:opacity-100">{p.title}</a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          <span className="hidden @md:inline-flex"><Btn small href={site.business.phone ? links.phone : links.main}>{site.business.phone ? <><Phone className="h-3.5 w-3.5" />{site.business.phone}</> : "Kontakt"}</Btn></span>
-          {nav.length > 0 && (
-            <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
-              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          )}
-        </div>
+        <nav className={navCls}>{links_(nav)}</nav>
+        <div className="flex items-center gap-2">{call}{burger}</div>
       </div>
-      {open && (
-        <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
-          {nav.map((p) => (
-            <a key={p.id} href={`#${p.target}`} onClick={(e) => { jump(e, p.target); setOpen(false); }} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
-          ))}
-          {site.business.phone && (
-            <a href={links.phone ?? "#"} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
-              <Phone className="h-4 w-4" /> Ring {site.business.phone}
-            </a>
-          )}
-        </nav>
-      )}
+      {drawer}
     </header>
+  );
+}
+
+// On phones the two things a visitor wants are always one tap away.
+function MobileActions({ ctx }: { ctx: Ctx }) {
+  const phone = ctx.site.business.phone;
+  const label = ctx.site.sections.find((x) => x.type === "hero")?.ctaLabel || "Kontakt os";
+  // Half a phone's width: the long "Få et uforpligtende tilbud" becomes "Få et tilbud".
+  const main = label.length <= 14 ? label : /tilbud/i.test(label) ? "Få et tilbud" : /book/i.test(label) ? "Book tid" : "Kontakt os";
+  return (
+    <div className="sticky bottom-0 z-20 flex gap-2 border-t p-3 backdrop-blur-xl @2xl:hidden" style={{ background: "color-mix(in srgb, var(--s-bg) 92%, transparent)", borderColor: "color-mix(in srgb, var(--s-fg) 10%, transparent)" }}>
+      {phone && (
+        <a href={ctx.editing ? undefined : actions(ctx).phone} className="flex flex-1 items-center justify-center gap-2 py-3 text-[15px] font-semibold" style={{ border: "1px solid color-mix(in srgb, currentColor 30%, transparent)", borderRadius: "var(--s-btn-radius)" }}>
+          <Phone className="h-4 w-4" /> Ring
+        </a>
+      )}
+      <a href={ctx.editing ? undefined : actions(ctx).main} className="flex flex-1 items-center justify-center py-3 text-[15px] font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
+        {main}
+      </a>
+    </div>
   );
 }
 

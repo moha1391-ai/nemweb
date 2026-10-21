@@ -2,7 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { ChevronDown, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Site } from "@/lib/site";
-import { ELEVATION_LABELS, SHAPE_RADIUS, pickDiverseDesigns, shapeOf, type Design, type DesignInput, type Shape } from "@/lib/design/dna";
+import { ELEVATION_LABELS, NAV_LABELS, SHAPE_RADIUS, type NavLayout, pickDiverseDesigns, shapeOf, type Design, type DesignInput, type Shape } from "@/lib/design/dna";
 import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
 import { PALETTES, buildPalette, type PaletteId } from "@/lib/design/palette";
 import { ART_STYLES, artDataUri, type ArtStyle } from "@/lib/design/art";
@@ -137,6 +137,20 @@ export function DesignPanel({ site, update, input, others }: { site: Site; updat
         </div>
       </Group>
 
+      <Group title="Menu" hint="Topmenuen på computer. På mobil er der altid en menuknap og en Ring/Kontakt-bjælke.">
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(NAV_LABELS) as NavLayout[]).map((n) => {
+            const on = (t.navLayout ?? "bar") === n;
+            return (
+              <button key={n} type="button" onClick={() => setTheme({ navLayout: n })} aria-pressed={on} className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left text-[11px] font-medium ${on ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30"}`}>
+                <NavThumb layout={n} />
+                {NAV_LABELS[n]}
+              </button>
+            );
+          })}
+        </div>
+      </Group>
+
       <Group title="Grafik" hint="Bruges, hvor I ikke har uploadet egne billeder.">
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(ART_STYLES) as ArtStyle[]).map((a) => (
@@ -183,5 +197,23 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
         ))}
       </div>
     </div>
+  );
+}
+
+// A tiny drawing of each menu variant: bars for links, a dot for the logo.
+function NavThumb({ layout }: { layout: NavLayout }) {
+  const bar = "h-1 w-3 rounded-full bg-foreground/40";
+  const logo = "h-1.5 w-4 rounded-full bg-foreground/80";
+  return (
+    <span className="flex h-9 flex-col justify-start gap-1 rounded-md bg-secondary p-1.5">
+      {layout === "topbar" && <span className="h-1.5 w-full rounded-sm bg-foreground/70" />}
+      <span className={`flex items-center justify-between gap-1 ${layout === "floating" ? "rounded-full border border-foreground/30 bg-card px-1.5 py-1" : "py-0.5"}`}>
+        {layout === "centered" ? (
+          <><span className="flex gap-0.5"><span className={bar} /><span className={bar} /></span><span className={logo} /><span className="flex gap-0.5"><span className={bar} /><span className={bar} /></span></>
+        ) : (
+          <><span className={logo} /><span className="flex gap-0.5"><span className={bar} /><span className={bar} /><span className={bar} /></span><span className="h-1.5 w-3 rounded-full bg-primary" /></>
+        )}
+      </span>
+    </span>
   );
 }
