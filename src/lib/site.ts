@@ -342,7 +342,20 @@ export function recommendPages(industry: IndustryId, goals: string[]): string[] 
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
+// Danish letters are spelled out; other accents are dropped from the letter (é → e), not the word.
 export const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/æ/g, "ae")
+    .replace(/ø/g, "oe")
+    .replace(/å/g, "aa")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "") || "min-side";
+
+// How slugify wrote accented letters before (it dropped them), so old links still work.
+const oldSlug = (s: string) =>
   s.toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "min-side";
 
 export interface WizardData {
@@ -613,7 +626,8 @@ export function fixPhotoSlots(site: Site): Site {
 export const serviceSlug = (title: string) => slugify(title);
 
 export function findService(site: Site, slug: string): SectionItem | undefined {
-  return site.sections.find((s) => s.type === "services")?.items?.find((it) => serviceSlug(it.title) === slug);
+  const items = site.sections.find((s) => s.type === "services")?.items ?? [];
+  return items.find((it) => serviceSlug(it.title) === slug) ?? items.find((it) => oldSlug(it.title) === slug);
 }
 
 /*

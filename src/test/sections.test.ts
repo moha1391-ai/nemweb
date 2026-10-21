@@ -72,3 +72,14 @@ describe("service pages", () => {
     expect(page[3]!.items!.some((i) => i.title === first.title)).toBe(false);
   });
 });
+
+describe("slugs", () => {
+  it("keeps accented letters and still finds services by their old links", async () => {
+    const { slugify, findService, buildSite } = await import("@/lib/site");
+    expect(slugify("Café Øster")).toBe("cafe-oester");
+    expect(slugify("Crème brûlée")).toBe("creme-brulee");
+    const site = buildSite({ business: { name: "Café Lyng", industry: "restaurant", description: "", location: "Aarhus", phone: "", email: "" }, goals: [], mode: "any", primary: "", audience: "", pages: [], specialties: [{ title: "Café-menu", text: "" }] } as never);
+    expect(findService(site, "cafe-menu")?.title).toBe("Café-menu");
+    expect(findService(site, "caf-menu")?.title).toBe("Café-menu");
+  });
+});

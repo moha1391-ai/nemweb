@@ -184,7 +184,7 @@ export function SiteRenderer({
               : ""
           }
         >
-          <div id={`s-${s.type}`} className="scroll-mt-16">
+          <div id={anchorId(sections, i)} className="scroll-mt-16">
             <SectionView s={s} ctx={ctx} index={i} />
           </div>
           {s.type === "hero" && <FactsStrip ctx={ctx} />}
@@ -804,6 +804,13 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
         </section>
       );
   }
+}
+
+// "#s-contact" and friends point at the first section of a type; copies get "s-contact-2" …
+function anchorId(sections: Section[], i: number): string {
+  const type = sections[i]!.type;
+  const n = sections.slice(0, i).filter((x) => x.type === type).length;
+  return n ? `s-${type}-${n + 1}` : `s-${type}`;
 }
 
 function ContactForm({ ctx }: { ctx: Ctx }) {

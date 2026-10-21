@@ -14,8 +14,8 @@ import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/ser
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
-import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
-import { INDUSTRIES, type Site } from "@/lib/site";
+import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug } from "@/server/sites";
+import { INDUSTRIES, slugify, type Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const siteId = z.string().min(4).max(64);
@@ -185,12 +185,13 @@ export const portalOverview = createServerFn({ method: "GET" }).handler(async ()
 
 /* ---------- Sites ---------- */
 
+// null when the site does not exist or is someone else's; the page then shows "not found".
 export const portalGetSite = createServerFn({ method: "GET" })
-  .validator(z.object({ id: siteId }))
+  .validator(z.object({ id: z.string().max(200) }))
   .handler(async ({ data }) => {
     const { user } = await requireCustomer();
-    const row = await getOwnedSite(user.id, data.id);
-    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    const row = data.id.length >= 4 && data.id.length <= 64 ? await getOwnedSite(user.id, data.id) : null;
+    if (!row) return null;
     const site = rowToSite(row);
     const others = (await listOwnedSites(user.id)).filter((s) => s.id !== row.id && (s.data as Site).business.industry === site.business.industry).map((s) => rowToSite(s).theme);
     const reviews = await listSiteReviews(row.id, { includeHidden: false });
@@ -207,6 +208,17 @@ export const portalSaveSite = createServerFn({ method: "POST" })
     if (before && before.status !== row.status) await audit({ ...actor(session), action: "site.publish_requested", targetType: "site", targetId: row.id });
     else if (session.impersonator) await audit({ ...actor(session), action: "site.edited", targetType: "site", targetId: row.id });
     return { ok: true, status: row.status };
+  });
+
+// The editor's address field: is the address free, and which one would the site get instead?
+export const portalCheckSlug = createServerFn({ method: "POST" })
+  .validator(z.object({ siteId, slug: z.string().max(80) }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    if (!(await getOwnedSite(session.user.id, data.siteId))) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    const wanted = slugify(data.slug).slice(0, 50);
+    const got = await uniqueSlug(data.slug, data.siteId);
+    return { wanted, got, free: got === wanted };
   });
 
 export const portalDeleteSite = createServerFn({ method: "POST" })
@@ -237,11 +249,11 @@ export const portalRequestPublish = createServerFn({ method: "POST" })
     if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
     if (row.status !== "draft") return { ok: true as const };
     // Only an address the owner has proved can put a site on the net.
-    if (!session.user.emailVerifiedAt) return { ok: false as const, error: "Vælg først et kodeord via linket i din mail. Det bekræfter din e-mail, så siden kan udgives." };
+    if (!session.user.emailVerifiedAt) return { ok: false as const, reason: "verify" as const, error: "Bekræft først din e-mail: vælg et kodeord via linket i din mail. Så kan siden udgives." };
     const a = await siteAllowance(session.user.id);
-    if (a.live.used >= a.live.allowed) return { ok: false as const, error: LIVE_FULL };
+    if (a.live.used >= a.live.allowed) return { ok: false as const, reason: "limit" as const, error: LIVE_FULL };
     const saved = await saveOwnedSite(session.user.id, { ...rowToSite(row), status: "published-pending" });
-    if (saved?.status !== "published-pending") return { ok: false as const, error: LIVE_FULL };
+    if (saved?.status !== "published-pending") return { ok: false as const, reason: "limit" as const, error: LIVE_FULL };
     await audit({ ...actor(session), action: "site.publish_requested", targetType: "site", targetId: row.id });
     return { ok: true as const };
   });

@@ -37,7 +37,7 @@ export function rowToSite(row: Row): Site {
   return { ...site, id: row.id, theme: normalizeDesign(site.theme, row.id), status: row.status, seo: { ...site.seo, slug: row.slug } };
 }
 
-async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
+export async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
   const db = await getDb();
   const root = slugify(base).slice(0, 50) || "min-side";
   for (let i = 0; i < 50; i++) {

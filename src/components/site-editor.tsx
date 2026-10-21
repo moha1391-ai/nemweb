@@ -3,7 +3,7 @@
 // becomes a sheet from the bottom. Used for browser drafts (/editor) and for saved
 // sites in the customer portal.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, LayoutList, Monitor, Paintbrush, Redo2, Settings2, Smartphone, Sparkles, Tablet, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Copy, LayoutList, Monitor, Paintbrush, Redo2, Settings2, Smartphone, Sparkles, Tablet, Trash2, Undo2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { type UploadImage } from "@/components/image-picker";
@@ -11,7 +11,7 @@ import { StockContext, type PickedPhoto } from "@/components/stock-picker";
 import { ScaledCanvas } from "@/components/editor/scaled-canvas";
 import { DesignPanel } from "@/components/editor/design-panel";
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
-import { SettingsPanel } from "@/components/editor/settings-panel";
+import { SettingsPanel, type CheckSlug } from "@/components/editor/settings-panel";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
-import { type Review, applyInstruction, designInput, findService, fixPhotoSlots, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { type Review, applyInstruction, designInput, findService, fixPhotoSlots, serviceSlug, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -42,12 +42,13 @@ export interface SiteEditorProps {
   // Called (debounced) with every change.
   save: (site: Site) => void | Promise<void>;
   // Portal: asks the server to send the site for publishing (checks the plan first).
-  requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string }>) | undefined;
+  requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string; reason?: "verify" | "limit" | undefined }>) | undefined;
   // Where to start: a panel, and a section (by type) to open, e.g. from the portal's home page.
   initialPanel?: "content" | "design" | "settings" | undefined;
   initialSection?: string | undefined;
   // Portal with AI on: writes a new heading and text for a section.
   aiRewrite?: ((s: Section) => Promise<{ ok: true; text: { heading: string; body: string } } | { ok: false; error: string }>) | undefined;
+  checkSlug?: CheckSlug | undefined;
   // Designs of the customer's other sites in the same industry; new styles avoid them.
   others: Design[];
   back: ReactNode;
@@ -72,7 +73,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
@@ -95,17 +96,28 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
     return () => wide.removeEventListener("change", sync);
   }, []);
 
-  const store = useCallback(
-    async (s: Site) => {
+  // Saves run one at a time, in order, so an older save can never land after a newer one.
+  // Typing is saved 600 ms after the last change; undo, redo and leaving the editor save at once.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef<Site | null>(null);
+  const store = useCallback((s: Site) => {
+    chain.current = chain.current.then(async () => {
       try {
-        await save(s);
-        setSaved("saved");
+        await saveRef.current(s);
+        if (!pending.current) setSaved("saved");
       } catch {
         setSaved("error");
       }
-    },
-    [save],
-  );
+    });
+  }, []);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const s = pending.current;
+    pending.current = null;
+    if (s) store(s);
+  }, [store]);
 
   const update = useCallback((fn: (s: Site) => Site) => {
     setSite((cur) => {
@@ -113,12 +125,29 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
       setPast((p) => [...p.slice(-49), cur]);
       setFuture([]);
       setSaved("saving");
+      pending.current = next;
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void store(next), 600);
+      timer.current = setTimeout(flush, 600);
       return next;
     });
-  }, [store]);
-  const persist = (s: Site) => void store(s);
+  }, [flush]);
+  const persist = (s: Site) => {
+    clearTimeout(timer.current);
+    pending.current = null;
+    setSaved("saving");
+    store(s);
+  };
+  // Save what is waiting when the editor closes, and warn before closing the tab mid-save.
+  useEffect(() => flush, [flush]);
+  useEffect(() => {
+    if (saved !== "saving") return;
+    const warn = (e: BeforeUnloadEvent) => {
+      flush();
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saved, flush]);
   const undo = () => { if (!past.length) return; const prev = past[past.length - 1]!; setFuture((f) => [site, ...f]); setPast((p) => p.slice(0, -1)); setSite(prev); persist(prev); };
   const redo = () => { if (!future.length) return; const nx = future[0]!; setPast((p) => [...p, site]); setFuture((f) => f.slice(1)); setSite(nx); persist(nx); };
   // Toasts offer "Fortryd" after anything that removes or replaces content.
@@ -174,8 +203,16 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
     setSel(ns.id);
   };
   const [rewriting, setRewriting] = useState(false);
-  // A service's own page shown in the canvas (its slug), or the front page.
-  const [servicePage, setServicePage] = useState<string | null>(null);
+  // A service's own page shown in the canvas, or the front page. Kept by position, not by
+  // slug, so the page stays open while the service is renamed.
+  const [serviceIdx, setServiceIdx] = useState<number | null>(null);
+  const serviceItems = site.sections.find((x) => x.type === "services")?.items ?? [];
+  const openService = serviceIdx !== null ? serviceItems[serviceIdx] : undefined;
+  const servicePage = openService ? serviceSlug(openService.title) : null;
+  const setServicePage = (slug: string | null) => {
+    const found = slug ? findService(site, slug) : undefined;
+    setServiceIdx(found ? serviceItems.indexOf(found) : null);
+  };
   const rewrite = async (id: string) => {
     const cur = site.sections.find((x) => x.id === id);
     if (!cur) return;
@@ -238,7 +275,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
           <SectionList site={site} onOpen={select} onMove={move} onAdd={add} />
         ))}
       {tab === "design" && <DesignPanel site={site} update={update} input={input} others={others} />}
-      {tab === "settings" && <SettingsPanel site={site} update={update} upload={uploadImage} />}
+      {tab === "settings" && <SettingsPanel site={site} update={update} upload={uploadImage} checkSlug={checkSlug} />}
     </>
   );
 
@@ -300,12 +337,12 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
         <main className="min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6 lg:pb-6" onClick={(e) => { if (e.target === e.currentTarget) setSel(undefined); }}>
           {servicePage && (
             <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm shadow-card">
-              <span>Du ser undersiden for <strong>{findService(site, servicePage)?.title}</strong>. Teksterne retter du under Ydelser.</span>
+              <span>Du ser undersiden for <strong>{openService?.title}</strong>. Teksterne retter du under Ydelser.</span>
               <Button size="sm" variant="outline" onClick={() => setServicePage(null)}>Tilbage til forsiden</Button>
             </div>
           )}
           <ScaledCanvas width={DEVICES[device].width}>
-            {servicePage && findService(site, servicePage) ? (
+            {servicePage ? (
               // A service page is made from the services section, so a click there opens it.
               <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => { const id = site.sections.find((x) => x.type === "services")?.id; if (id) select(id); }} compact={device === "mobile"} />
             ) : (
@@ -333,15 +370,16 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, initialPa
 
       <PublishDialog open={publish} onOpenChange={setPublish} site={site} missing={missing} plans={plans} mode={mode} onSubmit={async () => {
         if (requestPublish) {
+          // The last edits must be saved before the site is sent.
+          flush();
+          await chain.current;
           const res = await requestPublish().catch(() => ({ ok: false as const, error: "Siden kunne ikke sendes. Prøv igen." }));
-          if (!res.ok) {
-            toast.error(res.error, { duration: 12000 });
-            return;
-          }
+          if (!res.ok) return res;
         }
         update((s) => ({ ...s, status: "published-pending" }));
         setPublish(false);
         toast.success("Tak! Vi gennemgår siden og giver besked, når den er live.");
+        return { ok: true as const };
       }} />
     </div>
     </StockContext.Provider>
@@ -356,16 +394,27 @@ function ToolBtn({ label, onClick, disabled, children }: { label: string; onClic
   );
 }
 
-function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; site: Site; missing: string[]; plans: Plan[]; mode: "draft" | "portal"; onSubmit: () => void }) {
+type PublishResult = { ok: true } | { ok: false; error: string; reason?: "verify" | "limit" | undefined };
+
+function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; site: Site; missing: string[]; plans: Plan[]; mode: "draft" | "portal"; onSubmit: () => Promise<PublishResult> }) {
   const pending = site.status === "published-pending";
   const live = site.status === "published";
   const cheapest = Math.min(...plans.map((p) => p.monthly));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Extract<PublishResult, { ok: false }> | null>(null);
+  useEffect(() => { if (open) setError(null); }, [open]);
+  const send = async () => {
+    setBusy(true);
+    const res = await onSubmit();
+    setBusy(false);
+    setError(res.ok ? null : res);
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{live ? "Siden er live" : pending ? "Sendt til udgivelse" : "Klar til at gå live?"}</DialogTitle>
-          <DialogDescription>{live ? "Ændringer, du laver, gemmes automatisk." : "Et sidste tjek, før siden bliver offentlig."}</DialogDescription>
+          <DialogDescription>{live ? "Ændringer, du laver, gemmes og vises på siden med det samme." : pending ? "Vi gennemgår siden nu." : "Et sidste tjek, før siden bliver offentlig."}</DialogDescription>
         </DialogHeader>
         <ul className="space-y-2 text-sm">
           <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />Adresse: <b>{site.seo.slug}.nemweb.dk</b></li>
@@ -374,7 +423,7 @@ function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmi
           ) : (
             <li className="flex gap-2 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" />Udfyld titel og beskrivelse under Indstillinger</li>
           )}
-          {(site.business.email || mode === "portal") && (
+          {mode === "portal" && (
             <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />Beskeder fra kontaktformularen sendes til din login-mail</li>
           )}
           {missing.map((m) => (
@@ -387,11 +436,18 @@ function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmi
             <Button asChild><a href={areaHref("portal", "/opret-konto")}>Opret gratis konto</a></Button>
           </>
         ) : live || pending ? (
-          <p className="rounded-xl bg-secondary p-3 text-sm">{live ? "Din side kan ses af alle." : "Vi gennemgår siden og giver besked på mail, når den er live. Du kan roligt fortsætte med at rette."}</p>
+          <p className="rounded-xl bg-secondary p-3 text-sm">{live ? "Din side kan ses af alle. Vi får besked, når du retter i den." : "Vi gennemgår siden og giver besked på mail, når den er live. Du kan roligt fortsætte med at rette."}</p>
         ) : (
           <>
             <p className="rounded-xl bg-secondary p-3 text-sm">Vi gennemgår siden, inden den går live, og kontakter dig om abonnement (fra {cheapest} kr./md. ekskl. moms) og eget domæne.</p>
-            <Button onClick={onSubmit}>Send til udgivelse</Button>
+            {error && (
+              <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                {error.error}
+                {error.reason === "limit" && <a href={areaHref("portal", "/abonnement")} className="mt-2 block font-semibold underline">Se planer</a>}
+                {error.reason === "verify" && <a href={areaHref("portal", "/profil")} className="mt-2 block font-semibold underline">Send linket igen</a>}
+              </div>
+            )}
+            <Button onClick={() => void send()} disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Sender…</> : "Send til udgivelse"}</Button>
           </>
         )}
       </DialogContent>

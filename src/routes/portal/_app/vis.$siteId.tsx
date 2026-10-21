@@ -1,11 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteRenderer } from "@/components/site-renderer";
 import { portalGetSite } from "@/functions/portal";
 
 // "Se din side" before it is published: the whole page, as visitors will see it, for the owner only.
 export const Route = createFileRoute("/portal/_app/vis/$siteId")({
-  loader: ({ params }) => portalGetSite({ data: { id: params.siteId } }),
+  loader: async ({ params }) => {
+    const data = await portalGetSite({ data: { id: params.siteId } });
+    if (!data) throw notFound();
+    return data;
+  },
+  notFoundComponent: SiteNotFound,
   head: () => ({ meta: [{ title: "Forhåndsvisning – NemWeb" }, { name: "robots", content: "noindex" }] }),
   component: Preview,
 });
@@ -21,5 +26,15 @@ function Preview() {
       </div>
       <SiteRenderer site={site} reviews={reviews} page={page ?? undefined} onOpenPage={(p) => { setPage(p); window.scrollTo({ top: 0 }); }} />
     </>
+  );
+}
+
+function SiteNotFound() {
+  return (
+    <div className="mx-auto max-w-md px-6 py-20 text-center">
+      <h1 className="text-xl font-semibold">Siden findes ikke</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Den kan være slettet, eller linket er forkert.</p>
+      <Link to="/portal" className="mt-6 inline-block font-semibold text-primary hover:underline">Til forsiden</Link>
+    </div>
   );
 }

@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { Button } from "@/components/ui/button";
-import { portalGetSite, portalRequestPublish, portalRewriteSection, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { portalGetSite, portalCheckSlug, portalRequestPublish, portalRewriteSection, portalSaveSite, portalUploadImage } from "@/functions/portal";
 import { SECTION_INFO } from "@/components/editor/content-panel";
 import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
@@ -18,9 +18,11 @@ export const Route = createFileRoute("/portal/_app/sites/$siteId")({
   }),
   loader: async ({ params }) => {
     const [data, config] = await Promise.all([portalGetSite({ data: { id: params.siteId } }), getPublicConfig()]);
+    if (!data) throw notFound();
     return { ...data, plans: config.plans, stockPhotos: config.stockPhotos, aiTexts: config.aiTexts };
   },
   head: () => ({ meta: [{ title: "Redigér hjemmeside – NemWeb" }] }),
+  notFoundComponent: SiteNotFound,
   component: PortalEditor,
 });
 
@@ -30,6 +32,7 @@ function PortalEditor() {
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
   }, []);
+  const checkSlug = useCallback((slug: string) => portalCheckSlug({ data: { siteId: site.id, slug } }), [site.id]);
   const uploadImage = useCallback(async (file: File) => {
     const { blob, width, height } = await compressImage(file);
     const res = await portalUploadImage({ data: { data: await blobToBase64(blob), width, height } });
@@ -47,10 +50,21 @@ function PortalEditor() {
       save={save}
       initialPanel={panel}
       initialSection={section}
+      checkSlug={checkSlug}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
       aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}
       others={others}
       back={<Button asChild variant="ghost" size="sm"><Link to="/portal" aria-label="Tilbage til oversigten"><ArrowLeft className="h-4 w-4" /></Link></Button>}
     />
+  );
+}
+
+function SiteNotFound() {
+  return (
+    <div className="mx-auto max-w-md px-6 py-20 text-center">
+      <h1 className="text-xl font-semibold">Siden findes ikke</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Den kan være slettet, eller linket er forkert.</p>
+      <Link to="/portal" className="mt-6 inline-block font-semibold text-primary hover:underline">Til forsiden</Link>
+    </div>
   );
 }

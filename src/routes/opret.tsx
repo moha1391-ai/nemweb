@@ -11,7 +11,7 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { DictateButton } from "@/components/dictate-button";
 import { HoursEditor } from "@/components/hours-editor";
-import { DEFAULT_HOURS, INDUSTRIES, designInput, hoursSummary, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SiteCopy, type SectionItem, type Site, type WizardData } from "@/lib/site";
+import { DEFAULT_HOURS, INDUSTRIES, designInput, hoursSummary, isEmail, isPhone, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SiteCopy, type SectionItem, type Site, type WizardData } from "@/lib/site";
 import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
@@ -664,7 +664,8 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Skriv en gyldig e-mail, så vi kan sende dig din hjemmeside.");
+    if (!isEmail(email)) return setError("Skriv en gyldig e-mail, så vi kan sende dig din hjemmeside.");
+    if (phone.trim() && !isPhone(phone)) return setError("Telefonnummeret skal have mindst 8 cifre.");
     setBusy(true);
     try {
       const res = await wizardSignup({ data: { name, email, phone, company: b.name } });
@@ -693,6 +694,7 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
         <p className="text-muted-foreground">Vi gemmer din hjemmeside på en gratis konto og sender dig et link, så du altid kan vende tilbage og rette. Ingen binding, intet betalingskort.</p>
         <Field label="E-mail *"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="din@email.dk" /></Field>
         <Field label="Mobilnummer"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" placeholder="12 34 56 78" /></Field>
+        <p className="text-xs text-muted-foreground">E-mail og telefon vises på din hjemmeside, så kunderne kan kontakte dig. Du kan ændre dem i editoren.</p>
         {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Gemmer…</> : <>Vis min hjemmeside <ArrowRight className="h-4 w-4" /></>}</Button>
         <p className="text-xs text-muted-foreground">Ved at fortsætte accepterer du vores <Link to="/vilkaar" className="underline">vilkår</Link> og <Link to="/privatliv" className="underline">privatlivspolitik</Link>. Vi bruger kun dine oplysninger til din hjemmeside.</p>
