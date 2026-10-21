@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Copy, LayoutTemplate, Image as ImageIcon, MessageSquareQuote, Megaphone, Phone, Plus, RefreshCw, Tag, Trash2, Users, Wrench, X } from "lucide-react";
+import { BadgeCheck, CircleHelp, LifeBuoy, ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Copy, LayoutTemplate, Image as ImageIcon, MessageSquareQuote, Megaphone, Phone, Plus, RefreshCw, Tag, Trash2, Users, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,10 +21,13 @@ export const SECTION_INFO: Record<SectionType, { label: string; text: string; ic
   pricing: { label: "Priser", text: "Pakker eller prisliste", icon: Tag },
   cta: { label: "Opfordring", text: "Kort budskab med en knap", icon: Megaphone },
   contact: { label: "Kontakt", text: "Formular og kontaktoplysninger", icon: Phone },
+  why: { label: "Derfor os", text: "Grunde til at vælge jer, med ikoner", icon: BadgeCheck },
+  help: { label: "Brug for hjælp", text: "Typiske situationer og en direkte vej til jer", icon: LifeBuoy },
+  faq: { label: "Spørgsmål og svar", text: "Ofte stillede spørgsmål", icon: CircleHelp },
 };
 
 // The menu entry that belongs to a section ("Vis i menuen").
-export const SECTION_PAGE: Partial<Record<SectionType, string>> = { about: "Om os", services: "Ydelser", gallery: "Galleri", testimonials: "Udtalelser", pricing: "Priser", contact: "Kontakt" };
+export const SECTION_PAGE: Partial<Record<SectionType, string>> = { about: "Om os", services: "Ydelser", gallery: "Galleri", testimonials: "Udtalelser", pricing: "Priser", faq: "Spørgsmål", contact: "Kontakt" };
 
 export function SectionList({ site, onOpen, onMove, onAdd }: { site: Site; onOpen: (id: string) => void; onMove: (id: string, dir: -1 | 1) => void; onAdd: (t: SectionType) => void }) {
   const [adding, setAdding] = useState(false);
@@ -146,13 +149,13 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
           {reviewsLink}
         </div>
       ) : items && (
-        <Field label={isReviews ? "Anmeldelser" : section.type === "pricing" ? "Priser" : "Punkter"}>
+        <Field label={isReviews ? "Anmeldelser" : section.type === "pricing" ? "Priser" : section.type === "faq" ? "Spørgsmål" : "Punkter"}>
           <div className="space-y-2">
             {items.map((it, i) => (
               <div key={i} className="relative space-y-2 rounded-xl border border-border p-3">
                 <button type="button" aria-label="Fjern" onClick={() => patch({ items: items.filter((_, j) => j !== i) })} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                <Input value={it.title} placeholder={isReviews ? "Navn" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
-                <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+                <Input value={it.title} placeholder={isReviews ? "Navn" : section.type === "faq" ? "Spørgsmål" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
+                <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : section.type === "faq" ? "Svar" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={() => patch({ items: [...items, isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" }] })}><Plus className="h-3.5 w-3.5" /> {isReviews ? "Tilføj anmeldelse" : "Tilføj punkt"}</Button>

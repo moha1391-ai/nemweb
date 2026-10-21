@@ -3,7 +3,7 @@ import { CookieConsent } from "@/components/cookie-consent";
 import { SiteRenderer } from "@/components/site-renderer";
 import { getPublicSite, sendContactMessage } from "@/functions/public";
 import { openCookieSettings } from "@/lib/consent";
-import { siteJsonLd } from "@/lib/structured-data";
+import { faqJsonLd, siteJsonLd } from "@/lib/structured-data";
 
 // A published customer site. Later each site also gets <slug>.nemweb.dk and its own domain.
 export const Route = createFileRoute("/site/$slug")({
@@ -21,7 +21,10 @@ export const Route = createFileRoute("/site/$slug")({
             { property: "og:title", content: loaderData.site.seo.title || loaderData.site.business.name },
             { property: "og:description", content: loaderData.site.seo.description },
           ],
-          scripts: [{ type: "application/ld+json", children: siteJsonLd(loaderData.site, loaderData.reviews, `/site/${params.slug}`) }],
+          scripts: [
+            { type: "application/ld+json", children: siteJsonLd(loaderData.site, loaderData.reviews, `/site/${params.slug}`) },
+            ...(faqJsonLd(loaderData.site) ? [{ type: "application/ld+json", children: faqJsonLd(loaderData.site)! }] : []),
+          ],
         }
       : {},
   notFoundComponent: () => (

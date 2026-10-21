@@ -8,6 +8,7 @@ import buildImg from "@/assets/t-build.jpg";
 import { normalizeDesign, pickDiverseDesigns, type Candidate, type Design, type DesignInput } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA, type Persona } from "@/lib/design/persona";
 import { createRng } from "@/lib/design/random";
+import { industryCopy } from "@/lib/content";
 
 /* ---------- Structured website data model ---------- */
 
@@ -19,7 +20,13 @@ export type SectionType =
   | "testimonials"
   | "pricing"
   | "cta"
-  | "contact";
+  | "contact"
+  // "Derfor os": a few reasons to choose the business, with icons.
+  | "why"
+  // "Brug for hjælp nu?": common situations and a direct way to get help.
+  | "help"
+  // Ofte stillede spørgsmål: items are question (title) and answer (text).
+  | "faq";
 
 export interface SectionItem {
   title: string;
@@ -365,6 +372,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
   // The customer's own photos win; otherwise the industry's stock photos (if the admin chose some).
   const images = d.images?.length ? d.images : (t.photos ?? []).map((p) => p.url);
   const cta = wantsBooking ? "Book tid" : wantsQuote ? "Få et uforpligtende tilbud" : "Kontakt os";
+  const copy = industryCopy(b.industry, b.location);
   const s: Section[] = [
     {
       id: uid(),
@@ -382,6 +390,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       body: `Udvalgte ydelser fra ${b.name}.`,
       items: (d.specialties?.length ? d.specialties : t.services).map((x) => ({ ...x })),
     },
+    { id: uid(), type: "why", heading: `Derfor vælger kunderne ${b.name}`, body: "", items: copy.why.map((x) => ({ ...x })) },
     {
       id: uid(),
       type: "about",
@@ -400,6 +409,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
       // Never invented: reviews must come from real customers (markedsføringsloven).
       items: [],
     });
+  s.push({ id: uid(), type: "help", heading: copy.help.heading, body: copy.help.body, ctaLabel: cta, items: copy.help.items.map((x) => ({ ...x })) });
   if (d.pages.includes("Priser"))
     s.push({
       id: uid(),
@@ -413,6 +423,7 @@ export function generateSections(d: WizardData, seed = d.business.name, override
         { title: "Udvidet", text: "Efter aftale" },
       ],
     });
+  s.push({ id: uid(), type: "faq", heading: "Ofte stillede spørgsmål", body: "Finder du ikke svaret, er du altid velkommen til at spørge.", items: copy.faq.map((x) => ({ ...x })) });
   s.push({ id: uid(), type: "cta", heading: wantsBooking ? "Klar til at booke?" : "Skal vi tage en snak?", body: `Ring på ${b.phone || "telefon"} eller skriv til os – vi svarer inden for én hverdag.`, ctaLabel: cta });
   if (d.pages.includes("Kontakt")) s.push({ id: uid(), type: "contact", heading: "Kontakt", body: `${b.name} · ${loc}` });
   return s;

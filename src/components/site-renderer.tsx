@@ -1,5 +1,5 @@
 import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Star, X } from "lucide-react";
+import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
 import { hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
@@ -305,6 +305,7 @@ const PAGE_SECTION: Record<string, Section["type"]> = {
   Ydelser: "services",
   Galleri: "gallery",
   Udtalelser: "testimonials",
+  Spørgsmål: "faq",
   Priser: "pricing",
   Kontakt: "contact",
 };
@@ -505,6 +506,12 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
       );
     case "testimonials":
       return <Testimonials s={s} ctx={ctx} />;
+    case "why":
+      return <Why s={s} ctx={ctx} />;
+    case "help":
+      return <Help s={s} ctx={ctx} />;
+    case "faq":
+      return <Faq s={s} ctx={ctx} />;
     case "pricing":
       return (
         <section className={pad}>
@@ -631,11 +638,110 @@ function ContactForm({ ctx }: { ctx: Ctx }) {
 
 function HeroActions({ s, ctx, light, center }: { s: Section; ctx: Ctx; light?: boolean; center?: boolean }) {
   const phone = ctx.site.business.phone;
+  // The "Derfor os" points, short, under the buttons: the reasons to call, right where the decision is made.
+  const reasons = (ctx.site.sections.find((x) => x.type === "why")?.items ?? []).slice(0, 3);
   return (
-    <div className={`mt-9 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
-      {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
-      <Btn variant={light ? "outline-light" : "outline"} href={phone ? actions(ctx).phone : ctx.editing ? undefined : "#s-services"}>{phone ? <><Phone className="h-4 w-4" />Ring {phone}</> : <>Se ydelser <ChevronRight className="h-4 w-4" /></>}</Btn>
-    </div>
+    <>
+      <div className={`mt-9 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
+        {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
+        <Btn variant={light ? "outline-light" : "outline"} href={phone ? actions(ctx).phone : ctx.editing ? undefined : "#s-services"}>{phone ? <><Phone className="h-4 w-4" />Ring {phone}</> : <>Se ydelser <ChevronRight className="h-4 w-4" /></>}</Btn>
+      </div>
+      {reasons.length > 0 && (
+        <ul className={`mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[14px] ${center ? "justify-center" : ""}`}>
+          {reasons.map((r) => {
+            const Icon = iconFor(r.title, ctx.site.business.industry);
+            return (
+              <li key={r.title} className="flex items-center gap-2 font-medium">
+                <Icon className="h-4 w-4 shrink-0" style={{ color: light ? "currentColor" : "var(--s-primary)" }} strokeWidth={1.8} aria-hidden="true" />
+                {r.title}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Why({ s, ctx }: { s: Section; ctx: Ctx }) {
+  const items = s.items ?? [];
+  return (
+    <section className={ctx.pad}>
+      <Heading ctx={ctx} s={s} eyebrow="Derfor os" />
+      <div className="mt-12 grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}>
+        {items.map((it, i) => (
+          // The first reason stands out in the brand colour; the rest are calm cards.
+          <article key={i} className="relative overflow-hidden rounded-[var(--s-radius)] p-8" style={i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(ctx.t)}>
+            <ServiceIcon ctx={ctx} title={it.title} inverse={i === 0} />
+            <h3 className="s-head mt-6 text-2xl">{it.title}</h3>
+            <p className="mt-2 opacity-80">{it.text}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Help({ s, ctx }: { s: Section; ctx: Ctx }) {
+  const phone = ctx.site.business.phone;
+  return (
+    <section className={ctx.pad} style={{ background: "var(--s-accent2)", color: "var(--s-on-accent2)" }}>
+      <div className="grid gap-12 @3xl:grid-cols-[1fr_1.2fr] @3xl:items-center">
+        <div>
+          <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
+          {s.body && <p className="mt-4 max-w-md text-lg opacity-85">{s.body}</p>}
+          <div className="mt-8 flex flex-wrap gap-3">
+            {s.ctaLabel && <Btn href={actions(ctx).main}>{s.ctaLabel}</Btn>}
+            {phone && <Btn variant="outline" href={actions(ctx).phone}><Phone className="h-4 w-4" />Ring {phone}</Btn>}
+          </div>
+        </div>
+        <ul className="space-y-3">
+          {(s.items ?? []).map((it, i) => (
+            <li key={i} className="flex items-center gap-4 rounded-[var(--s-radius)] p-5" style={{ background: "color-mix(in srgb, currentColor 9%, transparent)" }}>
+              <ServiceIcon ctx={ctx} title={`${it.title} ${it.text}`} inverse />
+              <div>
+                <p className="s-head text-xl">{it.title}</p>
+                <p className="text-[15px] opacity-80">{it.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// Native <details>: opens without JavaScript, and every answer is in the page for Google.
+function Faq({ s, ctx }: { s: Section; ctx: Ctx }) {
+  const line = "1px solid color-mix(in srgb, currentColor 16%, transparent)";
+  return (
+    <section className={`${ctx.pad} grid gap-12 @3xl:grid-cols-[1fr_1.5fr] @3xl:gap-20`}>
+      <div>
+        <Eyebrow>Spørgsmål og svar</Eyebrow>
+        <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
+        {s.body && <p className="mt-4 opacity-70">{s.body}</p>}
+        {ctx.site.business.phone && (
+          <div className="mt-8 flex items-center gap-4 rounded-[var(--s-radius)] p-5" style={cardStyle(ctx.t)}>
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}><Phone className="h-5 w-5" /></span>
+            <div>
+              <p className="text-[13px] opacity-70">Ring og spørg</p>
+              {ctx.editing ? <p className="s-head text-xl">{ctx.site.business.phone}</p> : <a href={actions(ctx).phone} className="s-head text-xl hover:underline">{ctx.site.business.phone}</a>}
+            </div>
+          </div>
+        )}
+      </div>
+      <div style={{ borderTop: line }}>
+        {(s.items ?? []).map((it, i) => (
+          <details key={i} className="group" style={{ borderBottom: line }} open={i === 0}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+              {it.title}
+              <Plus className="h-5 w-5 shrink-0 transition group-open:rotate-45" style={{ color: "var(--s-primary)" }} aria-hidden="true" />
+            </summary>
+            <p className="pb-6 pr-10 opacity-75">{it.text}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 

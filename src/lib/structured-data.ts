@@ -45,3 +45,15 @@ export function siteJsonLd(site: Site, reviews: Review[], url: string) {
   // "<" escaped so review text can never close the <script> tag.
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+// FAQPage markup for the site's "Spørgsmål og svar" section; null when it has no answered questions.
+export function faqJsonLd(site: Site): string | null {
+  const items = (site.sections.find((s) => s.type === "faq")?.items ?? []).filter((q) => q.title.trim() && q.text.trim());
+  if (!items.length) return null;
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((q) => ({ "@type": "Question", name: q.title, acceptedAnswer: { "@type": "Answer", text: q.text } })),
+  };
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
