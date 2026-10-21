@@ -460,6 +460,8 @@ export function missingContent(site: Site, opts: { reviews?: number | undefined;
     const reviews = opts.reviews ?? s.items?.length ?? 0;
     if (s.type === "testimonials" && !reviews) out.push("Anmeldelser: tilføj rigtige anmeldelser, ellers skjules sektionen.");
     if (s.type === "pricing" && s.items?.some((i) => !i.text.trim())) out.push("Priser: udfyld priserne, ellers vises \"Pris efter aftale\".");
+    if (s.type === "gallery" && !(s.images?.length || s.image)) out.push("Galleri: tilføj billeder, ellers skjules sektionen.");
+    if (s.type === "hero" && !s.image) out.push("Topsektion: et foto af jer eller jeres arbejde gør siden mere personlig.");
   }
   if (!site.business.email && !opts.accountEmail) out.push("Kontakt: tilføj en e-mail under Indstillinger, så beskeder fra kontaktformularen kan nå jer.");
   return out;

@@ -49,3 +49,15 @@ describe("front page examples", () => {
     expect(heroSites(overrides).map((s) => s.theme)).toEqual(heroSites().map((s) => s.theme));
   });
 });
+
+describe("photos before graphics", () => {
+  it("uses the site's photos in every picture slot of every design once it has a few", async () => {
+    const { PRESETS } = await import("@/lib/design/presets");
+    const urls = ["a", "b", "c", "d"].map((x) => `https://images.unsplash.com/photo-${x}?w=1600`);
+    for (const p of PRESETS) {
+      const d = data(urls);
+      const html = renderToString(<SiteRenderer site={buildSite(d, presetDesign(p, { industry: "skoenhed" }, "x").design, {})} />);
+      expect(html, p.id).not.toContain("data:image/svg");
+    }
+  });
+});

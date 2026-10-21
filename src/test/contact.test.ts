@@ -91,7 +91,7 @@ describe("links and checks", () => {
   });
 
   it("does not nag about e-mail or reviews the portal already has", () => {
-    const site = buildSite({ ...wizard, pages: ["Forside", "Udtalelser", "Kontakt"] });
+    const site = buildSite({ ...wizard, pages: ["Forside", "Udtalelser", "Kontakt"], images: ["https://images.unsplash.com/photo-a"] });
     expect(missingContent(site).join(" ")).toMatch(/Anmeldelser.*Kontakt/);
     expect(missingContent(site, { reviews: 3, accountEmail: true })).toEqual([]);
   });

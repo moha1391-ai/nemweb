@@ -63,15 +63,16 @@ function StockButton({ multiple, max, onPick }: { multiple?: boolean; max?: numb
   );
 }
 
-export function ImagePicker({ value, fallback, onChange, upload }: { value: string; fallback: string; onChange: (url: string) => void; upload: UploadImage }) {
+// photo: a section photo (fotobank allowed; without one the site shows icons). Otherwise a logo.
+export function ImagePicker({ value, photo, emptyHint, onChange, upload }: { value: string; photo?: boolean; emptyHint?: string; onChange: (url: string) => void; upload: UploadImage }) {
   const { busy, run } = useUploader(upload);
   return (
     <div className="space-y-2">
-      {(value || fallback) && <img src={value || fallback} alt="" className={`aspect-video w-full rounded-md ${fallback ? "object-cover" : "bg-secondary object-contain p-4"}`} />}
-      {fallback && <p className="text-xs text-muted-foreground">{value ? "Jeres eget foto." : "Genereret grafik i sidens stil. Upload et foto for at bruge jeres eget."}</p>}
+      {value && <img src={value} alt="" className={`aspect-video w-full rounded-md ${photo ? "object-cover" : "bg-secondary object-contain p-4"}`} />}
+      {photo && !value && emptyHint && <p className="text-xs text-muted-foreground">{emptyHint}</p>}
       <DropZone busy={busy} label={value ? "Skift billede" : "Upload billede"} onFiles={(f) => f[0] && run([f[0]], onChange)} />
-      {fallback && <StockButton onPick={(u) => u[0] && onChange(u[0])} />}
-      {value && <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => onChange("")}>{fallback ? "Brug genereret grafik i stedet" : "Fjern"}</button>}
+      {photo && <StockButton onPick={(u) => u[0] && onChange(u[0])} />}
+      {value && <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => onChange("")}>{photo ? "Fjern billedet" : "Fjern"}</button>}
     </div>
   );
 }
@@ -109,7 +110,7 @@ export function GalleryPicker({ images, onChange, upload, max = 24 }: { images: 
       )}
       <DropZone multiple busy={busy} label="Tilføj billeder" onFiles={add} />
       <StockButton multiple max={Math.max(1, max - images.length)} onPick={(urls) => { latest.current = [...latest.current, ...urls].slice(0, max); onChange(latest.current); }} />
-      {!images.length && <p className="text-xs text-muted-foreground">Uden egne billeder viser galleriet genereret grafik i sidens stil.</p>}
+      {!images.length && <p className="text-xs text-muted-foreground">Galleriet vises først på siden, når der er billeder i det.</p>}
     </div>
   );
 }

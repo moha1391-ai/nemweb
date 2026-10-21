@@ -285,7 +285,7 @@ function ChoiceStep({ owner, onMore, onAuto }: { owner: string; onMore: () => vo
         <button type="button" onClick={onAuto} className={`${card} border-border`}>
           <Sparkles className="h-8 w-8 text-muted-foreground" />
           <span className="mt-4 text-lg font-bold">NemWeb klarer resten</span>
-          <span className="mt-1 text-sm text-muted-foreground">Vi vælger sektioner og grafik for dig. Du kan tilføje logo og billeder senere.</span>
+          <span className="mt-1 text-sm text-muted-foreground">Vi vælger sektioner og ikoner for dig. Du kan tilføje logo og billeder senere.</span>
           <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold">Afslut her <ArrowRight className="h-4 w-4" /></span>
         </button>
       </div>
@@ -758,7 +758,7 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
 }
 
 function Generate({ data, onDone }: { data: WizardData; onDone: (id: string, saved: boolean) => void }) {
-  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", "Tegner grafik i hvert forslags egen stil"];
+  const tasks = ["Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", "Finder ikoner til jeres ydelser"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
   const [proposals, setProposals] = useState<Candidate[] | null>(null);

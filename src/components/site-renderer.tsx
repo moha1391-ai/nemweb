@@ -1,7 +1,8 @@
 import { Fragment, Suspense, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import { Clock, Phone, Mail, MapPin, Menu, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Star, X } from "lucide-react";
 import { hoursSummary, imagesInUse, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
+import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
 import type { Design } from "@/lib/design/dna";
@@ -98,6 +99,9 @@ export function SiteRenderer({
     fontFamily: `"${font.body}", system-ui, sans-serif`,
     background: t.background,
     color: t.foreground,
+    // Danish compounds are long ("Ansigtsbehandling"); hyphenate rather than overflow a card.
+    hyphens: "auto",
+    overflowWrap: "break-word",
   } as CSSProperties;
   const sections = site.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
   // Menu items that have a section to jump to (Blog has none yet).
@@ -358,7 +362,7 @@ function galleryImages(s: Section): string[] {
 
 // Sections that would only show placeholders are left out of the public site.
 function isEmptyPublic(s: Section, ctx: Ctx) {
-  return s.type === "testimonials" && !ctx.reviews.length;
+  return (s.type === "testimonials" && !ctx.reviews.length) || (s.type === "gallery" && !galleryImages(s).length);
 }
 
 function Btn({ children, small, variant = "solid", href }: { children: ReactNode; small?: boolean; variant?: "solid" | "inverse" | "outline" | "outline-light"; href?: string | undefined }) {
@@ -395,9 +399,34 @@ function Eyebrow({ children, rule, light }: { children: ReactNode; rule?: boolea
 }
 
 // The customer's own photo when there is one, otherwise graphics generated in the site's style.
-function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style, image = s.image }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties; image?: string | undefined }) {
+// A photo; only when the site has none at all, generated art in its own style.
+function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style, image = s.image }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties | undefined; image?: string | undefined }) {
   const src = image || artDataUri(ctx.t.art, ctx.t, `${ctx.t.seed}|${s.type}|${slot}`, w, h);
   return <img src={src} alt={image ? s.heading : ""} loading="lazy" className={`w-full object-cover ${className}`} style={{ aspectRatio: `${w}/${h}`, borderRadius: "var(--s-radius)", ...style }} />;
+}
+
+// The service's icon in the design's own shape: round sites get circles, sharp ones squares.
+function ServiceIcon({ ctx, title, inverse, className = "" }: { ctx: Ctx; title: string; inverse?: boolean; className?: string }) {
+  const Icon = iconFor(title, ctx.site.business.industry);
+  const solid = ctx.t.elevation === "brutal" || ctx.t.radius <= 2;
+  const style: CSSProperties = inverse
+    ? { background: "color-mix(in srgb, currentColor 16%, transparent)" }
+    : solid
+      ? { background: "var(--s-primary)", color: "var(--s-on-primary)" }
+      : { background: "color-mix(in srgb, var(--s-primary) 14%, transparent)", color: "var(--s-primary)" };
+  return (
+    <span className={`grid h-12 w-12 shrink-0 place-items-center ${className}`} style={{ ...style, borderRadius: ctx.t.radius >= 18 ? "999px" : "min(var(--s-radius), 14px)" }} aria-hidden="true">
+      <Icon className="h-6 w-6" strokeWidth={1.6} />
+    </span>
+  );
+}
+
+const heroPhoto = (site: Site) => site.sections.find((x) => x.type === "hero")?.image || sitePhotos(site)[0];
+
+// The site's own photos, gallery first, so sections without one can borrow.
+function sitePhotos(site: Site): string[] {
+  const of = (type: Section["type"]) => site.sections.filter((x) => x.type === type);
+  return [...new Set([...of("gallery").flatMap(galleryImages), ...of("about").map((x) => x.image), ...of("hero").map((x) => x.image)].filter((x): x is string => !!x))];
 }
 
 function Heading({ ctx, s, eyebrow }: { ctx: Ctx; s: Section; eyebrow?: string }) {
@@ -452,7 +481,7 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
     case "about":
       return (
         <section className={`${pad} grid items-center gap-12 @3xl:grid-cols-[1fr_1.1fr] @3xl:gap-20`}>
-          <Visual ctx={ctx} s={s} slot={1} w={700} h={760} className={reveal} />
+          <Visual ctx={ctx} s={s} slot={1} image={s.image || sitePhotos(ctx.site).find((x) => x !== heroPhoto(ctx.site))} w={700} h={760} className={reveal} />
           <div className={reveal}>
             <Eyebrow>Om os</Eyebrow>
             <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
@@ -469,8 +498,9 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
               ? galleryImages(s).map((src, i) => (
                   <img key={i} src={src} alt={`${s.heading} ${i + 1}`} loading="lazy" className="mb-3 w-full break-inside-avoid object-cover" style={{ borderRadius: "var(--s-radius)" }} />
                 ))
-              : [0, 1, 2, 3, 4, 5].map((i) => <Visual key={i} ctx={ctx} s={s} slot={10 + i} w={600} h={[760, 600, 680, 820, 560, 700][i]!} className="mb-3 break-inside-avoid" />)}
+              : null}
           </div>
+          {!galleryImages(s).length && <Placeholder icon={<ImageIcon className="h-5 w-5" />}>Tilføj billeder af jeres arbejde. Galleriet vises først på siden, når der er billeder i det.</Placeholder>}
         </section>
       );
     case "testimonials":
@@ -609,16 +639,28 @@ function HeroActions({ s, ctx, light, center }: { s: Section; ctx: Ctx; light?: 
   );
 }
 
+// Rough width of a letter in em: capitals and wide display faces need more room.
+const letterWidth = (t: Design) => (t.headCase === "upper" ? 0.95 : 0.7) * (FONTS[t.font].head === "Archivo Black" || FONTS[t.font].head === "Syne" ? 1.2 : 1);
+
+// A headline that shares the row with a picture: the longest word must fit its half, not spill over.
+function fitHalf(heading: string, t: Design): CSSProperties {
+  const longest = Math.max(6, ...heading.split(/\s+/).map((w) => w.length)) * letterWidth(t);
+  return { "--fit-m": `${(86 / longest).toFixed(2)}cqi`, "--fit": `${(42 / longest).toFixed(2)}cqi` } as CSSProperties;
+}
+const HALF_TITLE = "s-head leading-[1.02] [font-size:min(3rem,var(--fit-m))] @3xl:[font-size:min(4.5rem,var(--fit))]";
+
 function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
   const { pad, site, t } = ctx;
   const services = site.sections.find((x) => x.type === "services")?.items ?? [];
   const eyebrow = [services[0]?.title, site.business.location].filter(Boolean).join(" · ");
+  // The hero's own photo, else one of the site's other photos.
+  const heroImg = s.image || sitePhotos(site)[0] || "";
   const title = "s-head leading-[1.05] text-4xl @3xl:text-6xl @5xl:text-7xl";
   switch (t.heroLayout) {
     case "full":
       return (
         <section className="relative isolate flex min-h-[36rem] items-center overflow-hidden @3xl:min-h-[46rem]">
-          <Visual ctx={ctx} s={s} slot={0} w={1600} h={900} className="absolute inset-0 -z-10 h-full" style={{ aspectRatio: "auto", borderRadius: 0 }} />
+          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1600} h={900} className="absolute inset-0 -z-10 h-full" style={{ aspectRatio: "auto", borderRadius: 0 }} />
           <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgb(0 0 0 / .45), rgb(0 0 0 / .62))" }} />
           <div className={`${pad} mx-auto max-w-4xl text-center`} style={{ color: "#fff" }}>
             <Eyebrow light rule>{eyebrow}</Eyebrow>
@@ -635,13 +677,13 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <h1 className={`${title} mx-auto max-w-5xl`}>{s.heading}</h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg opacity-70 @3xl:text-2xl">{s.body}</p>
           <HeroActions s={s} ctx={ctx} center />
-          <Visual ctx={ctx} s={s} slot={0} w={1400} h={640} className="mx-auto mt-16 max-w-6xl shadow-2xl" />
+          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1400} h={640} className="mx-auto mt-16 max-w-6xl shadow-2xl" />
         </section>
       );
     case "giant": {
       const longest = Math.max(6, ...s.heading.split(/\s+/).map((w) => w.length));
       // Capitals and wide display faces need more room per letter than lowercase.
-      const perLetter = (t.headCase === "upper" ? 0.95 : 0.7) * (FONTS[t.font].head === "Archivo Black" || FONTS[t.font].head === "Syne" ? 1.2 : 1);
+      const perLetter = letterWidth(t);
       return (
         <section className={ctx.compact ? "px-6 pt-12" : "px-6 pt-16 @3xl:px-12 @3xl:pt-24"}>
           <Eyebrow>{eyebrow}</Eyebrow>
@@ -650,7 +692,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
             <p className="max-w-2xl text-lg opacity-75 @3xl:text-xl">{s.body}</p>
             <HeroActions s={s} ctx={ctx} />
           </div>
-          <Visual ctx={ctx} s={s} slot={0} w={1600} h={420} className="mt-12" style={{ borderRadius: 0 }} />
+          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1600} h={420} className="mt-12" style={{ borderRadius: 0 }} />
         </section>
       );
     }
@@ -667,27 +709,26 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
               <p className="text-lg leading-relaxed opacity-75 @3xl:text-xl">{s.body}</p>
               <HeroActions s={s} ctx={ctx} />
             </div>
-            <Visual ctx={ctx} s={s} slot={0} w={1000} h={640} />
+            <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1000} h={640} />
           </div>
         </section>
       );
     case "collage": {
       // Three different photos: the hero's own, then the gallery's and "Om os"; generated art fills any gap.
       const others = [...site.sections.filter((x) => x.type === "gallery").flatMap((x) => x.images ?? []), ...site.sections.filter((x) => x.type === "about").map((x) => x.image)];
-      const extra = [...new Set(others.filter((x) => x && x !== s.image))];
-      const pic = (i: number) => extra[i - 1] ?? "";
+      const photos = [...new Set([s.image, ...others].filter(Boolean))];
       return (
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-2`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className="s-head text-5xl leading-[1.02] @3xl:text-7xl">{s.heading}</h1>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
             <HeroActions s={s} ctx={ctx} />
           </div>
           <div className="relative aspect-square">
-            <Visual ctx={ctx} s={s} slot={0} w={600} h={700} className="absolute left-0 top-[6%] !w-[62%] -rotate-3 shadow-2xl" />
-            <Visual ctx={ctx} s={s} slot={1} image={pic(1)} w={600} h={600} className="absolute right-0 top-0 !w-[48%] rotate-[5deg] shadow-2xl" />
-            <Visual ctx={ctx} s={s} slot={2} image={pic(2)} w={700} h={520} className="absolute bottom-0 right-[10%] !w-[52%] -rotate-2 shadow-2xl" />
+            <Visual ctx={ctx} s={s} slot={0} image={photos[0] ?? ""} w={600} h={700} className="absolute left-0 top-[6%] !w-[62%] -rotate-3 shadow-2xl" />
+            <Visual ctx={ctx} s={s} slot={1} image={photos[1] ?? ""} w={600} h={600} className="absolute right-0 top-0 !w-[48%] rotate-[5deg] shadow-2xl" />
+            <Visual ctx={ctx} s={s} slot={2} image={photos[2] ?? ""} w={700} h={520} className="absolute bottom-0 right-[10%] !w-[52%] -rotate-2 shadow-2xl" />
           </div>
         </section>
       );
@@ -697,11 +738,11 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className="s-head text-5xl leading-[1.02] @3xl:text-7xl">{s.heading}</h1>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
             <HeroActions s={s} ctx={ctx} />
           </div>
-          <Visual ctx={ctx} s={s} slot={0} w={800} h={900} />
+          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={800} h={900} />
         </section>
       );
   }
@@ -712,6 +753,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
   const items = s.items ?? [];
   const num = (i: number) => String(i + 1).padStart(2, "0");
   const onSurface = !(t.servicesLayout === "cards" && t.elevation === "flat");
+  const photos = sitePhotos(ctx.site);
   let body: ReactNode;
   switch (t.servicesLayout) {
     case "numbered":
@@ -720,8 +762,8 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
         <div className="mt-14 grid gap-12 @3xl:grid-cols-[1.3fr_1fr] @3xl:items-start">
           <ol style={{ borderTop: "1px solid color-mix(in srgb, currentColor 18%, transparent)" }}>
             {items.map((it, i) => (
-              <li key={i} className="grid grid-cols-[3rem_1fr] gap-x-5 py-7" style={{ borderBottom: "1px solid color-mix(in srgb, currentColor 18%, transparent)" }}>
-                <span className="s-head pt-1 text-xl opacity-50">{num(i)}</span>
+              <li key={i} className="grid grid-cols-[3rem_1fr] items-start gap-x-5 py-7" style={{ borderBottom: "1px solid color-mix(in srgb, currentColor 18%, transparent)" }}>
+                <ServiceIcon ctx={ctx} title={it.title} />
                 <div>
                   <h3 className="s-head text-2xl @3xl:text-3xl">{it.title}</h3>
                   <p className="mt-2 opacity-70">{it.text}</p>
@@ -729,7 +771,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               </li>
             ))}
           </ol>
-          <Visual ctx={ctx} s={s} slot={40} w={700} h={820} className="hidden @3xl:block" />
+          <Visual ctx={ctx} s={s} slot={40} image={photos[0] ?? ""} w={700} h={820} className="hidden @3xl:block" />
         </div>
       );
       break;
@@ -739,7 +781,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
           {items.slice(0, 4).map((it, i) => (
             <article key={i} className="grid items-center gap-10 @3xl:grid-cols-2 @3xl:gap-16">
               <div className={i % 2 ? "@3xl:order-2" : ""}>
-                <Visual ctx={ctx} s={s} slot={20 + i} w={800} h={560} />
+                <Visual ctx={ctx} s={s} slot={20 + i} image={photos.length ? photos[i % photos.length] : ""} w={800} h={560} />
               </div>
               <div>
                 <Eyebrow>{num(i)}</Eyebrow>
@@ -760,12 +802,13 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
               className={`flex flex-col justify-end rounded-[var(--s-radius)] p-7 ${i === 0 ? "min-h-64 @3xl:col-span-2 @3xl:row-span-2" : "min-h-44"}`}
               style={i === 0 ? { background: "var(--s-primary)", color: "var(--s-on-primary)" } : cardStyle(t, true)}
             >
-              <h3 className={`s-head ${i === 0 ? "text-4xl @3xl:text-5xl" : "text-2xl"}`}>{it.title}</h3>
+              <ServiceIcon ctx={ctx} title={it.title} inverse={i === 0} className="mb-auto" />
+              <h3 className={`s-head mt-8 ${i === 0 ? "text-4xl @3xl:text-5xl" : "text-2xl"}`}>{it.title}</h3>
               <p className="mt-2 text-[15px] opacity-80">{it.text}</p>
             </div>
           ))}
           <div className="hidden overflow-hidden rounded-[var(--s-radius)] @3xl:block">
-            <Visual ctx={ctx} s={s} slot={30} w={500} h={400} className="h-full" style={{ borderRadius: 0, aspectRatio: "auto" }} />
+            <Visual ctx={ctx} s={s} slot={30} image={photos[0] ?? ""} w={500} h={400} className="h-full" style={{ borderRadius: 0, aspectRatio: "auto" }} />
           </div>
         </div>
       );
@@ -775,6 +818,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
         <div className="mt-14 grid gap-12 @2xl:grid-cols-3">
           {items.map((it, i) => (
             <article key={i} className="border-t-2 border-[var(--s-primary)] pt-6">
+              <ServiceIcon ctx={ctx} title={it.title} className="mb-5" />
               <h3 className="s-head text-2xl @3xl:text-3xl">{it.title}</h3>
               <p className="mt-3 opacity-75">{it.text}</p>
             </article>
@@ -787,7 +831,7 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
         <div className="mt-14 grid gap-5 @2xl:grid-cols-3">
           {items.map((it, i) => (
             <div key={i} className="rounded-[var(--s-radius)] p-8" style={cardStyle(t, onSurface)}>
-              <img src={artDataUri(t.art, t, `${t.seed}|icon|${i}`, 80, 80)} alt="" className="mb-8 h-12 w-12 rounded-[min(var(--s-radius),14px)]" />
+              <ServiceIcon ctx={ctx} title={it.title} className="mb-8" />
               <h3 className="s-head text-2xl">{it.title}</h3>
               <p className="mt-3 text-[15px] opacity-75">{it.text}</p>
             </div>

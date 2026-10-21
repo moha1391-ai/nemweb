@@ -8,7 +8,6 @@ import { Switch } from "@/components/ui/switch";
 import { GalleryPicker, ImagePicker, type UploadImage } from "@/components/image-picker";
 import { safeUrl, type Review, type Section, type SectionType, type Site } from "@/lib/site";
 import { HERO_LABELS, REVIEWS_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
-import { artDataUri } from "@/lib/design/art";
 import { HERO_THUMBS, REVIEWS_THUMBS, SERVICES_THUMBS, ThumbPicker } from "./layout-thumbs";
 
 type Update = (fn: (s: Site) => Site) => void;
@@ -137,7 +136,7 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
         </Field>
       ) : section.image !== undefined && (
         <Field label="Billede">
-          <ImagePicker value={section.image} fallback={artDataUri(site.theme.art, site.theme, `${site.theme.seed}|${section.type}|0`, 800, 450)} onChange={(image) => patch({ image })} upload={upload} />
+          <ImagePicker value={section.image} photo emptyHint="Uden eget foto bruger siden et af jeres andre billeder." onChange={(image) => patch({ image })} upload={upload} />
         </Field>
       )}
 

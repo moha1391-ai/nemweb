@@ -40,7 +40,7 @@ export function SettingsPanel({ site, update, upload }: { site: Site; update: Up
       </Group>
 
       <Group title="Logo" hint="Vises i toppen og bunden af siden. Uden logo skrives navnet i sidens skrift.">
-        <ImagePicker value={b.logo ?? ""} fallback="" onChange={(url) => setB({ logo: url || undefined })} upload={upload} />
+        <ImagePicker value={b.logo ?? ""} onChange={(url) => setB({ logo: url || undefined })} upload={upload} />
       </Group>
 
       <Group title="Butik eller salon" hint="Har I et sted, kunderne kan besøge? Så vises adresse, “Find vej” og åbningstider.">

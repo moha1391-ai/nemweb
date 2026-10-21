@@ -40,7 +40,7 @@ const FACTS: [typeof Palette, string, string][] = [
   [Palette, "Unikt design", "Layout, skrift og farver sammensættes ud fra jeres personlighed. Ingen fast skabelon."],
   [Layers, "Tre forslag at vælge imellem", "Tre retninger med hver sit udtryk, så I kan vælge det, der føles rigtigt."],
   [Dices, "Ret én ting ad gangen", "Ny topsektion, skrift eller farver med ét klik. Resten bliver, hvor det er."],
-  [ImageIcon, "Billeder fra start", "Gratis fotos fra vores fotobank eller jeres egne billeder. Grafik i sidens stil, hvor der mangler et."],
+  [ImageIcon, "Billeder fra start", "Gratis fotos fra vores fotobank eller jeres egne billeder. Ikoner til jeres ydelser følger med."],
   [ShieldCheck, "Ærligt indhold", "Vi opdigter aldrig anmeldelser, priser eller tal. Det, der mangler, beder vi jer om."],
   [Smartphone, "Mobilvenlig", "Siden ser skarp ud på telefon, tablet og computer."],
 ];
