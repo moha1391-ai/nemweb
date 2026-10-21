@@ -52,12 +52,13 @@ function PlansEditor({ plans, onChange }: { plans: Plan[]; onChange: (p: Plan[])
   return (
     <div className="space-y-3">
       {plans.map((p, i) => (
-        <div key={i} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_110px_110px_80px_auto]">
+        <div key={i} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_100px_100px_80px_80px_auto]">
           <div className="space-y-1"><Label>Id</Label><Input value={p.id} onChange={(e) => set(i, { id: e.target.value })} className="font-mono" /></div>
           <div className="space-y-1"><Label>Navn</Label><Input value={p.name} onChange={(e) => set(i, { name: e.target.value })} /></div>
           <div className="space-y-1"><Label>Kr./md.</Label><Input inputMode="numeric" value={p.monthly} onChange={(e) => set(i, { monthly: num(e.target.value) })} /></div>
           <div className="space-y-1"><Label>Årlig, kr./md.</Label><Input inputMode="numeric" value={p.yearlyPerMonth} onChange={(e) => set(i, { yearlyPerMonth: num(e.target.value) })} /></div>
-          <div className="space-y-1"><Label>Sites</Label><Input inputMode="numeric" value={p.sites} onChange={(e) => set(i, { sites: num(e.target.value) })} /></div>
+          <div className="space-y-1"><Label title="Udgivne eller sendt til udgivelse">Udgivne</Label><Input inputMode="numeric" value={p.liveSites} onChange={(e) => set(i, { liveSites: num(e.target.value) })} /></div>
+          <div className="space-y-1"><Label>Kladder</Label><Input inputMode="numeric" value={p.drafts} onChange={(e) => set(i, { drafts: num(e.target.value) })} /></div>
           <div className="flex items-end gap-2 pb-1">
             <label className="flex items-center gap-1.5 text-[13px]"><input type="radio" name="highlight" checked={!!p.highlight} onChange={() => onChange(plans.map((x, j) => ({ ...x, highlight: j === i })))} /> Anbefalet</label>
             <Button size="icon" variant="ghost" aria-label={`Slet ${p.name}`} onClick={() => onChange(plans.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
@@ -65,7 +66,7 @@ function PlansEditor({ plans, onChange }: { plans: Plan[]; onChange: (p: Plan[])
           <div className="space-y-1 md:col-span-6"><Label>Indhold (én linje pr. punkt)</Label><Textarea rows={3} value={p.features.join("\n")} onChange={(e) => set(i, { features: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></div>
         </div>
       ))}
-      <Button size="sm" variant="outline" onClick={() => onChange([...plans, { id: `plan-${plans.length + 1}`, name: "Ny plan", monthly: 0, yearlyPerMonth: 0, sites: 1, features: [] }])}><Plus className="h-4 w-4" /> Tilføj plan</Button>
+      <Button size="sm" variant="outline" onClick={() => onChange([...plans, { id: `plan-${plans.length + 1}`, name: "Ny plan", monthly: 0, yearlyPerMonth: 0, liveSites: 1, drafts: 1, features: [] }])}><Plus className="h-4 w-4" /> Tilføj plan</Button>
     </div>
   );
 }

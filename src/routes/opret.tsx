@@ -20,7 +20,7 @@ import { DesignDialog } from "@/components/design-dialog";
 import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
-import { portalCreateSite, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
+import { portalCreateSite, portalSiteAllowance, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
 import { type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
 import { hexToOklch } from "@/lib/design/color";
 
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/opret")({
 
 // Same order as moneyweb's wizard: who you are, what you do, where, the look, then the
 // extras, and the e-mail last, before any proposal is shown.
-const STEPS = ["Velkommen", "Branche", "Virksomhed", "Områder", "Stil", "Sidste valg", "Funktioner", "Logo", "Billeder", "Kontakt", "Forslag"];
+const STEPS = ["Velkommen", "Branche", "Virksomhed", "Områder", "Stil", "Sidste valg", "Funktioner", "Logo", "Billeder", "Kontakt", "Din side"];
 const S = { welcome: 0, industry: 1, business: 2, areas: 3, style: 4, choice: 5, features: 6, logo: 7, photos: 8, gate: 9, proposals: 10 } as const;
 const REGIONS = ["Nordjylland", "Midtjylland", "Sønderjylland", "Fyn", "Sjælland", "Hovedstaden", "Lolland-Falster", "Bornholm", "Hele landet"];
 
@@ -86,6 +86,9 @@ function Wizard() {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [account, setAccount] = useState(false);
+  // A logged-in customer whose plan has no room for another site is told right away.
+  const [allowance, setAllowance] = useState<{ used: number; allowed: number } | null>(null);
+  const full = !!allowance && allowance.used >= allowance.allowed;
   const [logoColor, setLogoColor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,7 +104,12 @@ function Wizard() {
     } catch {}
     setLoaded(true);
     // Logged-in customers upload straight to their account; drafts keep images in the browser.
-    getCustomerMe().then((me) => setAccount(!!me)).catch(() => {});
+    getCustomerMe()
+      .then(async (me) => {
+        setAccount(!!me);
+        if (me) setAllowance((await portalSiteAllowance()).drafts);
+      })
+      .catch(() => {});
   }, []);
   useEffect(() => {
     if (!loaded) return;
@@ -180,6 +188,16 @@ function Wizard() {
         <p className="mt-2 text-xs font-semibold text-muted-foreground lg:hidden">Trin {step + 1} af {STEPS.length}: {STEPS[step]}</p>
       </div>
       <div className={`container-page pb-28 pt-8 ${wide}`}>
+        {full && (
+          <div className="mb-8 rounded-2xl border border-accent bg-accent/15 p-5 text-[15px]" role="status">
+            <p className="font-semibold">Du har allerede {allowance!.allowed === 1 ? "en kladde" : `${allowance!.allowed} kladder`}, som er det, din plan giver.</p>
+            <p className="mt-1 text-muted-foreground">Vi vil hellere hjælpe dig med at gøre én side rigtig god. Ret i den, du har, slet en kladde for at starte forfra, eller opgrader til en plan med flere kladder.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild size="sm"><Link to="/portal">Til mine sider</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/portal/abonnement">Se planer</Link></Button>
+            </div>
+          </div>
+        )}
 
         <div key={step} className="fade-up">
           {step === S.welcome && <WelcomeStep owner={owner} setOwner={setOwner} onEnter={next} />}
@@ -241,7 +259,7 @@ function WelcomeStep({ owner, setOwner, onEnter }: { owner: string; setOwner: (v
         </Field>
       </div>
       <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-        {["Tre forslag med det samme", "Ret alt bagefter", "Betal først, når siden går live"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" />{t}</li>)}
+        {["Din side på få minutter", "Ret alt bagefter", "Betal først, når siden går live"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" />{t}</li>)}
       </ul>
     </div>
   );
@@ -672,11 +690,11 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
         <p className="flex items-center gap-2 text-sm font-semibold text-primary"><span className="flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" style={{ animationDelay: `${i * 150}ms` }} />)}</span> Din hjemmeside er næsten klar</p>
         <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Tilbage</button>
         <h1 className="text-3xl font-bold sm:text-4xl">Hvor skal vi sende din hjemmeside{name ? `, ${name.split(" ")[0]}` : ""}?</h1>
-        <p className="text-muted-foreground">Vi gemmer dine tre forslag på en gratis konto og sender dig et link, så du altid kan vende tilbage og rette. Ingen binding, intet betalingskort.</p>
+        <p className="text-muted-foreground">Vi gemmer din hjemmeside på en gratis konto og sender dig et link, så du altid kan vende tilbage og rette. Ingen binding, intet betalingskort.</p>
         <Field label="E-mail *"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="din@email.dk" /></Field>
         <Field label="Mobilnummer"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" placeholder="12 34 56 78" /></Field>
         {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Gemmer…</> : <>Vis mine forslag <ArrowRight className="h-4 w-4" /></>}</Button>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Gemmer…</> : <>Vis min hjemmeside <ArrowRight className="h-4 w-4" /></>}</Button>
         <p className="text-xs text-muted-foreground">Ved at fortsætte accepterer du vores <Link to="/vilkaar" className="underline">vilkår</Link> og <Link to="/privatliv" className="underline">privatlivspolitik</Link>. Vi bruger kun dine oplysninger til din hjemmeside.</p>
       </form>
       <aside className="rounded-2xl border border-border bg-card p-6">
@@ -686,7 +704,7 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
         </ul>
         <div className="mt-6 rounded-xl bg-secondary p-4 text-sm">
           <div className="font-semibold">Næste skridt</div>
-          <p className="mt-1 text-muted-foreground">Du ser tre forskellige forslag med det samme, vælger ét og retter det til i editoren. Du betaler først, når siden skal gå live.</p>
+          <p className="mt-1 text-muted-foreground">Du ser din hjemmeside med det samme og retter den til i editoren. Du betaler først, når siden skal gå live.</p>
         </div>
       </aside>
     </div>
@@ -836,7 +854,8 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
     // A chosen design gives three variations of it; otherwise three different designs.
     const preset = presetById(data.preset);
     const seed = `${data.business.name}|${Date.now()}`;
-    const found = preset ? [0, 1, 2].map((i) => presetDesign(preset, designInput(data), `${seed}|${i}`)) : proposeDesigns(data, seed);
+    // One proposal, made well: the chosen design (or the best fit), with a new variation on request.
+    const found = preset ? [presetDesign(preset, designInput(data), seed)] : proposeDesigns(data, seed, 1);
     const t = setInterval(() => {
       i++;
       setDone(i);
@@ -857,8 +876,9 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
     for (const p of auto ?? []) void trackStockDownload({ data: { downloadLocation: p.downloadLocation } }).catch(() => {});
     const me = await getCustomerMe().catch(() => null);
     if (me) {
-      const { id } = await portalCreateSite({ data: { site: (await uploadInlineImages(site)) as never } });
-      return onDone(id, true);
+      const res = await portalCreateSite({ data: { site: (await uploadInlineImages(site)) as never } });
+      if (!res.ok) return toast.error(res.error, { action: { label: "Til mine sider", onClick: () => (window.location.href = "/portal") }, duration: 15000 });
+      return onDone(res.id, true);
     }
     try {
       saveSite(site);
@@ -888,85 +908,29 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
     );
   }
 
-  // Preview each design with the content the customer will actually get.
-  const previews = proposals.map((c) => ({ c, site: buildSite(data, c.design, templateOverrides) }));
+  // The proposal with the content the customer will actually get.
+  const c = proposals[0]!;
+  const site = buildSite(data, c.design, templateOverrides);
+  const preset = presetById(data.preset);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold">Vælg en retning</h1>
-          <p className="mt-2 text-muted-foreground">{presetById(data.preset) ? `Tre udgaver af ${presetById(data.preset)!.name}, det design du valgte. Alt kan justeres bagefter.` : "Tre forslag med hver sit udtryk. Alt kan justeres bagefter."}</p>
+          <h1 className="text-4xl font-bold">Her er jeres hjemmeside</h1>
+          <p className="mt-2 max-w-2xl text-muted-foreground">Bygget ud fra jeres svar{preset ? ` i designet ${preset.name}` : ""}: {describe(c.design).toLowerCase()} Tekster, billeder og farver kan rettes bagefter.</p>
         </div>
-        <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Tre nye forslag</Button>
-      </div>
-      <ProposalCarousel count={previews.length}>
-        {previews.map(({ c, site }, i) => (
-          <div key={c.design.seed} className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-card lg:grid-cols-[1fr_280px]">
-            {/* The whole proposed page; scroll inside it, swipe sideways for the next one. */}
-            <div className="max-h-[68vh] overflow-y-auto overscroll-contain border-b border-border lg:border-b-0 lg:border-r" tabIndex={-1}>
-              <ScaledPreview height={3400}>
-                <SiteRenderer site={site} />
-              </ScaledPreview>
-            </div>
-            <div className="flex flex-col gap-3 p-5">
-              <span className="w-fit rounded-full bg-foreground px-2.5 py-1 text-xs font-semibold text-background">Forslag {i + 1}</span>
-              <p className="text-[15px]">{describe(c.design)}</p>
-              <p className="text-xs text-muted-foreground">Scroll i forhåndsvisningen for at se hele siden.</p>
-              <Button className="mt-auto" onClick={() => choose(c)}>Vælg forslag {i + 1}</Button>
-            </div>
-          </div>
-        ))}
-      </ProposalCarousel>
-    </div>
-  );
-}
-
-// One proposal at a time, side by side: swipe, arrows, the numbered tabs or the arrow keys.
-function ProposalCarousel({ count, children }: { count: number; children: React.ReactNode }) {
-  const track = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const go = (i: number) => {
-    const el = track.current;
-    if (!el) return;
-    const next = Math.max(0, Math.min(count - 1, i));
-    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
-  };
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const onScroll = () => setActive(Math.round(el.scrollLeft / el.clientWidth));
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest("input, textarea")) return;
-      if (e.key === "ArrowRight") go(active + 1);
-      if (e.key === "ArrowLeft") go(active - 1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-  const arrow = "grid h-10 w-10 place-items-center rounded-full border border-border bg-card shadow-card transition hover:bg-secondary disabled:opacity-30";
-  return (
-    <div className="space-y-4" role="region" aria-roledescription="karrusel" aria-label="Designforslag">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex gap-1 rounded-full bg-secondary p-1" role="tablist">
-          {Array.from({ length: count }, (_, i) => (
-            <button key={i} type="button" role="tab" aria-selected={active === i} aria-label={`Forslag ${i + 1}`} onClick={() => go(i)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition sm:px-4 sm:text-sm ${active === i ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-              <span className="hidden sm:inline">Forslag </span>{i + 1}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <button type="button" className={arrow} onClick={() => go(active - 1)} disabled={active === 0} aria-label="Forrige forslag"><ArrowLeft className="h-4 w-4" /></button>
-          <button type="button" className={arrow} onClick={() => go(active + 1)} disabled={active === count - 1} aria-label="Næste forslag"><ArrowRight className="h-4 w-4" /></button>
+        <div className="flex flex-wrap gap-2">
+          {/* A new look for the same content; the texts are not written again. */}
+          <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Prøv en anden udgave</Button>
+          <Button onClick={() => choose(c)}>Brug denne side <ArrowRight className="h-4 w-4" /></Button>
         </div>
       </div>
-      <div ref={track} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {(Array.isArray(children) ? children : [children]).map((child, i) => (
-          <div key={i} className="w-full shrink-0 snap-center px-0.5" aria-hidden={active !== i}>{child}</div>
-        ))}
+      {/* The whole page at real size; scroll inside it. */}
+      <div className="max-h-[72vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-card" tabIndex={0} aria-label="Forhåndsvisning af hjemmesiden">
+        <SiteRenderer site={site} />
+      </div>
+      <div className="flex justify-end">
+        <Button size="lg" onClick={() => choose(c)}>Brug denne side <ArrowRight className="h-4 w-4" /></Button>
       </div>
     </div>
   );

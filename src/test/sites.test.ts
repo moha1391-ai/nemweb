@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, resetDbForTests, schema } from "@/server/db";
 import { hashPassword } from "@/server/auth/crypto";
 import { changePassword, createSession, getSession } from "@/server/auth/service";
-import { createOwnedSite, deleteOwnedDraft, getOwnedSite, listOwnedSites, saveOwnedSite, siteDocSchema } from "@/server/sites";
+import { createOwnedSite, createSiteWithinAllowance, deleteOwnedDraft, getOwnedSite, siteAllowance, listOwnedSites, saveOwnedSite, siteDocSchema } from "@/server/sites";
 import { buildSite, type Site, type WizardData } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -67,6 +67,32 @@ describe("customer sites", () => {
   it("rejects documents that are not sites", () => {
     expect(siteDocSchema.safeParse({ id: "x" }).success).toBe(false);
     expect(siteDocSchema.safeParse({ ...buildSite(wizard), sections: Array.from({ length: 41 }, (_, i) => ({ id: `s${i}`, type: "text" })) }).success).toBe(false);
+  });
+});
+
+describe("sites per customer", () => {
+  it("counts drafts and published sites against the plan", async () => {
+    const a = await customer("a@eksempel.dk");
+    expect(await siteAllowance(a.id)).toMatchObject({ drafts: { used: 0, allowed: 1 }, live: { used: 0, allowed: 1 }, plan: null });
+    const first = await createSiteWithinAllowance(a.id, buildSite(wizard));
+    expect(first.ok).toBe(true);
+    // Without a plan: one draft.
+    expect((await createSiteWithinAllowance(a.id, buildSite(wizard))).ok).toBe(false);
+    const db = await getDb();
+    await db.insert(schema.subscriptions).values({ userId: a.id, planId: "pro", status: "active" });
+    expect(await siteAllowance(a.id)).toMatchObject({ drafts: { used: 1, allowed: 3 }, live: { allowed: 1 }, plan: "Pro" });
+    const second = await createSiteWithinAllowance(a.id, buildSite(wizard));
+    expect(second.ok).toBe(true);
+    // Pro: one site may be sent for publishing; the second stays a draft.
+    const send = async (r: typeof first) => (r.ok ? (await saveOwnedSite(a.id, { ...(r.row.data as Site), status: "published-pending" }))!.status : null);
+    expect(await send(first)).toBe("published-pending");
+    expect(await send(second)).toBe("draft");
+    await db.update(schema.subscriptions).set({ planId: "business" }).where(eq(schema.subscriptions.userId, a.id));
+    expect(await siteAllowance(a.id)).toMatchObject({ drafts: { used: 1, allowed: 5 }, live: { used: 1, allowed: 3 } });
+    expect(await send(second)).toBe("published-pending");
+    // A cancelled plan no longer counts.
+    await db.update(schema.subscriptions).set({ status: "canceled" }).where(eq(schema.subscriptions.userId, a.id));
+    expect(await siteAllowance(a.id)).toMatchObject({ drafts: { allowed: 1 }, live: { used: 2, allowed: 1 } });
   });
 });
 

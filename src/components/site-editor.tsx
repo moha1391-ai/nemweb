@@ -41,6 +41,8 @@ export interface SiteEditorProps {
   initial: Site;
   // Called (debounced) with every change.
   save: (site: Site) => void | Promise<void>;
+  // Portal: asks the server to send the site for publishing (checks the plan first).
+  requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string }>) | undefined;
   // Designs of the customer's other sites in the same industry; new styles avoid them.
   others: Design[];
   back: ReactNode;
@@ -65,7 +67,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
@@ -296,7 +298,18 @@ export function SiteEditor({ initial, save, others, back, uploadImage = draftUpl
         </SheetContent>
       </Sheet>
 
-      <PublishDialog open={publish} onOpenChange={setPublish} site={site} missing={missing} plans={plans} mode={mode} onSubmit={() => { update((s) => ({ ...s, status: "published-pending" })); setPublish(false); toast.success("Tak! Vi gennemgår siden og giver besked, når den er live."); }} />
+      <PublishDialog open={publish} onOpenChange={setPublish} site={site} missing={missing} plans={plans} mode={mode} onSubmit={async () => {
+        if (requestPublish) {
+          const res = await requestPublish().catch(() => ({ ok: false as const, error: "Siden kunne ikke sendes. Prøv igen." }));
+          if (!res.ok) {
+            toast.error(res.error, { duration: 12000 });
+            return;
+          }
+        }
+        update((s) => ({ ...s, status: "published-pending" }));
+        setPublish(false);
+        toast.success("Tak! Vi gennemgår siden og giver besked, når den er live.");
+      }} />
     </div>
     </StockContext.Provider>
   );

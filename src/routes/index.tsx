@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "NemWeb – en hjemmeside, der ligner jer" },
-      { name: "description", content: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Tre forslag, ingen skabelon. Hosting, SEO og ændringer inkluderet." },
+      { name: "description", content: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Én gennemarbejdet side med tekster skrevet til jer. Hosting, SEO og ændringer inkluderet." },
       { property: "og:title", content: "NemWeb – din egen hjemmeside på få minutter" },
       { property: "og:description", content: "Professionelle hjemmesider til danske små virksomheder. Ingen to ens." },
     ],
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
 
 
 const FAQ = [
-  ["Skal jeg kunne kode?", "Nej. Du svarer på nogle få spørgsmål om din virksomhed, og så designer vi tre forslag. Alt kan redigeres med klik."],
+  ["Skal jeg kunne kode?", "Nej. Du svarer på nogle få spørgsmål om din virksomhed, og så laver vi en færdig hjemmeside med tekster skrevet til jer. Alt kan redigeres med klik."],
   ["Kommer min side til at ligne konkurrentens?", "Nej. Designet sammensættes ud fra jeres personlighed og sammenlignes med de sider, vi allerede har lavet i jeres branche, så det skiller sig ud."],
   ["Hvad koster det?", "Der er ingen oprettelsesgebyr. Du betaler et fast månedligt beløb, som dækker hosting, SSL og løbende ændringer."],
   ["Kan jeg bruge mit eget domæne?", "Ja. På Pro og Business kan du forbinde dit eget domæne eller bruge et gratis NemWeb-subdomæne."],
@@ -38,7 +38,7 @@ const FAQ = [
 
 const FACTS: [typeof Palette, string, string][] = [
   [Palette, "Unikt design", "Layout, skrift og farver sammensættes ud fra jeres personlighed. Ingen fast skabelon."],
-  [Layers, "Tre forslag at vælge imellem", "Tre retninger med hver sit udtryk, så I kan vælge det, der føles rigtigt."],
+  [Layers, "Tekster skrevet til jer", "Teksterne skrives ud fra jeres svar, så siden lyder som jer. Ingen standardfraser."],
   [Dices, "Ret én ting ad gangen", "Ny topsektion, skrift eller farver med ét klik. Resten bliver, hvor det er."],
   [ImageIcon, "Billeder fra start", "Gratis fotos fra vores fotobank eller jeres egne billeder. Ikoner til jeres ydelser følger med."],
   [ShieldCheck, "Ærligt indhold", "Vi opdigter aldrig anmeldelser, priser eller tal. Det, der mangler, beder vi jer om."],
@@ -144,7 +144,7 @@ function Index() {
               </div>
               <div className="mt-7 grid grid-cols-2 gap-4 border-t border-border pt-6 text-left text-[13px]">
                 <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary"><ClipboardList className="h-4 w-4" /></span>Svar på få spørgsmål (2 min.)</div>
-                <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary"><Eye className="h-4 w-4" /></span>Se tre forslag, før du beslutter dig</div>
+                <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary"><Eye className="h-4 w-4" /></span>Se din side, før du beslutter dig</div>
               </div>
             </form>
           </div>

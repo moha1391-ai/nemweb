@@ -56,7 +56,8 @@ const plan = z.object({
   name: z.string().min(1, "Planen skal have et navn.").max(40),
   monthly: z.number().int().min(0),
   yearlyPerMonth: z.number().int().min(0),
-  sites: z.number().int().min(1),
+  liveSites: z.number().int().min(1).max(50),
+  drafts: z.number().int().min(1).max(50),
   features: z.array(z.string().max(80)).max(20),
   highlight: z.boolean().optional(),
 });

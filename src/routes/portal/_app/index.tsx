@@ -5,7 +5,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { portalDeleteSite, portalImportDrafts, portalOverview } from "@/functions/portal";
-import { clearDrafts, loadSites, type Site } from "@/lib/site";
+import { clearDrafts, deleteSite as forgetLocalDraft, loadSites, type Site } from "@/lib/site";
 
 export const Route = createFileRoute("/portal/_app/")({
   loader: () => portalOverview(),
@@ -42,10 +42,13 @@ function Overview() {
   };
 
   const importDrafts = async () => {
-    const { ids } = await portalImportDrafts({ data: { sites: drafts as never } });
-    clearDrafts();
-    setDrafts([]);
-    toast.success(ids.length === 1 ? "Hjemmesiden er gemt på din konto." : `${ids.length} hjemmesider er gemt på din konto.`);
+    const { ids, skipped } = await portalImportDrafts({ data: { sites: drafts as never } });
+    // The ones the plan had room for are imported in order; the rest stay in this browser.
+    if (!skipped) clearDrafts();
+    else for (const d of drafts.slice(0, ids.length)) forgetLocalDraft(d.id);
+    setDrafts(drafts.slice(ids.length));
+    if (ids.length) toast.success(ids.length === 1 ? "Hjemmesiden er gemt på din konto." : `${ids.length} hjemmesider er gemt på din konto.`);
+    if (skipped) toast.error("Din plan har ikke plads til flere hjemmesider. Slet en kladde, eller opgrader for at gemme resten.");
     router.invalidate();
   };
 
@@ -83,7 +86,15 @@ function Overview() {
 
       <div className="mt-8 flex items-center justify-between gap-4">
         <h2 className="font-display text-xl">Mine hjemmesider</h2>
-        <Button asChild variant="outline" size="sm"><Link to="/opret"><Plus className="h-4 w-4" /> Ny hjemmeside</Link></Button>
+        {d.allowance.drafts.used < d.allowance.drafts.allowed ? (
+          <Button asChild variant="outline" size="sm"><Link to="/opret"><Plus className="h-4 w-4" /> Ny hjemmeside</Link></Button>
+        ) : (
+          // One good site rather than many drafts; more come with a plan that includes them.
+          <p className="text-right text-[13px] text-muted-foreground">
+            {d.allowance.drafts.allowed === 1 ? "Du har 1 kladde, som er det, din plan giver." : `Du har ${d.allowance.drafts.allowed} kladder, som er det, din plan giver.`}{" "}
+            <Link to="/portal/abonnement" className="font-semibold text-primary hover:underline">Se planer</Link>
+          </p>
+        )}
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {d.sites.map((s) => (

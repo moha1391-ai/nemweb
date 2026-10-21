@@ -1,11 +1,13 @@
 // Customer sites stored in the database. Every function takes the owner's user id and
 // only ever touches that customer's rows.
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "./db";
 import { slugify, type Site } from "@/lib/site";
 import { normalizeDesign } from "@/lib/design/dna";
 import { importItemsAsReviews } from "./reviews";
+import { getSetting } from "./settings";
+import { NO_PLAN } from "@/lib/plans";
 
 // The site document is rendered by our own components, so a loose structural check is
 // enough to keep out garbage; the size cap keeps uploaded images within reason.
@@ -74,6 +76,41 @@ export async function createOwnedSite(userId: string, site: Site): Promise<Row> 
   return row!;
 }
 
+// How many sites a customer may have, by status: what their plan includes (admin → Indstillinger
+// → Planer), or one draft without a plan. Quality over quantity.
+export interface Allowance {
+  drafts: { used: number; allowed: number };
+  live: { used: number; allowed: number };
+  plan: string | null;
+}
+export async function siteAllowance(userId: string): Promise<Allowance> {
+  const db = await getDb();
+  const [sub] = await db
+    .select()
+    .from(schema.subscriptions)
+    .where(and(eq(schema.subscriptions.userId, userId), ne(schema.subscriptions.status, "canceled")))
+    .orderBy(desc(schema.subscriptions.createdAt))
+    .limit(1);
+  const plan = sub ? (await getSetting("pricing.plans")).find((p) => p.id === sub.planId) : undefined;
+  const limits = plan ?? NO_PLAN;
+  const rows = await db.select({ status: schema.sites.status, n: sql<number>`count(*)::int` }).from(schema.sites).where(eq(schema.sites.userId, userId)).groupBy(schema.sites.status);
+  const count = (s: Status) => rows.find((r) => r.status === s)?.n ?? 0;
+  return {
+    drafts: { used: count("draft"), allowed: Math.max(1, limits.drafts ?? 1) },
+    live: { used: count("published") + count("published-pending"), allowed: Math.max(1, limits.liveSites ?? 1) },
+    plan: plan?.name ?? null,
+  };
+}
+
+export const DRAFTS_FULL = "Du har allerede det antal kladder, din plan giver. Ret i en af dem, slet en kladde, eller opgrader til en plan med flere.";
+export const LIVE_FULL = "Din plan har ikke plads til flere udgivne hjemmesider. Opgrader til en plan med flere, eller skriv til os.";
+
+export async function createSiteWithinAllowance(userId: string, site: Site): Promise<{ ok: true; row: Row } | { ok: false; error: string }> {
+  const a = await siteAllowance(userId);
+  if (a.drafts.used >= a.drafts.allowed) return { ok: false, error: DRAFTS_FULL };
+  return { ok: true, row: await createOwnedSite(userId, site) };
+}
+
 // Customers may delete their own drafts. A site sent for publishing or live stays: taking it
 // down goes through us. Reviews and messages for the site go with it (cascade).
 export async function deleteOwnedDraft(userId: string, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -90,7 +127,11 @@ export async function saveOwnedSite(userId: string, site: Site): Promise<Row | n
   const current = await getOwnedSite(userId, site.id);
   if (!current) return null;
   let status: Status = current.status;
-  if (current.status === "draft" && site.status === "published-pending") status = "published-pending";
+  // Sending for publishing takes a live slot; without one the site stays a draft.
+  if (current.status === "draft" && site.status === "published-pending") {
+    const a = await siteAllowance(userId);
+    if (a.live.used < a.live.allowed) status = "published-pending";
+  }
   const slug = site.seo.slug && site.seo.slug !== current.slug ? await uniqueSlug(site.seo.slug, current.id) : current.slug;
   const db = await getDb();
   const [row] = await db

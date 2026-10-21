@@ -13,7 +13,7 @@ import { aiEnabled, writeSiteTexts } from "@/server/ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
-import { createOwnedSite, deleteOwnedDraft, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
+import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema } from "@/server/sites";
 import type { Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -49,7 +49,7 @@ export const portalWriteSiteTexts = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = await requireCustomer();
     if (!aiEnabled()) return { ok: false as const, error: "AI er ikke slået til." };
-    // Each call costs money: a few per hour per customer is plenty for "Tre nye forslag".
+    // Each call costs money: a few per hour per customer is plenty.
     const db = await getDb();
     const [recent] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -92,6 +92,7 @@ export const portalOverview = createServerFn({ method: "GET" }).handler(async ()
   return {
     // A badge count must never take the whole overview down.
     unreadMessages: await unreadCount(user.id).catch(() => 0),
+    allowance: await siteAllowance(user.id),
     welcome: settings["texts.portalWelcome"],
     supportEmail: settings["texts.supportEmail"],
     sites: sites.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug, status: s.status, updatedAt: iso(s.updatedAt)!, customDomain: s.customDomain })),
@@ -139,10 +140,32 @@ export const portalCreateSite = createServerFn({ method: "POST" })
   .validator(z.object({ site: siteDocSchema }))
   .handler(async ({ data }) => {
     const session = await requireCustomer();
-    const row = await createOwnedSite(session.user.id, data.site as unknown as Site);
-    await audit({ ...actor(session), action: "site.created", targetType: "site", targetId: row.id });
-    return { id: row.id };
+    const res = await createSiteWithinAllowance(session.user.id, data.site as unknown as Site);
+    if (!res.ok) return res;
+    await audit({ ...actor(session), action: "site.created", targetType: "site", targetId: res.row.id });
+    return { ok: true as const, id: res.row.id };
   });
+
+// "Send til udgivelse": checked against the plan before the customer is told it went through.
+export const portalRequestPublish = createServerFn({ method: "POST" })
+  .validator(z.object({ id: siteId }))
+  .handler(async ({ data }) => {
+    const session = await requireCustomer();
+    const row = await getOwnedSite(session.user.id, data.id);
+    if (!row) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    if (row.status !== "draft") return { ok: true as const };
+    const a = await siteAllowance(session.user.id);
+    if (a.live.used >= a.live.allowed) return { ok: false as const, error: LIVE_FULL };
+    const saved = await saveOwnedSite(session.user.id, { ...rowToSite(row), status: "published-pending" });
+    if (saved?.status !== "published-pending") return { ok: false as const, error: LIVE_FULL };
+    await audit({ ...actor(session), action: "site.publish_requested", targetType: "site", targetId: row.id });
+    return { ok: true as const };
+  });
+
+export const portalSiteAllowance = createServerFn({ method: "GET" }).handler(async () => {
+  const { user } = await requireCustomer();
+  return siteAllowance(user.id);
+});
 
 // Drafts made in this browser before the customer had an account.
 export const portalImportDrafts = createServerFn({ method: "POST" })
@@ -150,12 +173,14 @@ export const portalImportDrafts = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = await requireCustomer();
     const ids: string[] = [];
+    // Only as many as the plan allows; the rest stay in the browser.
     for (const s of data.sites) {
-      const row = await createOwnedSite(session.user.id, s as unknown as Site);
-      ids.push(row.id);
+      const res = await createSiteWithinAllowance(session.user.id, s as unknown as Site);
+      if (!res.ok) break;
+      ids.push(res.row.id);
     }
     await audit({ ...actor(session), action: "site.drafts_imported", metadata: { count: ids.length } });
-    return { ids };
+    return { ids, skipped: data.sites.length - ids.length };
   });
 
 /* ---------- Contact form messages ---------- */

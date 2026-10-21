@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { Button } from "@/components/ui/button";
-import { portalGetSite, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { portalGetSite, portalRequestPublish, portalSaveSite, portalUploadImage } from "@/functions/portal";
 import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
@@ -37,6 +37,7 @@ function PortalEditor() {
       reviewsLink={<Link to="/portal/anmeldelser" search={{ site: site.id }} className="font-semibold text-primary hover:underline">Gå til Anmeldelser</Link>}
       initial={site}
       save={save}
+      requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
       others={others}
       back={<Button asChild variant="ghost" size="sm"><Link to="/portal" aria-label="Tilbage til oversigten"><ArrowLeft className="h-4 w-4" /></Link></Button>}
     />
