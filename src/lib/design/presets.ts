@@ -1,16 +1,17 @@
-// Twelve named designs, like a template gallery, built from the design DNA: each one
+// Named designs, like a template gallery, built from the design DNA: each one
 // fixes the genes that give it its character and lets the rest (hue, details) follow
 // the customer, so two salons choosing "Lumo" still don't look identical.
 import { sampleDesign, type Candidate, type DesignInput, type Gene } from "./dna";
 import { NEUTRAL_PERSONA } from "./persona";
 
-export type PresetTag = "lys" | "moerk" | "stort-billede" | "flere-billeder";
+export type PresetTag = "lys" | "moerk" | "stort-billede" | "flere-billeder" | "formular";
 export const PRESET_FILTERS: { id: PresetTag | "alle"; label: string }[] = [
   { id: "alle", label: "Alle designs" },
   { id: "lys", label: "Lyst og enkelt" },
   { id: "moerk", label: "Mørkt" },
   { id: "stort-billede", label: "Stort billede" },
   { id: "flere-billeder", label: "Flere billeder" },
+  { id: "formular", label: "Med formular" },
 ];
 
 export interface DesignPreset {
@@ -22,18 +23,19 @@ export interface DesignPreset {
 }
 
 export const PRESETS: DesignPreset[] = [
-  { id: "lumo", name: "Lumo", text: "Lyst med billedgalleri", tags: ["lys", "flere-billeder"], genes: { palette: "papir", heroLayout: "collage", servicesLayout: "cards", font: "dmserif_dmsans", shape: "soft", elevation: "shadow", reviewsLayout: "carousel", navLayout: "topbar", density: "balanced", align: "left" } },
+  { id: "lumo", name: "Lumo", text: "Lyst med billedgalleri", tags: ["lys", "flere-billeder"], genes: { palette: "papir", heroLayout: "collage", servicesLayout: "cards", font: "dmserif_dmsans", shape: "soft", elevation: "shadow", reviewsLayout: "carousel", divider: "curve", navLayout: "topbar", density: "balanced", align: "left" } },
   { id: "nira", name: "Nira", text: "Stort billede i jeres farve", tags: ["lys", "stort-billede"], genes: { palette: "monokrom", heroLayout: "full", servicesLayout: "numbered", font: "outfit", shape: "round", elevation: "flat", reviewsLayout: "featured", navLayout: "floating", align: "left" } },
-  { id: "nola", name: "Nola", text: "Lyst og enkelt", tags: ["lys"], genes: { palette: "papir", heroLayout: "centered", servicesLayout: "columns", font: "worksans", shape: "soft", elevation: "outline", density: "airy", align: "center", reviewsLayout: "grid", navLayout: "centered" } },
+  { id: "nola", name: "Nola", text: "Lyst og enkelt", tags: ["lys"], genes: { palette: "papir", heroLayout: "centered", servicesLayout: "columns", font: "worksans", shape: "soft", elevation: "outline", density: "airy", align: "center", reviewsLayout: "grid", divider: "curve", navLayout: "centered" } },
   { id: "noma", name: "Noma", text: "Rent og roligt", tags: ["lys"], genes: { palette: "jordnaer", heroLayout: "split", servicesLayout: "columns", font: "libre_karla", shape: "sharp", elevation: "flat", density: "airy", align: "left", reviewsLayout: "featured", navLayout: "bar" } },
-  { id: "aura", name: "Aura", text: "Mørkt og markant", tags: ["moerk"], genes: { palette: "natten", heroLayout: "giant", servicesLayout: "bento", font: "syne_manrope", shape: "sharp", elevation: "outline", headCase: "upper", reviewsLayout: "grid", navLayout: "floating" } },
+  { id: "aura", name: "Aura", text: "Mørkt og markant", tags: ["moerk"], genes: { palette: "natten", heroLayout: "giant", servicesLayout: "bento", font: "syne_manrope", shape: "sharp", elevation: "outline", headCase: "upper", reviewsLayout: "grid", divider: "none", navLayout: "floating" } },
   { id: "nova", name: "Nova", text: "Stort billede, tekst i midten", tags: ["moerk", "stort-billede"], genes: { palette: "dybde", heroLayout: "full", servicesLayout: "cards", font: "playfair_source", shape: "soft", elevation: "shadow", align: "center", reviewsLayout: "featured", navLayout: "centered" } },
-  { id: "sora", name: "Sora", text: "Svævende billeder", tags: ["lys", "flere-billeder"], genes: { palette: "pastel", heroLayout: "collage", servicesLayout: "bento", font: "bricolage_hanken", shape: "pill", elevation: "shadow", reviewsLayout: "carousel", navLayout: "floating" } },
-  { id: "onda", name: "Onda", text: "Bløde former", tags: ["lys"], genes: { palette: "terrakotta", heroLayout: "split", servicesLayout: "cards", font: "rubik_nunito", shape: "pill", elevation: "shadow", art: "blobs", reviewsLayout: "carousel", navLayout: "topbar" } },
+  { id: "sora", name: "Sora", text: "Svævende billeder", tags: ["lys", "flere-billeder"], genes: { palette: "pastel", heroLayout: "collage", servicesLayout: "bento", font: "bricolage_hanken", shape: "pill", elevation: "shadow", reviewsLayout: "carousel", divider: "wave", navLayout: "floating" } },
+  { id: "onda", name: "Onda", text: "Bløde former", tags: ["lys"], genes: { palette: "terrakotta", heroLayout: "blob", servicesLayout: "cards", font: "rubik_nunito", shape: "pill", elevation: "shadow", art: "blobs", reviewsLayout: "carousel", divider: "wave", navLayout: "topbar" } },
   { id: "vero", name: "Vero", text: "Klassisk og troværdig", tags: ["lys"], genes: { palette: "papir", heroLayout: "editorial", servicesLayout: "numbered", font: "fraunces_inter", shape: "sharp", elevation: "outline", reviewsLayout: "featured", navLayout: "centered" } },
-  { id: "nivo", name: "Nivo", text: "Ydelser som kort", tags: ["lys"], genes: { palette: "komplementaer", heroLayout: "split", servicesLayout: "bento", font: "spacegrotesk_plex", shape: "soft", elevation: "brutal", reviewsLayout: "grid", navLayout: "topbar" } },
-  { id: "luma", name: "Luma", text: "Ét stort billede", tags: ["moerk", "stort-billede"], genes: { palette: "dybde", heroLayout: "full", servicesLayout: "zigzag", font: "cormorant_lato", shape: "sharp", elevation: "flat", reviewsLayout: "featured", navLayout: "centered" } },
-  { id: "miro", name: "Miro", text: "Billedmosaik", tags: ["lys", "flere-billeder"], genes: { palette: "signal", heroLayout: "collage", servicesLayout: "zigzag", font: "archivo", headCase: "upper", shape: "sharp", elevation: "brutal", reviewsLayout: "grid", navLayout: "bar" } },
+  { id: "nivo", name: "Nivo", text: "Ydelser som kort", tags: ["lys"], genes: { palette: "komplementaer", heroLayout: "split", servicesLayout: "bento", font: "spacegrotesk_plex", shape: "soft", elevation: "brutal", reviewsLayout: "grid", divider: "none", navLayout: "topbar" } },
+  { id: "luma", name: "Luma", text: "Ét stort billede", tags: ["moerk", "stort-billede"], genes: { palette: "dybde", heroLayout: "full", servicesLayout: "zigzag", font: "cormorant_lato", shape: "sharp", elevation: "flat", reviewsLayout: "featured", divider: "curve", navLayout: "centered" } },
+  { id: "vela", name: "Vela", text: "Med tilbudsformular", tags: ["lys", "stort-billede", "formular"], genes: { palette: "monokrom", heroLayout: "form", servicesLayout: "bento", font: "outfit", shape: "round", elevation: "shadow", reviewsLayout: "carousel", divider: "wave", navLayout: "topbar" } },
+  { id: "miro", name: "Miro", text: "Billedmosaik", tags: ["lys", "flere-billeder"], genes: { palette: "signal", heroLayout: "mosaic", servicesLayout: "zigzag", font: "archivo", headCase: "upper", shape: "sharp", elevation: "brutal", reviewsLayout: "grid", navLayout: "bar" } },
 ];
 
 export const presetById = (id: string | undefined) => PRESETS.find((p) => p.id === id);

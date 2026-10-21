@@ -2,7 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { ChevronDown, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Site } from "@/lib/site";
-import { ELEVATION_LABELS, NAV_LABELS, SHAPE_RADIUS, type NavLayout, pickDiverseDesigns, shapeOf, type Design, type DesignInput, type Shape } from "@/lib/design/dna";
+import { DIVIDER_LABELS, ELEVATION_LABELS, NAV_LABELS, type Divider, SHAPE_RADIUS, type NavLayout, pickDiverseDesigns, shapeOf, type Design, type DesignInput, type Shape } from "@/lib/design/dna";
 import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
 import { PALETTES, buildPalette, type PaletteId } from "@/lib/design/palette";
 import { ART_STYLES, artDataUri, type ArtStyle } from "@/lib/design/art";
@@ -145,6 +145,22 @@ export function DesignPanel({ site, update, input, others }: { site: Site; updat
               <button key={n} type="button" onClick={() => setTheme({ navLayout: n })} aria-pressed={on} className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left text-[11px] font-medium ${on ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30"}`}>
                 <NavThumb layout={n} />
                 {NAV_LABELS[n]}
+              </button>
+            );
+          })}
+        </div>
+      </Group>
+
+      <Group title="Overgange" hint="Hvor farvede sektioner møder sektionen over dem.">
+        <div className="grid grid-cols-3 gap-2">
+          {(Object.keys(DIVIDER_LABELS) as Divider[]).map((d) => {
+            const on = (t.divider ?? "none") === d;
+            return (
+              <button key={d} type="button" onClick={() => setTheme({ divider: d })} aria-pressed={on} className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-[11px] font-medium ${on ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/30"}`}>
+                <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="h-5 w-full text-foreground/60" aria-hidden="true">
+                  <path d={d === "wave" ? "M0,46 C240,86 480,6 720,38 C960,70 1200,22 1440,42 L1440,80 L0,80 Z" : d === "curve" ? "M0,80 Q720,-6 1440,80 Z" : "M0,40 L1440,40 L1440,80 L0,80 Z"} fill="currentColor" />
+                </svg>
+                {DIVIDER_LABELS[d]}
               </button>
             );
           })}

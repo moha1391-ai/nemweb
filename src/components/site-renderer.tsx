@@ -424,6 +424,18 @@ function MobileActions({ ctx }: { ctx: Ctx }) {
   );
 }
 
+// Where a coloured section meets the one above: a wave or a soft curve in the section's own colour.
+const EDGE_PATHS = { wave: "M0,46 C240,86 480,6 720,38 C960,70 1200,22 1440,42 L1440,80 L0,80 Z", curve: "M0,80 Q720,-6 1440,80 Z" } as const;
+function Edge({ ctx, color }: { ctx: Ctx; color: string }) {
+  const d = ctx.t.divider ?? "none";
+  if (d === "none") return null;
+  return (
+    <svg className="pointer-events-none absolute inset-x-0 top-0 h-[clamp(20px,4cqi,56px)] w-full -translate-y-[calc(100%-1px)]" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+      <path d={EDGE_PATHS[d]} fill={color} />
+    </svg>
+  );
+}
+
 // Galleries made before multi-photo upload kept a single photo in `image`.
 function galleryImages(s: Section): string[] {
   return s.images?.length ? s.images : s.image ? [s.image] : [];
@@ -500,7 +512,7 @@ function sitePhotos(site: Site): string[] {
 
 function Heading({ ctx, s, eyebrow }: { ctx: Ctx; s: Section; eyebrow?: string }) {
   return (
-    <div className={ctx.center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"}>
+    <div className={`${ctx.center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"} ${ctx.editing || ctx.compact ? "" : "reveal"}`}>
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
       <h2 className="s-head text-4xl leading-[1.05] @3xl:text-6xl">{s.heading}</h2>
       {s.body && <p className={`mt-5 text-lg opacity-70 @3xl:text-xl ${ctx.center ? "mx-auto max-w-2xl" : "max-w-2xl"}`}>{s.body}</p>}
@@ -611,7 +623,8 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
           </div>
         </section>
       ) : (
-        <section className={`${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
+        <section className={`relative ${pad} text-center`} style={{ background: "var(--s-primary)", color: "var(--s-on-primary)" }}>
+          <Edge ctx={ctx} color="var(--s-primary)" />
           <h2 className={`s-head mx-auto max-w-3xl text-4xl leading-[1.05] @3xl:text-6xl ${reveal}`}>{s.heading}</h2>
           <p className="mx-auto mt-5 max-w-lg text-lg opacity-85">{s.body}</p>
           {s.ctaLabel && <div className="mt-9"><Btn variant="inverse" href={actions(ctx).main}>{s.ctaLabel}</Btn></div>}
@@ -753,7 +766,8 @@ function Why({ s, ctx }: { s: Section; ctx: Ctx }) {
 function Help({ s, ctx }: { s: Section; ctx: Ctx }) {
   const phone = ctx.site.business.phone;
   return (
-    <section className={ctx.pad} style={{ background: "var(--s-accent2)", color: "var(--s-on-accent2)" }}>
+    <section className={`relative ${ctx.pad}`} style={{ background: "var(--s-accent2)", color: "var(--s-on-accent2)" }}>
+      <Edge ctx={ctx} color="var(--s-accent2)" />
       <div className="grid gap-12 @3xl:grid-cols-[1fr_1.2fr] @3xl:items-center">
         <div>
           <h2 className="s-head text-4xl leading-[1.05] @3xl:text-5xl">{s.heading}</h2>
@@ -907,6 +921,66 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         </section>
       );
     }
+    case "form":
+      // A quote form right at the top, over the photo: for trades where visitors come to ask.
+      return (
+        <section className="relative isolate overflow-hidden">
+          <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1600} h={900} className="absolute inset-0 -z-10 h-full" style={{ aspectRatio: "auto", borderRadius: 0 }} />
+          <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(90deg, rgb(0 0 0 / .72), rgb(0 0 0 / .38))" }} />
+          <div className={`${pad} grid items-center gap-12 @3xl:grid-cols-[1.1fr_1fr]`}>
+            <div style={{ color: "#fff" }}>
+              <Eyebrow light>{eyebrow}</Eyebrow>
+              <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
+              <p className="mt-6 text-lg opacity-90 @3xl:text-xl">{s.body}</p>
+              <HeroActions s={s} ctx={ctx} light />
+            </div>
+            <div>
+              <p className="s-head mb-1 text-2xl" style={{ color: "#fff" }}>Hvad kan vi hjælpe med?</p>
+              <p className="mb-4 text-[14px]" style={{ color: "rgb(255 255 255 / .8)" }}>Gratis og uforpligtende. Vi vender hurtigt tilbage.</p>
+              <ContactForm ctx={ctx} />
+            </div>
+          </div>
+        </section>
+      );
+    case "blob":
+      return (
+        <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
+          <div>
+            <Eyebrow>{eyebrow}</Eyebrow>
+            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}>{s.heading}</h1>
+            <p className="mt-6 text-lg opacity-75 @3xl:text-xl">{s.body}</p>
+            <HeroActions s={s} ctx={ctx} />
+          </div>
+          <div className="relative">
+            <div className="absolute -right-4 -top-6 h-3/4 w-3/4 rounded-full" style={{ background: "color-mix(in srgb, var(--s-primary) 16%, transparent)" }} aria-hidden="true" />
+            <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={800} h={860} className="relative shadow-2xl" style={{ borderRadius: "58% 42% 52% 48% / 46% 54% 46% 54%" }} />
+          </div>
+        </section>
+      );
+    case "mosaic": {
+      const photos = [...new Set([heroImg, ...sitePhotos(site)].filter(Boolean))];
+      const tile = (i: number, cls: string) => <Visual ctx={ctx} s={s} slot={i} image={photos[i] ?? ""} w={600} h={400} className={`h-full ${cls}`} style={{ aspectRatio: "auto" }} />;
+      return (
+        <section className={pad}>
+          <div className="grid gap-8 @3xl:grid-cols-[1.4fr_1fr] @3xl:items-end">
+            <div>
+              <Eyebrow>{eyebrow}</Eyebrow>
+              <h1 className={title}>{s.heading}</h1>
+            </div>
+            <div>
+              <p className="text-lg opacity-75">{s.body}</p>
+              <HeroActions s={s} ctx={ctx} />
+            </div>
+          </div>
+          <div className="mt-12 grid grid-cols-2 gap-3 @3xl:grid-cols-[2fr_1fr_1fr]" style={{ gridAutoRows: "clamp(7rem, 17cqi, 15rem)" }}>
+            {tile(0, "col-span-2 row-span-2 @3xl:col-span-1")}
+            {tile(1, "")}
+            {tile(2, "")}
+            {tile(3, "col-span-2")}
+          </div>
+        </section>
+      );
+    }
     default:
       return (
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
@@ -1014,7 +1088,8 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
       );
   }
   return (
-    <section className={`${pad} ${onSurface ? "bg-[var(--s-surface)] text-[var(--s-on-surface)]" : ""}`}>
+    <section className={`relative ${pad} ${onSurface ? "bg-[var(--s-surface)] text-[var(--s-on-surface)]" : ""}`}>
+      {onSurface && <Edge ctx={ctx} color="var(--s-surface)" />}
       <Heading ctx={ctx} s={s} eyebrow="Ydelser" />
       {body}
     </section>

@@ -954,6 +954,9 @@ const HERO_WORDS: Record<HeroLayout, string> = {
   giant: "store, markante overskrifter",
   editorial: "rolig magasinstil",
   collage: "flere billeder i collage",
+  form: "tilbudsformular øverst",
+  blob: "billede i en blød form",
+  mosaic: "billedmosaik under teksten",
 };
 
 // One plain sentence per proposal instead of design jargon.

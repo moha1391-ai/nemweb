@@ -17,9 +17,9 @@ const data: WizardData = {
 const photo = (n: number) => ({ url: `https://images.unsplash.com/photo-${n}?w=1600`, credit: { name: `Fotograf ${n}`, url: `https://unsplash.com/@f${n}?utm_source=nemweb&utm_medium=referral` } });
 
 describe("named designs", () => {
-  it("has twelve distinct designs that keep their character", () => {
-    expect(PRESETS).toHaveLength(12);
-    expect(new Set(PRESETS.map((p) => p.id)).size).toBe(12);
+  it("has thirteen distinct designs that keep their character", () => {
+    expect(PRESETS).toHaveLength(13);
+    expect(new Set(PRESETS.map((p) => p.id)).size).toBe(13);
     for (const p of PRESETS) {
       const d = presetDesign(p, { industry: "skoenhed" }, "x").design;
       for (const [gene, value] of Object.entries(p.genes)) {

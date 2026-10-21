@@ -47,6 +47,24 @@ export const HERO_THUMBS: Record<HeroLayout, ReactNode> = {
       <div className="grid flex-1 grid-cols-2 gap-1"><Img /><Img className="row-span-2" /><Img /></div>
     </Frame>
   ),
+  form: (
+    <Frame>
+      <div className="flex flex-1 flex-col justify-center gap-1"><Bar h={4} o={0.8} /><Bar w="60%" /></div>
+      <div className="flex flex-1 flex-col justify-center gap-1 rounded-[3px] border p-1" style={{ borderColor: "color-mix(in srgb, currentColor 35%, transparent)" }}><Bar w="90%" h={2} o={0.3} /><Bar w="90%" h={2} o={0.3} /><Bar w="40%" h={3} o={0.9} /></div>
+    </Frame>
+  ),
+  blob: (
+    <Frame>
+      <div className="flex flex-1 flex-col justify-center gap-1"><Bar h={4} o={0.8} /><Bar w="60%" /></div>
+      <div className="flex-1 bg-current opacity-25" style={{ borderRadius: "60% 40% 55% 45% / 55% 45% 55% 45%" }} />
+    </Frame>
+  ),
+  mosaic: (
+    <Frame className="flex-col">
+      <Bar w="55%" h={4} o={0.8} />
+      <div className="grid flex-1 grid-cols-4 gap-1"><Img className="col-span-2" /><Img /><Img /></div>
+    </Frame>
+  ),
 };
 
 export const SERVICES_THUMBS: Record<ServicesLayout, ReactNode> = {

@@ -14,9 +14,9 @@ export const Route = createFileRoute("/skabeloner")({
   head: () => ({
     meta: [
       { title: "Designs til små virksomheder – NemWeb" },
-      { name: "description", content: "Se 12 hjemmesidedesigns til elektrikere, rengøring, restauranter, saloner, konsulenter og byggefirmaer." },
+      { name: "description", content: "Se 13 hjemmesidedesigns til elektrikere, rengøring, restauranter, saloner, konsulenter og byggefirmaer." },
       { property: "og:title", content: "Designs – NemWeb" },
-      { property: "og:description", content: "12 designs, der tilpasses hver virksomhed." },
+      { property: "og:description", content: "13 designs, der tilpasses hver virksomhed." },
     ],
   }),
   loader: () => getPublicConfig(),
@@ -63,7 +63,7 @@ function Templates() {
         <div className="container-page">
           <span className="tag">Designs</span>
           <h1 className="display-xl mx-auto mt-4 max-w-4xl">
-            12 designs
+            {PRESETS.length} designs
             <br />
             <span className="text-leaf">tilpasset jeres virksomhed</span>
           </h1>

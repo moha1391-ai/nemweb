@@ -9,7 +9,8 @@ import { NEUTRAL_PERSONA, personaFit, type Persona } from "./persona";
 import { hexToOklch } from "./color";
 import { createRng, type Rng } from "./random";
 
-export type HeroLayout = "split" | "full" | "centered" | "giant" | "editorial" | "collage";
+export type HeroLayout = "split" | "full" | "centered" | "giant" | "editorial" | "collage" | "form" | "blob" | "mosaic";
+export type Divider = "none" | "wave" | "curve";
 export type ServicesLayout = "cards" | "numbered" | "zigzag" | "bento" | "columns";
 export type Shape = "sharp" | "soft" | "round" | "pill";
 export type Elevation = "flat" | "shadow" | "outline" | "brutal";
@@ -38,6 +39,8 @@ export interface Design {
   reviewsLayout: ReviewsLayout;
   // Optional: sites saved before menu variants have the classic bar.
   navLayout?: NavLayout | undefined;
+  // Optional: the shape where coloured sections meet (sites saved before it have straight edges).
+  divider?: Divider | undefined;
   seed: string;
 }
 
@@ -66,7 +69,11 @@ export const HERO_LABELS: Record<HeroLayout, string> = {
   giant: "Kæmpetypografi",
   editorial: "Editorial",
   collage: "Collage",
+  form: "Med formular",
+  blob: "Blød form",
+  mosaic: "Mosaik",
 };
+export const DIVIDER_LABELS: Record<Divider, string> = { none: "Lige", wave: "Bølge", curve: "Bue" };
 export const REVIEWS_LABELS: Record<ReviewsLayout, string> = {
   featured: "Fremhævet citat",
   carousel: "Karrusel",
@@ -103,6 +110,9 @@ export const GENES = {
       giant: P(0.9, 0.6, 0.95, 0.4),
       editorial: P(0.3, 0.2, 0.6, 0.9),
       collage: P(0.7, 0.9, 0.8, 0.3),
+      form: P(0.5, 0.3, 0.4, 0.4),
+      blob: P(0.6, 0.8, 0.6, 0.5),
+      mosaic: P(0.6, 0.6, 0.7, 0.5),
     },
   },
   servicesLayout: {
@@ -185,6 +195,14 @@ export const GENES = {
       centered: P(0.4, 0.4, 0.6, 0.85),
     },
   },
+  divider: {
+    weight: 0.5,
+    options: {
+      none: P(0.5, 0.3, 0.3, 0.7),
+      wave: P(0.5, 0.8, 0.6, 0.3),
+      curve: P(0.6, 0.6, 0.5, 0.5),
+    },
+  },
 } as const;
 
 export type Gene = keyof typeof GENES;
@@ -244,7 +262,7 @@ function sampleGene(
 }
 
 const geneValue = (d: Design, gene: Gene): GeneValue =>
-  gene === "shape" ? shapeOf(d.radius) : gene === "navLayout" ? (d.navLayout ?? "bar") : d[gene];
+  gene === "shape" ? shapeOf(d.radius) : gene === "navLayout" ? (d.navLayout ?? "bar") : gene === "divider" ? (d.divider ?? "none") : d[gene];
 
 export interface Candidate {
   design: Design;
@@ -264,7 +282,7 @@ export function sampleDesign(
   const g = {} as Record<Gene, GeneValue>;
   for (const gene of GENE_NAMES) {
     // Added later: drawn from its own stream below, so existing seeds keep their looks.
-    if (gene === "reviewsLayout" || gene === "navLayout") continue;
+    if (gene === "reviewsLayout" || gene === "navLayout" || gene === "divider") continue;
     const f = forced[gene];
     if (f) {
       g[gene] = f;
@@ -301,6 +319,7 @@ export function sampleDesign(
     headCase: g.headCase as HeadCase,
     reviewsLayout: (forced.reviewsLayout ?? sampleGene("reviewsLayout", persona, createRng(`${seed}|reviews`))) as ReviewsLayout,
     navLayout: (forced.navLayout ?? sampleGene("navLayout", persona, createRng(`${seed}|nav`))) as NavLayout,
+    divider: (forced.divider ?? sampleGene("divider", persona, createRng(`${seed}|divider`))) as Divider,
     seed,
   };
   return { design, persona, fit: scoreFit(design, persona), novelty: 1 };
@@ -419,6 +438,7 @@ export function normalizeDesign(
     headCase: t.headCase ?? "normal",
     reviewsLayout: t.reviewsLayout ?? "featured",
     navLayout: t.navLayout ?? "bar",
+    divider: t.divider ?? "none",
     seed: t.seed ?? fallbackSeed,
   };
 }
