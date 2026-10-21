@@ -156,8 +156,8 @@ type Overview = ReturnType<typeof Route.useLoaderData>;
 
 // What the customer can do, as big cards that open the right place in the editor.
 const TASKS = [
-  { icon: Pencil, title: "Rediger tekster", text: "Klik på en tekst på siden, og ret den direkte.", search: { panel: "content" } },
-  { icon: ImageIcon, title: "Rediger billeder", text: "Skift topbilledet og de andre billeder på siden.", search: { panel: "content", section: "hero" } },
+  { icon: Pencil, title: "Rediger tekster", text: "Start med overskriften øverst, eller klik på en tekst på siden og ret den direkte.", search: { panel: "content", section: "hero" } },
+  { icon: ImageIcon, title: "Rediger billeder", text: "Skift billederne i galleriet, topbilledet og de andre billeder på siden.", search: { panel: "content", section: "images" } },
   { icon: Wrench, title: "Ydelser og undersider", text: "Tilføj, ret eller fjern ydelser. Hver har sin egen side.", search: { panel: "content", section: "services" } },
   { icon: ListOrdered, title: "Sektioner og menu", text: "Flyt rundt på sektionerne, tilføj nye, og vælg hvad menuen viser.", search: { panel: "content" } },
   { icon: Palette, title: "Farver og design", text: "Vælg farver, skrift, menu og udtryk, så det passer til jer.", search: { panel: "design" } },

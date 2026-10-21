@@ -140,10 +140,23 @@ describe("customer sign-up and passwords", () => {
     const before = await loginCustomer(c.email, c.password, req);
     await requestPasswordReset(c.email);
     const token = await tokenFromMail(c.email);
-    expect(await resetPassword(token, "helt-nyt-kodeord-42")).toEqual({ ok: true });
+    expect(await resetPassword(token, "helt-nyt-kodeord-42")).toMatchObject({ ok: true });
     expect(await resetPassword(token, "endnu-et-kodeord-42")).toMatchObject({ ok: false });
     if (before.ok) expect(await getSession(before.token, "portal")).toBeNull();
     expect((await loginCustomer(c.email, "helt-nyt-kodeord-42", req)).ok).toBe(true);
+  });
+
+  it("logs the customer in after a new password, but never the admin", async () => {
+    const c = await verifiedCustomer();
+    await requestPasswordReset(c.email);
+    const res = await resetPassword(await tokenFromMail(c.email), "helt-nyt-kodeord-42", req);
+    expect(res.ok && res.session && (await getSession(res.session, "portal"))?.user.email).toBe(c.email);
+    await seedAdmin();
+    const db = await getDb();
+    const [admin] = await db.select().from(schema.users).where(eq(schema.users.role, "superadmin"));
+    const { issueToken } = await import("@/server/auth/service");
+    const t = await issueToken(admin!.id, "reset_password", 3600_000);
+    expect(await resetPassword(t, "admin-nyt-kodeord-42", req)).toMatchObject({ ok: true, session: null });
   });
 });
 

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Children, cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type DragEvent } from "react";
-import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, FileText, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, FileText, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Palette, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/marketing-shell";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functi
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalSiteAllowance, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
-import { type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
+import { areaHref } from "@/lib/areas";
+import { remixDesign, type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
 import { hexToOklch } from "@/lib/design/color";
 
 export const Route = createFileRoute("/opret")({
@@ -86,6 +87,8 @@ function Wizard() {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [account, setAccount] = useState(false);
+  // Set when the e-mail already had an account: the site is then only kept in this browser until login.
+  const [sentTo, setSentTo] = useState<string | null>(null);
   // A logged-in customer whose plan has no room for another site is told right away.
   const [allowance, setAllowance] = useState<{ used: number; allowed: number } | null>(null);
   const full = !!allowance && allowance.used >= allowance.allowed;
@@ -188,8 +191,8 @@ function Wizard() {
         <p className="mt-2 text-xs font-semibold text-muted-foreground lg:hidden">Trin {step + 1} af {STEPS.length}: {STEPS[step]}</p>
       </div>
       <div className={`container-page pb-28 pt-8 ${wide}`}>
-        {full && (
-          <div className="mb-8 rounded-2xl border border-accent bg-accent/15 p-5 text-[15px]" role="status">
+        {full ? (
+          <div className="rounded-2xl border border-accent bg-accent/15 p-5 text-[15px]" role="status">
             <p className="font-semibold">Du har allerede {allowance!.allowed === 1 ? "en kladde" : `${allowance!.allowed} kladder`}, som er det, din plan giver.</p>
             <p className="mt-1 text-muted-foreground">Vi vil hellere hjælpe dig med at gøre én side rigtig god. Ret i den, du har, slet en kladde for at starte forfra, eller opgrader til en plan med flere kladder.</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -197,8 +200,8 @@ function Wizard() {
               <Button asChild size="sm" variant="outline"><Link to="/portal/abonnement">Se planer</Link></Button>
             </div>
           </div>
-        )}
-
+        ) : (
+          <>
         <div key={step} className="fade-up">
           {step === S.welcome && <WelcomeStep owner={owner} setOwner={setOwner} onEnter={next} />}
           {step === S.industry && <IndustryStep d={d} setD={setD} owner={owner} />}
@@ -223,17 +226,19 @@ function Wizard() {
                 setD((p) => ({ ...p, business: { ...p.business, email: p.business.email || contact.email, phone: p.business.phone || contact.phone } }));
                 const me = await getCustomerMe().catch(() => null);
                 setAccount(!!me);
+                setSentTo(me ? null : contact.email);
                 go(S.proposals);
               }}
             />
           )}
-          {step === S.proposals && <Generate data={finalData} owner={owner} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
+          {step === S.proposals && <Generate data={finalData} owner={owner} sentTo={sentTo} onPickDesign={() => go(S.style)} onDone={(id, saved) => { localStorage.removeItem(WIZARD_KEY); if (saved) nav({ to: "/portal/sites/$siteId", params: { siteId: id } }); else nav({ to: "/editor/$siteId", params: { siteId: id } }); }} />}
         </div>
 
         {err && <p className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{err}</p>}
 
         {step !== S.choice && step < S.gate && (
-          <div className="mt-10 flex items-center justify-between gap-3">
+          // Sticky on phones, so "Næste" is in reach on long steps such as the designs.
+          <div className="sticky bottom-0 z-10 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
             {step > 0 ? <Button variant="ghost" onClick={back}><ArrowLeft className="h-4 w-4" /> Tilbage</Button> : <span />}
             <div className="flex items-center gap-2">
               {skippable && <Button variant="ghost" onClick={() => (step === S.photos ? go(account ? S.proposals : S.gate) : go(step + 1))}>Spring over</Button>}
@@ -242,6 +247,8 @@ function Wizard() {
           </div>
         )}
         {step === S.choice && <div className="mt-10"><Button variant="ghost" onClick={back}><ArrowLeft className="h-4 w-4" /> Tilbage</Button></div>}
+          </>
+        )}
       </div>
     </div>
   );
@@ -727,7 +734,9 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
   const fullSite = full ? sites[full] : undefined;
   return (
     // min-w-0: a grid item otherwise grows to its widest child, and the filter row scrolls instead of the page.
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[230px_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[230px_1fr] lg:gap-8">
+      {/* On phones the question comes first, then filters and colour, then the designs. */}
+      <div className="lg:hidden"><StepHead title="Hvilket design kan du bedst lide?" text="Her er jeres side i forskellige designs. Vælg det, der føles mest som jer." /></div>
       <aside className="min-w-0 space-y-5 lg:sticky lg:top-6 lg:self-start">
         <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-border bg-card p-2 lg:flex-col">
           {PRESET_FILTERS.map((f) => {
@@ -751,10 +760,10 @@ function StyleStep({ d, setD, logoColor, preview }: { d: WizardData; setD: SetD;
             </label>
           </div>
         </div>
-        <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Du kan ændre det senere.</span> Design, tekst, billeder og farver kan altid rettes.</p>
+        <p className="hidden rounded-2xl bg-secondary p-4 text-sm text-muted-foreground lg:block"><span className="font-semibold text-foreground">Du kan ændre det senere.</span> Design, tekst, billeder og farver kan altid rettes.</p>
       </aside>
       <div className="min-w-0">
-        <StepHead title="Hvilket design kan du bedst lide?" text="Her er jeres side i forskellige designs. Vælg det, der føles mest som jer." />
+        <div className="hidden lg:block"><StepHead title="Hvilket design kan du bedst lide?" text="Her er jeres side i forskellige designs. Vælg det, der føles mest som jer." /></div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((p) => {
             const on = d.preset === p.id;
@@ -811,13 +820,18 @@ function copyBrief(d: WizardData, owner: string) {
 }
 const AI_WAIT_MS = 120_000;
 
-function Generate({ data: given, owner, onDone }: { data: WizardData; owner: string; onDone: (id: string, saved: boolean) => void }) {
+// Texts already written for these answers: choosing another design does not write them again.
+let writtenCopy: { key: string; texts: SiteCopy } | null = null;
+
+function Generate({ data: given, owner, sentTo, onDone, onPickDesign }: { data: WizardData; owner: string; sentTo: string | null; onDone: (id: string, saved: boolean) => void; onPickDesign: () => void }) {
   const { templateOverrides, stockPhotos, aiTexts } = Route.useLoaderData();
   const needsPhotos = stockPhotos && !given.images?.length && !templateFor(given.business.industry, templateOverrides).photos?.length;
   const tasks = [aiTexts ? "Skriver jeres tekster og undersider (tager typisk et minut)" : "Skriver tekster ud fra jeres oplysninger", "Omsætter personligheden til layout, skrift og farver", "Sammenligner med eksisterende sider, så forslagene ikke ligner dem", needsPhotos ? "Finder billeder til jeres branche" : "Finder ikoner til jeres ydelser"];
   const [done, setDone] = useState(0);
   const [round, setRound] = useState(0);
   const [proposals, setProposals] = useState<Candidate[] | null>(null);
+  // Every design shown so far; a new version must look different from all of them.
+  const shown = useRef<Candidate[]>([]);
   // null while searching; [] when there are none (or the search failed): then the site does without.
   const [auto, setAuto] = useState<AutoPhoto[] | null>(needsPhotos ? null : []);
   useEffect(() => {
@@ -832,12 +846,16 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
   }, []);
   // Copy written by AI for this business; null while it is being written, false when the
   // standard copy is used (AI off, not logged in, an error, or it took too long).
-  const [copy, setCopy] = useState<SiteCopy | false | null>(aiTexts ? null : false);
+  const briefKey = JSON.stringify(copyBrief(given, owner));
+  const [copy, setCopy] = useState<SiteCopy | false | null>(aiTexts ? (writtenCopy?.key === briefKey ? writtenCopy.texts : null) : false);
   useEffect(() => {
-    if (!aiTexts) return;
+    if (!aiTexts || copy) return;
     const give = setTimeout(() => setCopy((c) => c ?? false), AI_WAIT_MS);
     portalWriteSiteTexts({ data: copyBrief(given, owner) })
-      .then((res) => setCopy((c) => c ?? (res.ok ? res.texts : false)))
+      .then((res) => {
+        if (res.ok) writtenCopy = { key: briefKey, texts: res.texts };
+        setCopy((c) => c ?? (res.ok ? res.texts : false));
+      })
       .catch(() => setCopy((c) => c ?? false))
       .finally(() => clearTimeout(give));
     return () => clearTimeout(give);
@@ -856,8 +874,16 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
     // A chosen design gives three variations of it; otherwise three different designs.
     const preset = presetById(data.preset);
     const seed = `${data.business.name}|${Date.now()}`;
-    // One proposal, made well: the chosen design (or the best fit), with a new variation on request.
-    const found = preset ? [presetDesign(preset, designInput(data), seed)] : proposeDesigns(data, seed, 1);
+    // One proposal, made well: the chosen design (or the best fit). A new version is a clearly
+    // different design, or for a chosen design the same design in another colour.
+    const last = shown.current[shown.current.length - 1];
+    const found =
+      preset && last
+        ? [{ ...last, design: remixDesign(designInput(data), last.design, "hue", seed) }]
+        : preset
+          ? [presetDesign(preset, designInput(data), seed)]
+          : proposeDesigns(data, seed, 1, shown.current.map((x) => x.design));
+    shown.current.push(found[0]!);
     const t = setInterval(() => {
       i++;
       setDone(i);
@@ -923,10 +949,22 @@ function Generate({ data: given, owner, onDone }: { data: WizardData; owner: str
         </div>
         <div className="flex flex-wrap gap-2">
           {/* A new look for the same content; the texts are not written again. */}
-          <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> Prøv en anden udgave</Button>
+          {preset && given.primary ? (
+            // The customer chose both the design and the colour; another version would look the same.
+            <Button variant="outline" onClick={onPickDesign}><Palette className="h-4 w-4" /> Vælg et andet design</Button>
+          ) : (
+            <Button variant="outline" onClick={() => { setProposals(null); setDone(0); setRound((r) => r + 1); }}><RefreshCw className="h-4 w-4" /> {preset ? "Prøv en anden farve" : "Prøv en anden udgave"}</Button>
+          )}
           <Button onClick={() => choose(c)}>Brug denne side <ArrowRight className="h-4 w-4" /></Button>
         </div>
       </div>
+      {sentTo && (
+        <div className="rounded-2xl border border-accent bg-accent/15 p-4 text-sm" role="status">
+          <p className="font-semibold">Har du allerede en konto med {sentTo}?</p>
+          <p className="mt-1 text-muted-foreground">Så har vi sendt dig en mail. Log ind, så flytter siden over på din konto. Indtil da ligger den kun i denne browser.</p>
+          <a href={areaHref("portal", "/login")} className="mt-2 inline-block font-semibold text-primary hover:underline">Log ind</a>
+        </div>
+      )}
       {/* The whole page at real size; scroll inside it. */}
       <div className="max-h-[72vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-card" tabIndex={0} aria-label="Forhåndsvisning af hjemmesiden">
         <SiteRenderer site={site} />

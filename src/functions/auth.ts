@@ -149,7 +149,12 @@ export const forgotPasswordFn = createServerFn({ method: "POST" })
 
 export const resetPasswordFn = createServerFn({ method: "POST" })
   .validator(z.object({ token: z.string().min(10).max(200), password: z.string().max(200) }))
-  .handler(async ({ data }) => resetPassword(data.token, data.password));
+  .handler(async ({ data }) => {
+    const res = await resetPassword(data.token, data.password, requestInfo());
+    if (!res.ok) return res;
+    if (res.session) setSessionCookie("portal", res.session);
+    return { ok: true as const, loggedIn: !!res.session };
+  });
 
 export const changePasswordFn = createServerFn({ method: "POST" })
   .validator(z.object({ current: password, next: z.string().max(200) }))

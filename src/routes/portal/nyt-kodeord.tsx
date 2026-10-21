@@ -5,6 +5,7 @@ import { AuthCard, FormError } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 import { resetPasswordFn } from "@/functions/auth";
 
 export const Route = createFileRoute("/portal/nyt-kodeord")({
@@ -25,7 +26,11 @@ function Reset() {
     setError(null);
     try {
       const res = await resetPasswordFn({ data: { token, password } });
-      if (res.ok) return nav({ to: "/portal/login", search: { nulstillet: true } });
+      if (res.ok) {
+        if (!res.loggedIn) return nav({ to: "/portal/login", search: { nulstillet: true } });
+        toast.success("Dit kodeord er gemt. Du er logget ind.");
+        return nav({ to: "/portal" });
+      }
       setError(res.error);
     } catch {
       setError("Linket er ugyldigt. Bed om et nyt.");

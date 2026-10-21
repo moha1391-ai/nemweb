@@ -78,7 +78,13 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
-  const [sel, setSel] = useState<string | undefined>(() => (initialSection ? fixPhotoSlots(initial).sections.find((x) => x.type === initialSection)?.id : undefined));
+  // "images" opens the gallery, or the top section's image when there is no gallery.
+  const [sel, setSel] = useState<string | undefined>(() => {
+    if (!initialSection) return undefined;
+    const all = fixPhotoSlots(initial).sections;
+    const types = initialSection === "images" ? ["gallery", "hero"] : [initialSection];
+    return types.map((t) => all.find((x) => x.type === t)?.id).find(Boolean);
+  });
   const [tab, setTab] = useState<Tab>(initialPanel ?? "content");
   const [device, setDevice] = useState<Device>("desktop");
   const [sheet, setSheet] = useState(false);
@@ -302,7 +308,10 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         <div className="flex min-w-0 items-center gap-1.5">
           {back}
           <span className="truncate font-display font-bold">{site.business.name}</span>
-          <span className={`hidden shrink-0 items-center gap-1 text-xs sm:flex ${saved === "error" ? "text-destructive" : "text-muted-foreground"}`}>{saved === "saved" ? <><Check className="h-3 w-3" /> Gemt</> : saved === "error" ? "Kunne ikke gemme" : "Gemmer…"}</span>
+          {/* On phones only the icon shows (an error is always spelled out). */}
+          <span role="status" aria-live="polite" title={saved === "saved" ? "Gemt" : saved === "error" ? "Kunne ikke gemme" : "Gemmer"} className={`flex shrink-0 items-center gap-1 text-xs ${saved === "error" ? "text-destructive" : "text-muted-foreground"}`}>
+            {saved === "saved" ? <><Check className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Gemt</span></> : saved === "error" ? <><AlertTriangle className="h-3.5 w-3.5" />Kunne ikke gemme</> : <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span className="sr-only sm:not-sr-only">Gemmer…</span></>}
+          </span>
         </div>
         <div className="hidden rounded-lg bg-secondary p-0.5 md:flex" role="radiogroup" aria-label="Vis siden som">
           {(Object.keys(DEVICES) as Device[]).map((k) => { const D = DEVICES[k]; return (

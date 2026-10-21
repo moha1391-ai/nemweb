@@ -27,7 +27,7 @@ describe("account from the wizard", () => {
     const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt));
     expect(mail?.subject).toContain("vælg et kodeord");
     const token = decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!);
-    expect(await resetPassword(token, "et-godt-kodeord-123")).toEqual({ ok: true });
+    expect(await resetPassword(token, "et-godt-kodeord-123")).toMatchObject({ ok: true });
     expect((await loginCustomer("lise@salon.dk", "et-godt-kodeord-123", req)).ok).toBe(true);
   });
 
@@ -35,13 +35,13 @@ describe("account from the wizard", () => {
     const res = await startWizardAccount(input, req);
     const user = (await getSession(res.ok ? res.token! : "", "portal"))!.user;
     expect(user.passwordSet).toBe(false);
-    for (let i = 0; i < PASSWORD_LINKS_PER_HOUR; i++) expect(await sendSetPasswordLink(user)).toEqual({ ok: true });
+    for (let i = 0; i < PASSWORD_LINKS_PER_HOUR; i++) expect(await sendSetPasswordLink(user)).toMatchObject({ ok: true });
     expect((await sendSetPasswordLink(user)).ok).toBe(false);
     const db = await getDb();
     const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt));
     expect(mail?.subject).toBe("Vælg et kodeord til NemWeb");
     const token = decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!);
-    expect(await resetPassword(token, "et-godt-kodeord-123")).toEqual({ ok: true });
+    expect(await resetPassword(token, "et-godt-kodeord-123")).toMatchObject({ ok: true });
     const [after] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
     expect(after!.passwordSet).toBe(true);
     expect((await sendSetPasswordLink(after!)).ok).toBe(false);
@@ -108,7 +108,7 @@ describe("links to choose a password", () => {
     const tokens = async () => (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt))).map((m) => decodeURIComponent(/token=([^\s&"]+)/.exec(m.text)![1]!));
     await sendSetPasswordLink(user);
     const [newest, oldest] = await tokens();
-    expect(await resetPassword(newest!, "foerste-kodeord-123")).toEqual({ ok: true });
+    expect(await resetPassword(newest!, "foerste-kodeord-123")).toMatchObject({ ok: true });
     expect((await resetPassword(oldest!, "andet-kodeord-1234")).ok).toBe(false);
     expect((await loginCustomer("lise@salon.dk", "foerste-kodeord-123", req)).ok).toBe(true);
     // "Glemt kodeord" many times: only a few mails.
@@ -126,7 +126,7 @@ describe("links to choose a password", () => {
     const db = await getDb();
     const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.to, "lise@salon.dk")).orderBy(desc(schema.emailOutbox.createdAt));
     expect(mail!.text).toContain("/nyt-kodeord?token=");
-    expect(await resetPassword(decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!), "ejerens-kodeord-123")).toEqual({ ok: true });
+    expect(await resetPassword(decodeURIComponent(/token=([^\s&"]+)/.exec(mail!.text)![1]!), "ejerens-kodeord-123")).toMatchObject({ ok: true });
     expect(await getSession(attackerToken, "portal")).toBeNull();
     expect((await loginCustomer("lise@salon.dk", "ejerens-kodeord-123", req)).ok).toBe(true);
   });

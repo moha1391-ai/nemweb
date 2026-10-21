@@ -227,7 +227,7 @@ async function linksLastHour(userId: string, purpose: "verify_email" | "reset_pa
   return row?.n ?? 0;
 }
 
-async function issueToken(userId: string, purpose: "verify_email" | "reset_password", ttlMs: number): Promise<string> {
+export async function issueToken(userId: string, purpose: "verify_email" | "reset_password", ttlMs: number): Promise<string> {
   const db = await getDb();
   const token = newToken();
   await db.insert(schema.authTokens).values({ userId, purpose, tokenHash: await sha256(token), expiresAt: new Date(Date.now() + ttlMs) });
@@ -382,7 +382,9 @@ export async function requestPasswordReset(email: string): Promise<void> {
   await sendPasswordLink(user, "Vælg nyt kodeord");
 }
 
-export async function resetPassword(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+// On success the customer is logged in straight away (a fresh session after all old ones are
+// ended); a superadmin is not, so the admin login and its 2FA are never skipped.
+export async function resetPassword(token: string, password: string, req?: RequestInfo): Promise<{ ok: true; session: string | null } | { ok: false; error: string }> {
   const problem = passwordProblem(password);
   if (problem) return { ok: false, error: problem };
   const row = await consumeToken(token, "reset_password");
@@ -395,7 +397,9 @@ export async function resetPassword(token: string, password: string): Promise<{ 
     .where(eq(schema.users.id, row.userId));
   await destroyAllSessions(row.userId);
   await audit({ actorId: row.userId, actorRole: "customer", action: "portal.password_reset" });
-  return { ok: true };
+  const [user] = await db.select({ role: schema.users.role, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, row.userId));
+  const session = req && user?.role === "customer" && !user.disabledAt ? await createSession(row.userId, "portal", req) : null;
+  return { ok: true, session };
 }
 
 // A wizard account picks its first password through a mailed link, which also proves the address.

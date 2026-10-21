@@ -22,7 +22,7 @@ export const Route = createFileRoute("/admin/_app/skabeloner")({
   component: TemplatesAdmin,
 });
 
-const SECTION_LABELS = ["Topsektion", "Ydelser", "Om os", "Galleri", "Udtalelser", "Priser", "Opfordring", "Kontakt"];
+const SECTION_LABELS = ["Topsektion", "Ydelser", "Om os", "Galleri", "Anmeldelser", "Priser", "Opfordring", "Kontakt"];
 
 // Services are edited as "Titel | tekst", one per line.
 const servicesToText = (s: { title: string; text: string }[]) => s.map((x) => `${x.title} | ${x.text}`).join("\n");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   designDistance,
+  minDistance,
   normalizeDesign,
   pickDiverseDesigns,
   remixDesign,
@@ -133,5 +134,19 @@ describe("generated content", () => {
 
   it("uses generated graphics instead of a shared stock photo", () => {
     expect(site.sections.find((s) => s.type === "hero")?.image).toBe("");
+  });
+});
+
+describe("another version", () => {
+  it("never repeats the top section and stays far from earlier versions", () => {
+    const shown: Design[] = [];
+    for (let i = 0; i < 4; i++) {
+      const [c] = pickDiverseDesigns({ industry: "skoenhed" }, { count: 1, seed: `v${i}`, avoid: shown });
+      if (shown.length) {
+        expect(shown.map((d) => d.heroLayout)).not.toContain(c!.design.heroLayout);
+        expect(minDistance(c!.design, shown)).toBeGreaterThanOrEqual(0.4);
+      }
+      shown.push(c!.design);
+    }
   });
 });

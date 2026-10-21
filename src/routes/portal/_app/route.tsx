@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ComponentType } from "react";
-import { CreditCard, ExternalLink, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, Settings, ShieldAlert, Star } from "lucide-react";
+import { CreditCard, ExternalLink, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 import { portalNavInfo } from "@/functions/portal";
@@ -38,7 +38,7 @@ function PortalLayout() {
     { label: "Anmeldelser", icon: Star, to: "/portal/anmeldelser" },
     { label: "Mediebibliotek", icon: Images, to: "/portal/medier" },
     { label: "Abonnement", icon: CreditCard, to: "/portal/abonnement" },
-    { label: "Indstillinger", icon: Settings, to: "/portal/profil" },
+    { label: "Profil", icon: UserRound, to: "/portal/profil" },
     { label: "Hjælp", icon: LifeBuoy, to: "/portal/hjaelp" },
   ];
   const menu = (

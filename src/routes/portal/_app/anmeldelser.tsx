@@ -99,7 +99,7 @@ function Reviews() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl">Anmeldelser</h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">Anmeldelserne vises i sektionen "Udtalelser" på din hjemmeside. Udseendet (karrusel, gitter eller fremhævet citat) vælger du i editoren under Design.</p>
+          <p className="mt-2 max-w-2xl text-muted-foreground">Anmeldelserne vises i sektionen "Anmeldelser" på din hjemmeside. Udseendet (karrusel, gitter eller fremhævet citat) vælger du i editoren under Design.</p>
         </div>
         {d.sites.length > 1 && (
           <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm" value={siteId} onChange={(e) => nav({ to: "/portal/anmeldelser", search: { site: e.target.value } })} aria-label="Vælg hjemmeside">

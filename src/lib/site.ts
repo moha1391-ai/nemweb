@@ -506,10 +506,10 @@ export function generateSections(d: WizardData, seed = d.business.name, override
 
 // Three designs that fit the customer and differ from each other and from the
 // customer's other sites (same industry first, since that is what people compare).
-export function proposeDesigns(d: WizardData, seed: string, count = 3): Candidate[] {
+export function proposeDesigns(d: WizardData, seed: string, count = 3, avoid: Design[] = []): Candidate[] {
   const others = loadSites();
   const same = others.filter((x) => x.business.industry === d.business.industry).map((x) => x.theme);
-  return pickDiverseDesigns(designInput(d), { count, seed, existing: same.length ? same : others.map((x) => x.theme) });
+  return pickDiverseDesigns(designInput(d), { count, seed, existing: same.length ? same : others.map((x) => x.theme), avoid });
 }
 
 export function buildSite(d: WizardData, design?: Design, overrides: TemplateOverrides = {}): Site {

@@ -357,9 +357,13 @@ export const minDistance = (d: Design, others: Design[]) =>
 // existing sites. Greedy farthest-point selection over a pool of samples.
 export function pickDiverseDesigns(
   input: DesignInput,
-  { count = 3, existing = [] as Design[], seed = "seed", candidates = 60 } = {},
+  { count = 3, existing = [] as Design[], seed = "seed", candidates = 60, avoid = [] as Design[] } = {},
 ): Candidate[] {
-  const pool = Array.from({ length: candidates }, (_, i) => sampleDesign(input, `${seed}#${i}`));
+  const sampled = Array.from({ length: candidates }, (_, i) => sampleDesign(input, `${seed}#${i}`));
+  // "Prøv en anden udgave": designs already shown are ruled out, along with anything that has
+  // their top section or lies close to them, so the next one visibly differs.
+  const fresh = sampled.filter((c) => !avoid.some((a) => a.heroLayout === c.design.heroLayout) && minDistance(c.design, avoid) >= 0.4);
+  const pool = avoid.length && fresh.length ? fresh : sampled;
   const chosen: Candidate[] = [];
   while (chosen.length < count && pool.length) {
     let best = 0;
