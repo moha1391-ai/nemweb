@@ -29,7 +29,7 @@ function Dashboard() {
   };
   return (
     <>
-      <PageHeader title="Dashboard" description="Overblik over kunder, sites og omsætning." />
+      <PageHeader title="Dashboard" description="Overblik over kunder, sites og omsætning. Testkonti (fx @example.com) er ikke talt med." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Aktive kunder" value={d.customers} />
         <Stat label="Nye tilmeldinger" value={d.newSignups} hint="Seneste 30 dage" />

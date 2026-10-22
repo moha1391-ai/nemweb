@@ -4,12 +4,13 @@ import { z } from "zod";
 import { Search } from "lucide-react";
 import { Badge, PageHeader, Panel, Pager, Table, Td, date, dateTime } from "@/components/admin/ui";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { adminListCustomers } from "@/functions/admin";
 
 const STATUS = { alle: "Alle", aktive: "Aktive", deaktiverede: "Deaktiverede", ubekraeftede: "Ubekræftede" } as const;
 
 export const Route = createFileRoute("/admin/_app/kunder/")({
-  validateSearch: z.object({ q: z.string().catch(""), page: z.number().int().min(1).catch(1), status: z.enum(["alle", "aktive", "deaktiverede", "ubekraeftede"]).catch("alle") }),
+  validateSearch: z.object({ q: z.string().catch(""), page: z.number().int().min(1).catch(1), status: z.enum(["alle", "aktive", "deaktiverede", "ubekraeftede"]).catch("alle"), test: z.boolean().catch(false) }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => adminListCustomers({ data: deps }),
   component: Customers,
@@ -42,6 +43,9 @@ function Customers() {
               </button>
             ))}
           </div>
+          <label className="flex items-center gap-2 text-[13px] text-muted-foreground" title="Konti på @example.com, .test og lignende testdomæner">
+            <Switch checked={search.test} onCheckedChange={(test) => nav({ search: { ...search, test, page: 1 } })} /> Vis testkonti
+          </label>
         </div>
         <Table head={["Kunde", "Firma", "Sites", "Oprettet", "Sidst logget ind", "Status"]} empty={!data.rows.length && "Ingen kunder matcher."}>
           {data.rows.map((c) => (

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Building2, Check, ChevronRight, Crown, Download, ExternalLink, Globe, Image as ImageIcon, Images, ListOrdered, Palette, Pencil, Plus, Trash2, Wrench } from "lucide-react";
+import { Mail, ArrowRight, Building2, Check, ChevronRight, Crown, Download, ExternalLink, Globe, Image as ImageIcon, Images, ListOrdered, Palette, Pencil, Plus, Trash2, Wrench } from "lucide-react";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { SiteRenderer } from "@/components/site-renderer";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -156,11 +156,11 @@ type Overview = ReturnType<typeof Route.useLoaderData>;
 
 // What the customer can do, as big cards that open the right place in the editor.
 const TASKS = [
-  { icon: Pencil, title: "Rediger tekster", text: "Start med overskriften øverst, eller klik på en tekst på siden og ret den direkte.", search: { panel: "content", section: "hero" } },
-  { icon: ImageIcon, title: "Rediger billeder", text: "Skift billederne i galleriet, topbilledet og de andre billeder på siden.", search: { panel: "content", section: "images" } },
-  { icon: Wrench, title: "Ydelser og undersider", text: "Tilføj, ret eller fjern ydelser. Hver har sin egen side.", search: { panel: "content", section: "services" } },
-  { icon: ListOrdered, title: "Sektioner og menu", text: "Flyt rundt på sektionerne, tilføj nye, og vælg hvad menuen viser.", search: { panel: "content" } },
-  { icon: Palette, title: "Farver og design", text: "Vælg farver, skrift, menu og udtryk, så det passer til jer.", search: { panel: "design" } },
+  { icon: Pencil, title: "Tekster", text: "Klik på en tekst på siden og ret den direkte.", search: { panel: "content", section: "hero" } },
+  { icon: ImageIcon, title: "Billeder", text: "Topbillede, galleri og de andre billeder.", search: { panel: "content", section: "images" } },
+  { icon: Wrench, title: "Ydelser", text: "Tilføj, ret eller fjern ydelser og deres sider.", search: { panel: "content", section: "services" } },
+  { icon: ListOrdered, title: "Sektioner og menu", text: "Rækkefølge, nye sektioner og menuen.", search: { panel: "content" } },
+  { icon: Palette, title: "Farver og design", text: "Farver, skrift og udtryk.", search: { panel: "design" } },
   { icon: Building2, title: "Virksomhedsoplysninger", text: "Telefon, e-mail, adresse, åbningstider og logo.", search: { panel: "settings" } },
 ] as const;
 
@@ -190,27 +190,33 @@ function Home({ d, firstName }: { d: Overview; firstName: string }) {
         <p className="font-semibold text-primary">Goddag{firstName ? ` ${firstName}` : ""}</p>
         <h1 className="mt-1 font-display text-4xl md:text-5xl">{heading}</h1>
         <p className="mt-2 text-lg text-muted-foreground">{sub}</p>
-        <ol className="mt-6 flex flex-wrap gap-2 text-[14px] font-semibold">
-          {["Vælg hvad du vil ændre", "Ret direkte på siden", "Alt gemmes automatisk"].map((t, i) => (
-            <li key={t} className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground">{i + 1}</span>{t}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild size="lg"><Link to="/portal/sites/$siteId" params={{ siteId: site.id }}><Pencil className="h-4 w-4" /> Åbn editoren</Link></Button>
+          <Button asChild size="lg" variant="outline"><a href={preview} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Se siden</a></Button>
+        </div>
+        {d.unreadMessages > 0 && (
+          <Link to="/portal/henvendelser" className="mt-6 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 hover:bg-primary/10">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Mail className="h-5 w-5" /></span>
+            <span className="flex-1 font-semibold">{d.unreadMessages === 1 ? "Du har 1 ny henvendelse" : `Du har ${d.unreadMessages} nye henvendelser`}</span>
+            <ChevronRight className="h-5 w-5 text-muted-foreground" />
+          </Link>
+        )}
+        {/* Shortcuts straight to a panel in the editor, as compact rows like the editor's own lists. */}
+        <h2 className="mt-10 text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">Gå direkte til</h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {TASKS.map((t) => (
+            <li key={t.title}>
+              <Link to="/portal/sites/$siteId" params={{ siteId: site.id }} search={t.search} className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 pr-4 transition hover:border-primary/40">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/30 text-primary"><t.icon className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t.title}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">{t.text}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
+              </Link>
             </li>
           ))}
-        </ol>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {TASKS.map((t) => (
-            <Link key={t.title} to="/portal/sites/$siteId" params={{ siteId: site.id }} search={t.search} className="group rounded-3xl border border-border bg-card p-6 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/30 text-primary"><t.icon className="h-6 w-6" /></span>
-              <span className="mt-5 flex items-center justify-between font-display text-xl">{t.title}<ChevronRight className="h-5 w-5 text-muted-foreground transition group-hover:translate-x-0.5" /></span>
-              <span className="mt-1 block text-[15px] text-muted-foreground">{t.text}</span>
-            </Link>
-          ))}
-          <Link to="/portal/medier" className="group rounded-3xl border border-border bg-card p-6 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/30 text-primary"><Images className="h-6 w-6" /></span>
-            <span className="mt-5 flex items-center justify-between font-display text-xl">Mediebibliotek<ChevronRight className="h-5 w-5 text-muted-foreground transition group-hover:translate-x-0.5" /></span>
-            <span className="mt-1 block text-[15px] text-muted-foreground">Se og upload de billeder, du bruger på siden.</span>
-          </Link>
-        </div>
+        </ul>
       </div>
       <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-card">

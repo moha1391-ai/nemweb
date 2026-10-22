@@ -447,21 +447,24 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       </header>
 
       {/* The tasks: each opens its own panel. */}
-      <nav aria-label="Rediger" className="flex shrink-0 gap-2 no-scrollbar overflow-x-auto border-b border-border bg-card px-2 py-2 sm:px-4">
+      {/* Two groups: the page itself, then the modules of the plan. A fade at the edge shows there is more. */}
+      <div className="relative shrink-0 border-b border-border bg-card">
+      <nav aria-label="Rediger" className="flex items-center gap-1.5 no-scrollbar overflow-x-auto px-2 py-2 pr-10 sm:px-4">
         {TASKS.map((t) => {
           const on = activeTask === t.id;
           return (
-            <button key={t.id} type="button" onClick={() => (on ? close() : openPanel(t.id))} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition sm:text-[15px] ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
+            <button key={t.id} type="button" onClick={() => (on ? close() : openPanel(t.id))} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
               <t.icon className="h-4 w-4" /> {t.label}
             </button>
           );
         })}
+        <span aria-hidden className="mx-1.5 h-7 w-px shrink-0 bg-border" />
         {MODULES.map((m) => {
           const on = activeTask === m.id;
           const locked = !modules.includes(m.id);
           const Icon = MODULE_ICON[m.id];
           return (
-            <button key={m.id} type="button" onClick={() => (on ? close() : openPanel(m.id))} aria-pressed={on} aria-label={locked ? `${m.label} (kræver en plan)` : m.label} className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition sm:text-[15px] ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : locked ? "border-dashed border-border bg-secondary/40 text-muted-foreground hover:text-foreground" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
+            <button key={m.id} type="button" onClick={() => (on ? close() : openPanel(m.id))} aria-pressed={on} aria-label={locked ? `${m.label} (kræver en plan)` : m.label} className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : locked ? "border-dashed border-border bg-secondary/40 text-muted-foreground hover:text-foreground" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
               {locked ? <span className="grid h-5 w-5 place-items-center rounded-full bg-foreground text-background"><Lock className="h-3 w-3" /></span> : <Icon className="h-4 w-4" />}
               {m.label}
               {m.id === "henvendelser" && !locked && unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{unread}</span>}
@@ -469,9 +472,11 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
           );
         })}
         {mode === "portal" && (
-          <a href={areaHref("portal", "/hjaelp")} className="flex shrink-0 items-center gap-2 rounded-xl border border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><CircleHelp className="h-4 w-4" /> Hjælp</a>
+          <a href={areaHref("portal", "/hjaelp")} aria-label="Hjælp" title="Hjælp" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:text-foreground"><CircleHelp className="h-4 w-4" /></a>
         )}
       </nav>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-card to-transparent" />
+      </div>
 
       <div className="flex min-h-0 flex-1">
         {/* The page, at the chosen device width. */}

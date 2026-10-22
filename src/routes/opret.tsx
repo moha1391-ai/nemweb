@@ -42,8 +42,9 @@ export const Route = createFileRoute("/opret")({
 
 // Same order as moneyweb's wizard: who you are, what you do, where, the look, then the
 // extras, and the e-mail last, before any proposal is shown.
-const STEPS = ["Velkommen", "Branche", "Virksomhed", "Områder", "Stil", "Sidste valg", "Funktioner", "Logo", "Billeder", "Kontakt", "Din side"];
-const S = { welcome: 0, industry: 1, business: 2, areas: 3, style: 4, choice: 5, features: 6, logo: 7, photos: 8, gate: 9, proposals: 10 } as const;
+const STEPS = ["Velkommen", "Branche", "Virksomhed", "Områder", "Stil", "Sidste valg", "Funktioner", "Logo og billeder", "Kontakt", "Din side"];
+const S = { welcome: 0, industry: 1, business: 2, areas: 3, style: 4, choice: 5, features: 6, logo: 7, photos: 7, gate: 8, proposals: 9 } as const;
+// Logo and photos share one step (both optional uploads); the logo comes first on it.
 const REGIONS = ["Nordjylland", "Midtjylland", "Sønderjylland", "Fyn", "Sjælland", "Hovedstaden", "Lolland-Falster", "Bornholm", "Hele landet"];
 
 const EMPTY: WizardData = {
@@ -162,7 +163,7 @@ function Wizard() {
     go(step + 1);
   };
   const back = () => go(step === S.gate && !d.pages.length ? S.choice : Math.max(0, step - 1));
-  const skippable = step === S.features || step === S.logo || step === S.photos;
+  const skippable = step === S.features || step === S.photos;
 
   // What goes into the site: goals follow the chosen call to action, and enough photos get a gallery.
   const finalData = useMemo<WizardData>(() => {
@@ -214,9 +215,11 @@ function Wizard() {
           {step === S.features && <FeaturesStep d={d} setD={setD} visit={!!visit} />}
           {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
           {step === S.photos && (
+            <div className="mt-12 border-t border-border pt-10">
             <StockContext.Provider value={{ enabled: config.stockPhotos, industry: b.tradeId ?? b.industry, onPicked: addCredits }}>
               <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} stock={config.stockPhotos} />
             </StockContext.Provider>
+            </div>
           )}
           {step === S.gate && (
             <GateStep
@@ -648,7 +651,7 @@ function LogoStep({ logo, onLogo, onRemove }: { logo?: string | undefined; onLog
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-14 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
+        <button type="button" onClick={() => input.current?.click()} {...drop.props} className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${drop.over ? "border-primary bg-primary/5" : "border-border bg-card hover:border-foreground/30"}`}>
           {busy ? <Loader2 className="h-7 w-7 animate-spin text-primary" /> : <Brush className="h-7 w-7 text-muted-foreground" />}
           <span className="text-lg font-semibold">{busy ? "Uploader…" : "Upload jeres logo"}</span>
           <span className="text-sm text-muted-foreground">Træk filen hertil eller klik. PNG, JPG, WebP eller SVG. Gerne med gennemsigtig baggrund.</span>

@@ -1,7 +1,7 @@
 // Server functions for the superadmin backend. Every handler starts with requireAdmin(),
 // which checks the session and the superadmin role on the server.
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -45,13 +45,18 @@ export const adminTestAi = createServerFn({ method: "POST" }).handler(async () =
 
 /* ---------- Dashboard ---------- */
 
+// Accounts on domains reserved for testing (RFC 2606), which no real customer can have.
+const TEST_DOMAINS = ["%@example.com", "%@example.org", "%@example.net", "%.test", "%.invalid"];
+const realAccount = not(or(...TEST_DOMAINS.map((d) => ilike(schema.users.email, d)))!);
+
 const siteName = sql<string>`coalesce(${schema.sites.data}->'business'->>'name', ${schema.sites.slug})`;
 
 export const adminDashboard = createServerFn({ method: "GET" }).handler(async () => {
   await requireAdmin();
   const db = await getDb();
   const since = new Date(Date.now() - 30 * 24 * 3600_000);
-  const isCustomer = eq(schema.users.role, "customer");
+  // Test accounts are left out of the numbers.
+  const isCustomer = and(eq(schema.users.role, "customer"), realAccount);
   const [[customers], [newSignups], [activeSites], [allSites], [addonsActive], subs, addonRows, plans, latest] = await Promise.all([
     db.select({ n: count() }).from(schema.users).where(and(isCustomer, isNull(schema.users.disabledAt))),
     db.select({ n: count() }).from(schema.users).where(and(isCustomer, gte(schema.users.createdAt, since))),
@@ -117,11 +122,12 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
 /* ---------- Customers ---------- */
 
 export const adminListCustomers = createServerFn({ method: "GET" })
-  .validator(z.object({ q: z.string().max(100).default(""), page, status: z.enum(["alle", "aktive", "deaktiverede", "ubekraeftede"]).default("alle") }))
+  .validator(z.object({ q: z.string().max(100).default(""), page, status: z.enum(["alle", "aktive", "deaktiverede", "ubekraeftede"]).default("alle"), test: z.boolean().default(false) }))
   .handler(async ({ data }) => {
     await requireAdmin();
     const db = await getDb();
     const where: SQL[] = [eq(schema.users.role, "customer")];
+    if (!data.test) where.push(realAccount);
     if (data.q) where.push(or(ilike(schema.users.email, `%${data.q}%`), ilike(schema.users.name, `%${data.q}%`), ilike(schema.users.company, `%${data.q}%`))!);
     if (data.status === "aktive") where.push(isNull(schema.users.disabledAt));
     if (data.status === "deaktiverede") where.push(isNotNull(schema.users.disabledAt));
