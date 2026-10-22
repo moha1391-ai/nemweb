@@ -1,7 +1,7 @@
 // Server functions for the superadmin backend. Every handler starts with requireAdmin(),
 // which checks the session and the superadmin role on the server.
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -163,10 +163,34 @@ export const adminGetCustomer = createServerFn({ method: "GET" })
     return {
       user: { id: u.id, email: u.email, name: u.name, company: u.company, phone: u.phone, verified: !!u.emailVerifiedAt, disabled: !!u.disabledAt, locked: !!u.lockedUntil && u.lockedUntil > new Date(), createdAt: iso(u.createdAt)!, lastLoginAt: iso(u.lastLoginAt) },
       sites: sites.map((s) => ({ id: s.id, slug: s.slug, status: s.status, templateId: s.templateId, customDomain: s.customDomain, updatedAt: iso(s.updatedAt)! })),
-      subscriptions: subs.map((s) => ({ id: s.id, planId: s.planId, status: s.status, interval: s.interval, currentPeriodEnd: iso(s.currentPeriodEnd) })),
+      subscriptions: subs.map((s) => ({ id: s.id, planId: s.planId, status: s.status, interval: s.interval, currentPeriodEnd: iso(s.currentPeriodEnd), manual: !s.stripeSubscriptionId })),
+      plans: (await getAllSettings())["pricing.plans"].map((p) => ({ id: p.id, name: p.name, monthly: p.monthly, yearlyPerMonth: p.yearlyPerMonth })),
       addons: addons.map(({ ua, a }) => ({ id: a.id, name: a.name, status: ua.status, activatedAt: iso(ua.activatedAt)! })),
       log: log.map((l) => ({ id: l.id, action: l.action, createdAt: iso(l.createdAt)!, metadata: json(l.metadata) })),
     };
+  });
+
+// Gives a customer a plan by hand (no Stripe): for testing, and for customers who pay another way.
+// The current subscription ends and the new one is active at once; "none" just ends it.
+export const adminSetSubscription = createServerFn({ method: "POST" })
+  .validator(z.object({ id: uuid, planId: z.string().max(30).nullable(), interval: z.enum(["monthly", "yearly"]) }))
+  .handler(async ({ data }) => {
+    const { user: admin } = await requireAdmin();
+    const db = await getDb();
+    const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, data.id), eq(schema.users.role, "customer")));
+    if (!u) throw new HttpError(404, "Kunden findes ikke.");
+    if (data.planId && !(await getAllSettings())["pricing.plans"].some((p) => p.id === data.planId)) throw new HttpError(400, "Planen findes ikke.");
+    await db.transaction(async (tx) => {
+      await tx.update(schema.subscriptions).set({ status: "canceled", updatedAt: new Date() }).where(and(eq(schema.subscriptions.userId, u.id), ne(schema.subscriptions.status, "canceled")));
+      if (data.planId) {
+        const end = new Date();
+        if (data.interval === "yearly") end.setFullYear(end.getFullYear() + 1);
+        else end.setMonth(end.getMonth() + 1);
+        await tx.insert(schema.subscriptions).values({ userId: u.id, planId: data.planId, status: "active", interval: data.interval, currentPeriodEnd: end });
+      }
+    });
+    await audit({ actorId: admin.id, actorRole: "superadmin", action: "subscription.set_manually", targetType: "user", targetId: u.id, metadata: { planId: data.planId, interval: data.interval }, ip: requestInfo().ip });
+    return { ok: true };
   });
 
 export const adminSetCustomerDisabled = createServerFn({ method: "POST" })
