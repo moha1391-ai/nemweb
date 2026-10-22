@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ClipboardList, Clock, Dices, Eye, Heart, ImageIcon, Layers, Palette, Search, ShieldCheck, Smartphone, Sparkles, Star, Zap } from "lucide-react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, Check, ClipboardList, Eye, Layers, Sparkles } from "lucide-react";
+import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
 import { PricingTable } from "@/components/pricing-table";
 import { SiteRenderer } from "@/components/site-renderer";
@@ -13,89 +14,8 @@ import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
 import type { HomeContent, HomeSectionId } from "@/lib/home-content";
 import { Quote } from "lucide-react";
+export type { HomeEditing };
 import type { Plan } from "@/lib/plans";
-
-const ICONS = { palette: Palette, layers: Layers, dices: Dices, image: ImageIcon, shield: ShieldCheck, phone: Smartphone, zap: Zap, clock: Clock, heart: Heart, star: Star, search: Search, sparkles: Sparkles } as const;
-export const FACT_ICON_COMPONENTS = ICONS;
-
-// In Admin → Forside's preview: texts can be edited on the page and sections are clickable.
-export interface HomeEditing {
-  edit: (path: string, value: string) => void;
-  select: (section: string) => void;
-  selected: string | null;
-}
-const Editing = createContext<HomeEditing | null>(null);
-
-// A text on the page; in the editor's preview it can be clicked and typed into.
-function E({ path, value, multiline = false, placeholder }: { path: string; value: string; multiline?: boolean; placeholder?: string }) {
-  const ed = useContext(Editing);
-  if (!ed) return <>{value}</>;
-  return (
-    <span
-      key={value}
-      contentEditable="plaintext-only"
-      suppressContentEditableWarning
-      role="textbox"
-      title="Klik for at rette"
-      data-placeholder={placeholder}
-      className="cursor-text rounded-[4px] outline-none transition hover:bg-primary/10 focus:bg-primary/10 focus:ring-2 focus:ring-primary empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]"
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        // Inside buttons (questions), space and enter must not toggle them.
-        e.stopPropagation();
-        if (e.key === "Enter" && !multiline) {
-          e.preventDefault();
-          e.currentTarget.blur();
-        }
-        if (e.key === "Escape") {
-          e.currentTarget.textContent = value;
-          e.currentTarget.blur();
-        }
-      }}
-      onBlur={(e) => {
-        const next = (e.currentTarget.textContent ?? "").replace(multiline ? /[ \t]+/g : /\s+/g, " ").trim();
-        if (next !== value) ed.edit(path, next);
-      }}
-    >
-      {value}
-    </span>
-  );
-}
-
-// A section of the page; in the preview a click opens it in the editor's panel.
-function Block({ id, as: As = "section", className = "", children, ...rest }: { id: string; as?: "section" | "div"; className?: string; children: ReactNode; [k: string]: unknown }) {
-  const ed = useContext(Editing);
-  const tools = ed ? `relative cursor-pointer outline-offset-[-3px] transition ${ed.selected === id ? "outline outline-2 outline-primary" : "hover:outline hover:outline-2 hover:outline-primary/40"}` : "";
-  return (
-    <As data-home={id} className={`${className} ${tools}`} onClick={ed ? () => ed.select(id) : undefined} {...rest}>
-      {children}
-    </As>
-  );
-}
-
-function Tag({ children }: { children: ReactNode }) {
-  return <span className="tag">{children}</span>;
-}
-
-// A heading in two lines; the second in the brand colour. Either may be empty.
-function Two({ title, highlight, path }: { title: string; highlight: string; path?: string }) {
-  const ed = useContext(Editing);
-  if (path && ed)
-    return (
-      <>
-        <E path={`${path}.title`} value={title} placeholder="Første linje" />
-        <br />
-        <span className="text-leaf"><E path={`${path}.highlight`} value={highlight} placeholder="Anden linje" /></span>
-      </>
-    );
-  return (
-    <>
-      {title}
-      {title && highlight && <br />}
-      {highlight && <span className="text-leaf">{highlight}</span>}
-    </>
-  );
-}
 
 function SiteCard({ site }: { site: Site }) {
   const industry = INDUSTRIES.find((i) => i.id === site.business.industry)?.label ?? "";

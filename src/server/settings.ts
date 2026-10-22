@@ -4,6 +4,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { DEFAULT_HOME, homeContentSchema, type HomeContent } from "@/lib/home-content";
+import { pagesSchema, type MarketingPage } from "@/lib/marketing-pages";
 import { getDb, schema } from "./db";
 import { PLANS, type Plan } from "@/lib/plans";
 import { SETTING_KEYS } from "@/lib/admin-shared";
@@ -33,6 +34,9 @@ export interface Settings {
   "content.home": HomeContent;
   // Admin's unpublished changes to it (saved as they type); null when there are none.
   "content.homeDraft": HomeContent | null;
+  // NemWeb's extra pages (e.g. /om-os), and admin's unpublished changes to them.
+  "content.pages": MarketingPage[];
+  "content.pagesDraft": MarketingPage[] | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,6 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   "templates.overrides": {},
   "content.home": DEFAULT_HOME,
   "content.homeDraft": null,
+  "content.pages": [],
+  "content.pagesDraft": null,
 };
 
 const plan = z.object({
@@ -100,6 +106,8 @@ export const SETTING_SCHEMAS: { [K in keyof Settings]: z.ZodType<Settings[K]> } 
   ) as z.ZodType<Record<string, TemplateOverride>>,
   "content.home": homeContentSchema as z.ZodType<HomeContent>,
   "content.homeDraft": homeContentSchema.nullable() as z.ZodType<HomeContent | null>,
+  "content.pages": pagesSchema as z.ZodType<MarketingPage[]>,
+  "content.pagesDraft": pagesSchema.nullable() as z.ZodType<MarketingPage[] | null>,
 };
 
 export type SettingKey = keyof Settings;

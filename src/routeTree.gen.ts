@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PageRouteImport } from './routes/$page'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as MineSiderRouteImport } from './routes/mine-sider'
@@ -63,6 +64,11 @@ import { Route as PortalAppTestSiteIdBookRouteImport } from './routes/portal/_ap
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PageRoute = PageRouteImport.update({
+  id: '/$page',
+  path: '/$page',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRouteRoute = AdminRouteRouteImport.update({
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/portal': typeof PortalRouteRouteWithChildren
+  '/$page': typeof PageRoute
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminAppIndexRoute
   '/portal': typeof PortalAppIndexRoute
+  '/$page': typeof PageRoute
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/portal': typeof PortalRouteRouteWithChildren
+  '/$page': typeof PageRoute
   '/cookies': typeof CookiesRoute
   '/mine-sider': typeof MineSiderRoute
   '/opret': typeof OpretRoute
@@ -466,6 +475,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/portal'
+    | '/$page'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -516,6 +526,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/portal'
+    | '/$page'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -564,6 +575,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/portal'
+    | '/$page'
     | '/cookies'
     | '/mine-sider'
     | '/opret'
@@ -617,6 +629,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   PortalRouteRoute: typeof PortalRouteRouteWithChildren
+  PageRoute: typeof PageRoute
   CookiesRoute: typeof CookiesRoute
   MineSiderRoute: typeof MineSiderRoute
   OpretRoute: typeof OpretRoute
@@ -638,6 +651,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$page': {
+      id: '/$page'
+      path: '/$page'
+      fullPath: '/$page'
+      preLoaderRoute: typeof PageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -1100,6 +1120,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   PortalRouteRoute: PortalRouteRouteWithChildren,
+  PageRoute: PageRoute,
   CookiesRoute: CookiesRoute,
   MineSiderRoute: MineSiderRoute,
   OpretRoute: OpretRoute,

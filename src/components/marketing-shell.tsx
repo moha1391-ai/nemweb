@@ -4,6 +4,13 @@ import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
 import { openCookieSettings } from "@/lib/consent";
 import { loadSites } from "@/lib/site";
+import { useQuery } from "@tanstack/react-query";
+import { getMarketingMenu } from "@/functions/public";
+
+// NemWeb's own extra pages (Admin → Forside): those marked for the menu, and all in the footer.
+function usePagesMenu() {
+  return useQuery({ queryKey: ["marketing-menu"], queryFn: () => getMarketingMenu(), staleTime: 5 * 60_000 }).data ?? { menu: [], all: [] };
+}
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -34,6 +41,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
   const [hasDrafts, setHasDrafts] = useState(false);
   useEffect(() => setHasDrafts(loadSites().length > 0), []);
   const draftsLink = (cls: string) => hasDrafts && <Link to="/mine-sider" className={cls}>Fortsæt din hjemmeside</Link>;
+  const pages = usePagesMenu();
   return (
     <div className="min-h-screen bg-background">
       {/* Floating rounded bar that stays in view. */}
@@ -45,6 +53,9 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               <Link key={n.to} to={n.to} className="transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                 {n.label}
               </Link>
+            ))}
+            {pages.menu.map((pg) => (
+              <Link key={pg.slug} to="/$page" params={{ page: pg.slug }} className="transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>{pg.title}</Link>
             ))}
             {draftsLink("text-primary transition-colors hover:text-foreground")}
           </nav>
@@ -63,6 +74,9 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               <Link key={n.to} to={n.to} onClick={() => setMenu(false)} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary" activeProps={{ className: "bg-secondary" }}>
                 {n.label}
               </Link>
+            ))}
+            {pages.menu.map((pg) => (
+              <Link key={pg.slug} to="/$page" params={{ page: pg.slug }} onClick={() => setMenu(false)} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary" activeProps={{ className: "bg-secondary" }}>{pg.title}</Link>
             ))}
             {draftsLink("block rounded-2xl px-4 py-3 text-[16px] font-semibold text-primary hover:bg-secondary")}
             <a href={areaHref("portal", "/login")} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary">Log ind</a>
@@ -90,6 +104,10 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <Link to="/opret" className="block opacity-75 hover:opacity-100">Opret hjemmeside</Link>
             <Link to="/skabeloner" className="block opacity-75 hover:opacity-100">Skabeloner</Link>
             <Link to="/priser" className="block opacity-75 hover:opacity-100">Priser</Link>
+            {pages.all.length > 0 && <div className="pt-4 font-display font-bold">NemWeb</div>}
+            {pages.all.map((pg) => (
+              <Link key={pg.slug} to="/$page" params={{ page: pg.slug }} className="block opacity-75 hover:opacity-100">{pg.title}</Link>
+            ))}
           </div>
           <div className="space-y-2 text-[15px]">
             <div className="font-display font-bold">Kontakt</div>

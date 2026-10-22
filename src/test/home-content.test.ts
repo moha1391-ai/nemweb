@@ -55,3 +55,37 @@ describe("front page draft", () => {
     expect(setAtPath(DEFAULT_HOME, "facts.items.99.title", "x")).toBe(DEFAULT_HOME);
   });
 });
+
+describe("extra pages", () => {
+  it("get a free, valid address and never one the app uses", async () => {
+    const { newPage, pagesSchema, pageSlug } = await import("@/lib/marketing-pages");
+    expect(pageSlug("Om os")).toBe("om-os");
+    expect(pageSlug("Kontakt & åbningstider")).toBe("kontakt-aabningstider");
+    const a = newPage("Om os", []);
+    const b = newPage("Om os", [a.slug]);
+    expect(b.slug).toBe("om-os-2");
+    expect(newPage("Priser", []).slug).toBe("priser-side");
+    expect(pagesSchema.safeParse([a, b]).success).toBe(true);
+    expect(pagesSchema.safeParse([a, { ...b, slug: a.slug }]).success).toBe(false);
+    expect(pagesSchema.safeParse([{ ...a, slug: "admin" }]).success).toBe(false);
+  });
+
+  it("change one text by its path on the page", async () => {
+    const { newPage, setPageAtPath } = await import("@/lib/marketing-pages");
+    const page = newPage("Om os", []);
+    expect((setPageAtPath(page, "blocks.1.body", "Hej").blocks[1] as { body: string }).body).toBe("Hej");
+    expect(setPageAtPath(page, "slug", "admin")).toBe(page);
+    expect(setPageAtPath(page, "blocks.0.type", "text")).toBe(page);
+  });
+
+  it("are published together with the front page", async () => {
+    const { setSetting } = await import("@/server/settings");
+    const { newPage } = await import("@/lib/marketing-pages");
+    await setSetting("content.pagesDraft", [newPage("Om os", [])]);
+    expect((await getAllSettings())["content.pages"]).toEqual([]);
+    const s = await getAllSettings();
+    await setSetting("content.pages", s["content.pagesDraft"]!);
+    await setSetting("content.pagesDraft", null);
+    expect((await getAllSettings())["content.pages"].map((p) => p.slug)).toEqual(["om-os"]);
+  });
+});

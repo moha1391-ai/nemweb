@@ -35,4 +35,6 @@ export const SETTING_KEYS = [
   "templates.overrides",
   "content.home",
   "content.homeDraft",
+  "content.pages",
+  "content.pagesDraft",
 ] as const;

@@ -1,7 +1,7 @@
 // Public configuration read by the marketing pages and the wizard. Contains no secrets.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getAllSettings } from "@/server/settings";
+import { getAllSettings, getSetting } from "@/server/settings";
 import { logConsent } from "@/server/consent";
 import { submitContact } from "@/server/contact";
 import { bookingOpen } from "@/server/booking";
@@ -57,6 +57,17 @@ export const searchStockPhotos = createServerFn({ method: "GET" })
       return { ok: false as const, error: e instanceof Error ? e.message : "Fotobanken svarede ikke." };
     }
   });
+
+// One of NemWeb's own extra pages (e.g. /om-os), as published.
+export const getMarketingPage = createServerFn({ method: "GET" })
+  .validator(z.object({ slug: z.string().min(1).max(60) }))
+  .handler(async ({ data }) => (await getSetting("content.pages")).find((p) => p.slug === data.slug) ?? null);
+
+// Links to those pages for NemWeb's menu (the ones marked for it) and footer (all of them).
+export const getMarketingMenu = createServerFn({ method: "GET" }).handler(async () => {
+  const pages = await getSetting("content.pages");
+  return { menu: pages.filter((p) => p.inMenu).map((p) => ({ slug: p.slug, title: p.title })), all: pages.map((p) => ({ slug: p.slug, title: p.title })) };
+});
 
 // Photos for the wizard's area and trade cards (kept once fetched; missing ones show an icon).
 export const getCardPhotos = createServerFn({ method: "POST" })

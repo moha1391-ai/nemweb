@@ -396,6 +396,10 @@ export const adminPublishHome = createServerFn({ method: "POST" }).handler(async
   const draft = s["content.homeDraft"];
   if (draft) await setSetting("content.home", draft, admin.id);
   await setSetting("content.homeDraft", null, admin.id);
+  // The extra pages are published together with the front page.
+  const pages = s["content.pagesDraft"];
+  if (pages) await setSetting("content.pages", pages, admin.id);
+  await setSetting("content.pagesDraft", null, admin.id);
   await audit({ actorId: admin.id, actorRole: "superadmin", action: "home.published", targetType: "setting", targetId: "content.home", ip: requestInfo().ip });
   return { ok: true as const };
 });
