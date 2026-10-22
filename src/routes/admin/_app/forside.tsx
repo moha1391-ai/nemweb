@@ -1,61 +1,147 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, Monitor, Plus, RotateCcw, Smartphone, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { adminGetSettings, adminUpdateSetting } from "@/functions/admin";
-import { DEFAULT_HOME, FACT_ICONS, HOME_SECTION_LABELS, PREVIEW_DRAFT, PREVIEW_READY, PREVIEW_SCROLL, withHomeDefaults, type HomeContent, type HomeSectionId } from "@/lib/home-content";
+import { ImagePicker } from "@/components/image-picker";
+import { adminGetSettings, adminPublishHome, adminUpdateSetting, adminUploadImage } from "@/functions/admin";
+import { blobToBase64, compressImage } from "@/lib/image";
+import { FACT_ICONS, HOME_SECTION_LABELS, PREVIEW_DRAFT, PREVIEW_EDIT, PREVIEW_READY, PREVIEW_SCROLL, PREVIEW_SELECT, PREVIEW_SELECTED, setAtPath, withHomeDefaults, type HomeContent, type HomeSectionId } from "@/lib/home-content";
 
-// Admin → Forside: the NemWeb front page's texts, order and sections, with a live preview.
+/*
+ * Admin → Forside, built like the customers' editor: the real front page fills the screen
+ * (click a text to change it, click a section for its panel), a row of sections over it, one
+ * panel at a time on the right. Changes are saved as a draft as you go; "Udgiv" makes them live.
+ */
 export const Route = createFileRoute("/admin/_app/forside")({
-  loader: async () => withHomeDefaults((await adminGetSettings()).values["content.home"]),
+  loader: async () => {
+    const { values } = await adminGetSettings();
+    const published = withHomeDefaults(values["content.home"]);
+    return { published, draft: values["content.homeDraft"] ? withHomeDefaults(values["content.homeDraft"]) : null };
+  },
   head: () => ({ meta: [{ title: "Forside – NemWeb admin" }] }),
   component: HomeEditor,
 });
 
-type Key = "hero" | HomeSectionId | "seo";
+type Key = "hero" | HomeSectionId | "seo" | "sections";
 const ICON_LABELS: Record<(typeof FACT_ICONS)[number], string> = { palette: "Palet", layers: "Lag", dices: "Terninger", image: "Billede", shield: "Skjold", phone: "Mobil", zap: "Lyn", clock: "Ur", heart: "Hjerte", star: "Stjerne", search: "Søg", sparkles: "Gnister" };
+const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, examples: Images, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
+const title = (k: Key) => (k === "sections" ? "Afsnit" : HOME_SECTION_LABELS[k]);
+
+const uploadImage = async (file: File) => {
+  const { blob, width, height } = await compressImage(file);
+  const res = await adminUploadImage({ data: { data: await blobToBase64(blob), width, height } });
+  if (!res.ok) throw new Error(res.error);
+  return res.url;
+};
 
 function HomeEditor() {
-  const saved = Route.useLoaderData();
+  const { published, draft } = Route.useLoaderData();
   const router = useRouter();
-  const [c, setC] = useState<HomeContent>(saved);
-  const [open, setOpen] = useState<Key | null>("hero");
+  const [c, setC] = useState<HomeContent>(draft ?? published);
+  const [past, setPast] = useState<HomeContent[]>([]);
+  const [future, setFuture] = useState<HomeContent[]>([]);
+  const [panel, setPanel] = useState<Key | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
+  const [publishing, setPublishing] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const dirty = JSON.stringify(c) !== JSON.stringify(saved);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latest = useRef(c);
+  latest.current = c;
+  const changed = JSON.stringify(c) !== JSON.stringify(published);
 
-  // The preview frame shows the real front page; it asks for the draft when it has loaded.
+  // The draft is saved a moment after each change (and nothing is kept when it equals the live page).
+  const saveDraft = useCallback(async () => {
+    timer.current = undefined;
+    const cur = latest.current;
+    const same = JSON.stringify(cur) === JSON.stringify(published);
+    const res = await adminUpdateSetting({ data: { key: "content.homeDraft", value: same ? null : cur } }).catch(() => ({ ok: false as const, error: "" }));
+    if (latest.current === cur) setStatus(res.ok ? "saved" : "error");
+  }, [published]);
+  const update = useCallback(
+    (fn: (x: HomeContent) => HomeContent) => {
+      setC((cur) => {
+        const next = fn(cur);
+        if (JSON.stringify(next) === JSON.stringify(cur)) return cur;
+        setPast((p) => [...p.slice(-49), cur]);
+        setFuture([]);
+        return next;
+      });
+      setStatus("saving");
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void saveDraft(), 700);
+    },
+    [saveDraft],
+  );
+  const restore = (to: HomeContent, from: "undo" | "redo") => {
+    if (from === "undo") {
+      setFuture((f) => [c, ...f]);
+      setPast((p) => p.slice(0, -1));
+    } else {
+      setPast((p) => [...p, c]);
+      setFuture((f) => f.slice(1));
+    }
+    setC(to);
+    setStatus("saving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void saveDraft(), 300);
+  };
+  const undo = () => past.length && restore(past[past.length - 1]!, "undo");
+  const redo = () => future.length && restore(future[0]!, "redo");
+
+  // Talking to the front page in the frame.
   const send = (msg: object) => frame.current?.contentWindow?.postMessage(msg, window.location.origin);
+  const open = (k: Key | null) => {
+    setPanel(k);
+    send({ type: PREVIEW_SELECTED, section: k });
+    if (k && k !== "seo" && k !== "sections") send({ type: PREVIEW_SCROLL, section: k });
+  };
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && (e.data as { type?: string })?.type === PREVIEW_READY) send({ type: PREVIEW_DRAFT, content: c });
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      const msg = e.data as { type?: string; section?: string; path?: string; value?: string };
+      if (msg.type === PREVIEW_READY) {
+        send({ type: PREVIEW_DRAFT, content: latest.current });
+        send({ type: PREVIEW_SELECTED, section: panel });
+      }
+      if (msg.type === PREVIEW_SELECT && msg.section) {
+        setPanel(msg.section as Key);
+        send({ type: PREVIEW_SELECTED, section: msg.section });
+      }
+      if (msg.type === PREVIEW_EDIT && msg.path && typeof msg.value === "string") update((x) => setAtPath(x, msg.path!, msg.value!));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   });
   useEffect(() => {
-    const t = setTimeout(() => send({ type: PREVIEW_DRAFT, content: c }), 120);
+    const t = setTimeout(() => send({ type: PREVIEW_DRAFT, content: c }), 80);
     return () => clearTimeout(t);
   }, [c]);
+  // Ctrl/Cmd+Z, as in the customers' editor (not while typing in a field).
   useEffect(() => {
-    if (!dirty) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || (e.target as HTMLElement | null)?.closest("input, textarea")) return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
+    if (status !== "saving") return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [status]);
 
-  const toggleOpen = (k: Key) => {
-    setOpen(open === k ? null : k);
-    if (open !== k && k !== "seo") send({ type: PREVIEW_SCROLL, section: k });
-  };
-  const set = <K extends keyof HomeContent>(k: K, v: Partial<HomeContent[K]>) => setC((x) => ({ ...x, [k]: { ...(x[k] as object), ...v } }));
+  const set = <K extends keyof HomeContent>(k: K, v: Partial<HomeContent[K]>) => update((x) => ({ ...x, [k]: { ...(x[k] as object), ...v } }));
   const move = (id: HomeSectionId, dir: -1 | 1) =>
-    setC((x) => {
+    update((x) => {
       const o = [...x.order];
       const i = o.indexOf(id);
       const j = i + dir;
@@ -63,21 +149,33 @@ function HomeEditor() {
       [o[i], o[j]] = [o[j]!, o[i]!];
       return { ...x, order: o };
     });
-  const toggleHidden = (id: HomeSectionId) => setC((x) => ({ ...x, hidden: x.hidden.includes(id) ? x.hidden.filter((h) => h !== id) : [...x.hidden, id] }));
+  const setHidden = (id: HomeSectionId, hide: boolean) => update((x) => ({ ...x, hidden: hide ? [...new Set([...x.hidden, id])] : x.hidden.filter((h) => h !== id) }));
 
-  const save = async () => {
-    setBusy(true);
-    const res = await adminUpdateSetting({ data: { key: "content.home", value: c } }).catch(() => ({ ok: false as const, error: "Forsiden kunne ikke gemmes." }));
-    setBusy(false);
-    if (!res.ok) {
-      toast.error(res.error);
+  const publish = async () => {
+    setPublishing(true);
+    if (timer.current) {
+      clearTimeout(timer.current);
+      await saveDraft();
+    }
+    const res = await adminPublishHome().catch(() => null);
+    setPublishing(false);
+    if (!res?.ok) {
+      toast.error("Forsiden kunne ikke udgives. Prøv igen.");
       return;
     }
-    toast.success("Forsiden er gemt og vises nu for alle.");
+    toast.success("Forsiden er udgivet og vises nu for alle.");
     await router.invalidate();
   };
+  const discard = async () => {
+    if (!confirm("Kassér alle ændringer, der ikke er udgivet?")) return;
+    clearTimeout(timer.current);
+    setPast((p) => [...p, c]);
+    setC(published);
+    await adminUpdateSetting({ data: { key: "content.homeDraft", value: null } }).catch(() => null);
+    setStatus("saved");
+  };
 
-  const fields: Record<Key, ReactNode> = {
+  const fields: Record<Exclude<Key, "sections">, ReactNode> = {
     hero: (
       <>
         <Two value={c.hero} onChange={(v) => set("hero", v)} label="Overskrift" />
@@ -123,6 +221,30 @@ function HomeEditor() {
                 <Input value={it.title} onChange={(e) => up({ title: e.target.value })} placeholder="Titel" />
               </div>
               <Textarea rows={2} value={it.text} onChange={(e) => up({ text: e.target.value })} placeholder="Tekst" />
+            </>
+          )}
+        />
+      </>
+    ),
+    testimonials: (
+      <>
+        <p className="rounded-lg bg-secondary/60 p-3 text-[13px]">Kun rigtige udtalelser fra rigtige kunder, som har sagt ja til at blive citeret. Sektionen vises først, når der er mindst én.</p>
+        <F label="Lille mærke"><Input value={c.testimonials.tag} onChange={(e) => set("testimonials", { tag: e.target.value })} /></F>
+        <Two value={c.testimonials} onChange={(v) => set("testimonials", v)} label="Overskrift" />
+        <Items
+          items={c.testimonials.items}
+          max={12}
+          onChange={(items) => set("testimonials", { items })}
+          fresh={{ quote: "", name: "", role: "", image: "" }}
+          addLabel="Tilføj udtalelse"
+          render={(it, up) => (
+            <>
+              <Textarea rows={3} value={it.quote} onChange={(e) => up({ quote: e.target.value })} placeholder="Hvad sagde kunden?" />
+              <div className="grid grid-cols-2 gap-2">
+                <Input value={it.name} onChange={(e) => up({ name: e.target.value })} placeholder="Navn" />
+                <Input value={it.role} onChange={(e) => up({ role: e.target.value })} placeholder="Virksomhed, fx Salon Lyng" />
+              </div>
+              <ImagePicker value={it.image} photo emptyHint="Valgfrit: et portræt. Ellers vises forbogstavet." onChange={(image) => up({ image })} upload={uploadImage} />
             </>
           )}
         />
@@ -194,55 +316,110 @@ function HomeEditor() {
     ),
   };
 
-  const card = (k: Key, controls?: ReactNode, hidden = false) => (
-    <div key={k} className={`rounded-xl border bg-card ${open === k ? "border-primary/50" : "border-border"} ${hidden ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-1 pr-2">
-        <button type="button" onClick={() => toggleOpen(k)} className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 text-left" aria-expanded={open === k}>
-          <ChevronDown className={`h-4 w-4 shrink-0 transition ${open === k ? "rotate-180" : ""}`} />
-          <span className="truncate font-semibold">{HOME_SECTION_LABELS[k]}</span>
-          {hidden && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">Skjult</span>}
-        </button>
-        {controls}
+  const sectionTools = (id: HomeSectionId) => {
+    const i = c.order.indexOf(id);
+    const hidden = c.hidden.includes(id);
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border p-3">
+        <label className="flex flex-1 items-center gap-3 text-[14px]"><Switch checked={!hidden} onCheckedChange={(on) => setHidden(id, !on)} /> {hidden ? "Skjult på forsiden" : "Vises på forsiden"}</label>
+        <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-4 w-4" /></IconBtn>
+        <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-4 w-4" /></IconBtn>
       </div>
-      {open === k && <div className="space-y-4 border-t border-border p-4">{fields[k]}</div>}
+    );
+  };
+  const sectionsList = (
+    <div className="space-y-2">
+      <p className="text-[13px] text-muted-foreground">Rækkefølgen på forsiden. Topsektionen er altid øverst.</p>
+      {c.order.map((id, i) => {
+        const hidden = c.hidden.includes(id);
+        const Icon = KEY_ICON[id];
+        return (
+          <div key={id} className={`flex items-center gap-1 rounded-xl border border-border bg-card pr-1 ${hidden ? "opacity-60" : ""}`}>
+            <button type="button" onClick={() => open(id)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
+              <Icon className="h-4 w-4 text-muted-foreground" />
+              <span className="truncate font-semibold">{HOME_SECTION_LABELS[id]}</span>
+              {hidden && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">Skjult</span>}
+            </button>
+            <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
+            <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
+            <IconBtn label={hidden ? "Vis" : "Skjul"} onClick={() => setHidden(id, !hidden)}>{hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</IconBtn>
+          </div>
+        );
+      })}
     </div>
+  );
+  const body = panel === "sections" ? sectionsList : panel ? (
+    <div className="space-y-4">
+      {panel !== "hero" && panel !== "seo" && sectionTools(panel)}
+      {fields[panel]}
+    </div>
+  ) : null;
+  const Title = panel ? KEY_ICON[panel] : LayoutList;
+  const tasks: Key[] = ["hero", ...c.order, "sections", "seo"];
+  const statusEl = (
+    <span role="status" aria-live="polite" className={`flex items-center gap-1.5 text-[13px] font-medium ${status === "error" ? "text-destructive" : "text-primary"}`}>
+      {status === "error" ? <><AlertTriangle className="h-4 w-4" />Kunne ikke gemme</> : status === "saving" ? <><Loader2 className="h-4 w-4 animate-spin" />Gemmer…</> : <><CircleCheck className="h-4 w-4" />Gemmes automatisk</>}
+    </span>
   );
 
   return (
     // The editor uses the whole area under the admin bar.
     <div className="fixed inset-x-0 bottom-0 top-14 z-10 flex flex-col bg-background lg:left-60">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
-        <h1 className="mr-auto font-display text-lg font-bold">Forside</h1>
-        <div className="flex rounded-lg bg-secondary p-0.5" role="radiogroup" aria-label="Vis som">
+      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2.5">
+        <div className="leading-tight">
+          <div className="text-[12px] text-muted-foreground">Du retter</div>
+          <div className="font-display text-[15px] font-bold">NemWebs forside</div>
+        </div>
+        <div className="flex rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Vis som">
           {([["desktop", Monitor, "Computer"], ["mobile", Smartphone, "Mobil"]] as const).map(([k, Icon, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={device === k} onClick={() => setDevice(k)} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-semibold ${device === k ? "bg-card shadow-sm" : "text-muted-foreground"}`}><Icon className="h-4 w-4" />{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={device === k} onClick={() => setDevice(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold ${device === k ? "bg-card shadow-sm" : "text-muted-foreground"}`}><Icon className="h-4 w-4" />{l}</button>
           ))}
         </div>
-        <Button asChild variant="ghost" size="sm"><a href="/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Se forsiden</a></Button>
-        <Button variant="ghost" size="sm" onClick={() => { if (confirm("Sæt alle tekster tilbage til standard? Det gemmes først, når du trykker Gem.")) setC(DEFAULT_HOME); }}><RotateCcw className="h-4 w-4" /> Standard</Button>
-        {dirty && <Button variant="ghost" size="sm" onClick={() => setC(saved)}>Fortryd ændringer</Button>}
-        <Button size="sm" onClick={() => void save()} disabled={!dirty || busy}>{busy ? "Gemmer…" : dirty ? "Gem og udgiv" : "Gemt"}</Button>
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-[400px] shrink-0 space-y-2 overflow-y-auto border-r border-border p-3">
-          {card("hero")}
-          {c.order.map((id, i) => {
-            const hidden = c.hidden.includes(id);
-            return card(
-              id,
-              <span className="flex shrink-0">
-                <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
-                <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
-                <IconBtn label={hidden ? "Vis sektionen" : "Skjul sektionen"} onClick={() => toggleHidden(id)}>{hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</IconBtn>
-              </span>,
-              hidden,
-            );
-          })}
-          {card("seo")}
-        </aside>
-        <div className="min-w-0 flex-1 overflow-hidden bg-muted p-4">
-          <Preview frame={frame} width={device === "desktop" ? 1280 : 390} />
+        {statusEl}
+        <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={undo} disabled={!past.length} title="Fortryd (Ctrl+Z)"><Undo2 className="h-4 w-4" /> Fortryd</Button>
+          <Button variant="ghost" size="icon" onClick={redo} disabled={!future.length} aria-label="Gentag"><Redo2 className="h-4 w-4" /></Button>
+          <Button asChild variant="ghost" size="sm"><a href="/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Se forsiden</a></Button>
+          {changed && <Button variant="ghost" size="sm" onClick={() => void discard()}>Kassér ændringer</Button>}
+          {changed ? (
+            <button type="button" onClick={() => void publish()} disabled={publishing} className="ml-1 flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-4 pr-1 text-[14px] font-semibold transition hover:bg-primary/15 disabled:opacity-60">
+              Udgiv ændringer <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground">{publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}</span>
+            </button>
+          ) : (
+            <span className="ml-1 flex items-center gap-2 rounded-full border border-border py-2 pl-4 pr-4 text-[14px] font-semibold text-muted-foreground"><Check className="h-4 w-4" /> Udgivet</span>
+          )}
         </div>
+      </header>
+
+      <nav aria-label="Sektioner" className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto border-b border-border px-4 py-2">
+        {tasks.map((k) => {
+          const Icon = KEY_ICON[k];
+          const on = panel === k;
+          const hidden = k !== "hero" && k !== "seo" && k !== "sections" && c.hidden.includes(k);
+          return (
+            <button key={k} type="button" onClick={() => open(on ? null : k)} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 ring-2 ring-primary/20" : hidden ? "border-dashed border-border text-muted-foreground" : "border-border bg-card hover:border-foreground/30"}`}>
+              {hidden ? <EyeOff className="h-4 w-4" /> : <Icon className="h-4 w-4" />} {title(k)}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1 overflow-hidden bg-muted p-4">
+          <Preview frame={frame} width={device === "desktop" ? 1280 : 390} />
+          <p className="pointer-events-none absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-[13px] font-medium text-background shadow-lg"><Sparkles className="h-4 w-4" /> Klik på en tekst for at rette den. Klik på en sektion for flere valg.</p>
+        </div>
+        {panel && body && (
+          <aside className="flex w-[440px] shrink-0 flex-col border-l border-border bg-card">
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Title className="h-5 w-5" /></span>
+              <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{title(panel)}</h2>
+              <Button variant="ghost" size="icon" onClick={() => open(null)} aria-label="Luk" className="rounded-full bg-secondary"><X className="h-4 w-4" /></Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-5">{body}</div>
+            <div className="border-t border-border px-5 py-3">{statusEl}</div>
+          </aside>
+        )}
       </div>
     </div>
   );

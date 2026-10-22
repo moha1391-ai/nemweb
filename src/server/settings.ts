@@ -31,6 +31,8 @@ export interface Settings {
   "templates.overrides": Record<string, TemplateOverride>;
   // The NemWeb front page (texts, order, hidden sections), edited under Admin → Forside.
   "content.home": HomeContent;
+  // Admin's unpublished changes to it (saved as they type); null when there are none.
+  "content.homeDraft": HomeContent | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   "templates.overrides": {},
   "content.home": DEFAULT_HOME,
+  "content.homeDraft": null,
 };
 
 const plan = z.object({
@@ -96,6 +99,7 @@ export const SETTING_SCHEMAS: { [K in keyof Settings]: z.ZodType<Settings[K]> } 
     }),
   ) as z.ZodType<Record<string, TemplateOverride>>,
   "content.home": homeContentSchema as z.ZodType<HomeContent>,
+  "content.homeDraft": homeContentSchema.nullable() as z.ZodType<HomeContent | null>,
 };
 
 export type SettingKey = keyof Settings;
@@ -121,6 +125,11 @@ export async function getAllSettings(): Promise<Settings> {
 
 export async function setSetting<K extends SettingKey>(key: K, value: SettingValue<K>, userId?: string) {
   const db = await getDb();
+  // null means "nothing stored" (e.g. no front-page draft): the row goes and the default applies.
+  if (value === null) {
+    await db.delete(schema.settings).where(eq(schema.settings.key, key));
+    return;
+  }
   await db
     .insert(schema.settings)
     .values({ key, value, updatedBy: userId ?? null })

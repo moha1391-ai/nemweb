@@ -13,6 +13,7 @@ import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
 import { diagnoseStock } from "@/server/stock";
 import { warmCardPhotos } from "@/server/card-photos";
+import { saveImage } from "@/server/media";
 import { diagnoseAi } from "@/server/ai";
 import { deleteTestData } from "@/server/booking";
 
@@ -384,6 +385,28 @@ export const adminUpdateSetting = createServerFn({ method: "POST" })
     await setSetting(data.key, parsed.data as never, admin.id);
     await audit({ actorId: admin.id, actorRole: "superadmin", action: "settings.updated", targetType: "setting", targetId: data.key, ip: requestInfo().ip });
     return { ok: true as const };
+  });
+
+/* ---------- The NemWeb front page ---------- */
+
+// Admin's changes are saved as a draft while they type; publishing makes it the front page.
+export const adminPublishHome = createServerFn({ method: "POST" }).handler(async () => {
+  const { user: admin } = await requireAdmin();
+  const s = await getAllSettings();
+  const draft = s["content.homeDraft"];
+  if (draft) await setSetting("content.home", draft, admin.id);
+  await setSetting("content.homeDraft", null, admin.id);
+  await audit({ actorId: admin.id, actorRole: "superadmin", action: "home.published", targetType: "setting", targetId: "content.home", ip: requestInfo().ip });
+  return { ok: true as const };
+});
+
+// A photo for the front page (e.g. a customer's portrait next to their quote).
+export const adminUploadImage = createServerFn({ method: "POST" })
+  .validator(z.object({ data: z.string().min(1).max(4_200_000), width: z.number().int().min(1).max(10000), height: z.number().int().min(1).max(10000) }))
+  .handler(async ({ data }) => {
+    const { user: admin } = await requireAdmin();
+    const res = await saveImage(admin.id, data.data, { width: data.width, height: data.height });
+    return res.ok ? { ok: true as const, url: `/media/${res.id}` } : res;
   });
 
 /* ---------- Audit log and e-mail outbox ---------- */

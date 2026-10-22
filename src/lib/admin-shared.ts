@@ -34,4 +34,5 @@ export const SETTING_KEYS = [
   "email.templates",
   "templates.overrides",
   "content.home",
+  "content.homeDraft",
 ] as const;

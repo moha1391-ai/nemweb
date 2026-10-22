@@ -2,13 +2,14 @@
 // The defaults are the page as written; admin's version is stored in the content.home setting.
 import { z } from "zod";
 
-export const HOME_SECTIONS = ["examples", "facts", "pricing", "compare", "faq", "cta"] as const;
+export const HOME_SECTIONS = ["examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const;
 export type HomeSectionId = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionId | "hero" | "seo", string> = {
   hero: "Topsektion",
   examples: "Eksempler",
   facts: "Fakta",
+  testimonials: "Udtalelser",
   pricing: "Priser",
   compare: "Sammenligning",
   faq: "Spørgsmål",
@@ -39,6 +40,11 @@ export const homeContentSchema = z.object({
   }),
   examples: heading.extend({ tag: text(40), text: text(300) }),
   facts: z.object({ tag: text(40), title: text(120), items: z.array(z.object({ icon: z.enum(FACT_ICONS), title: text(60), text: text(240) })).max(9) }),
+  // Real quotes from real customers only; the section shows nothing until there is one.
+  testimonials: heading.extend({
+    tag: text(40),
+    items: z.array(z.object({ quote: text(600), name: text(80), role: text(100), image: text(300) })).max(12),
+  }),
   pricing: heading.extend({ tag: text(40) }),
   compare: z.object({
     title: text(120),
@@ -53,7 +59,8 @@ export type HomeContent = z.infer<typeof homeContentSchema>;
 
 export const DEFAULT_HOME: HomeContent = {
   order: [...HOME_SECTIONS],
-  hidden: [],
+  // Hidden until admin has added real quotes.
+  hidden: ["testimonials"],
   seo: {
     title: "NemWeb – en hjemmeside, der ligner jer",
     description: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Én gennemarbejdet side med tekster skrevet til jer. Hosting, SEO og ændringer inkluderet.",
@@ -83,6 +90,7 @@ export const DEFAULT_HOME: HomeContent = {
       { icon: "phone", title: "Mobilvenlig", text: "Siden ser skarp ud på telefon, tablet og computer." },
     ],
   },
+  testimonials: { tag: "Udtalelser", title: "Det siger vores kunder", highlight: "", items: [] },
   pricing: { tag: "Priser", title: "Enkle priser.", highlight: "Alt er med." },
   compare: {
     title: "NemWeb sammenlignet med et traditionelt webbureau",
@@ -111,9 +119,12 @@ export const DEFAULT_HOME: HomeContent = {
 export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined): HomeContent {
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
-  for (const k of ["seo", "hero", "examples", "facts", "pricing", "compare", "faq", "cta"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
-  // Sections added later appear at the end.
-  merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s)), ...HOME_SECTIONS.filter((s) => !merged.order.includes(s))];
+  for (const k of ["seo", "hero", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  // Sections added since the version was saved come in their default place, hidden as by default.
+  const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
+  merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];
+  for (const s of added) merged.order.splice(Math.min(HOME_SECTIONS.indexOf(s), merged.order.length), 0, s);
+  merged.hidden = [...merged.hidden, ...added.filter((s) => DEFAULT_HOME.hidden.includes(s))];
   return merged;
 }
 
@@ -121,3 +132,25 @@ export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined)
 export const PREVIEW_READY = "nemweb-home-ready";
 export const PREVIEW_DRAFT = "nemweb-home-draft";
 export const PREVIEW_SCROLL = "nemweb-home-scroll";
+// From the preview: a section was clicked, or a text was edited right on the page.
+export const PREVIEW_SELECT = "nemweb-home-select";
+export const PREVIEW_EDIT = "nemweb-home-edit";
+// To the preview: which section is open, for its outline.
+export const PREVIEW_SELECTED = "nemweb-home-selected";
+
+// "facts.items.2.title" → a copy of the content with that one value changed.
+export function setAtPath(c: HomeContent, path: string, value: string): HomeContent {
+  const next = structuredClone(c) as unknown as Record<string, unknown>;
+  const keys = path.split(".");
+  let at: Record<string, unknown> = next;
+  for (const k of keys.slice(0, -1)) {
+    const v = at[k];
+    if (v == null || typeof v !== "object") return c;
+    at = v as Record<string, unknown>;
+  }
+  const last = keys.at(-1)!;
+  if (typeof at[last] !== "string") return c;
+  at[last] = value;
+  const parsed = homeContentSchema.safeParse(next);
+  return parsed.success ? parsed.data : c;
+}
