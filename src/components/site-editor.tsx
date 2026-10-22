@@ -11,6 +11,7 @@ import { StockContext, type PickedPhoto } from "@/components/stock-picker";
 import { ScaledCanvas } from "@/components/editor/scaled-canvas";
 import { ColorsPanel, DesignPicker, MenuPanel } from "@/components/editor/design-panel";
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
+import { ServicesPanel } from "@/components/editor/services-panel";
 import { BookingFields, BusinessFields, GoogleFields, type CheckSlug } from "@/components/editor/settings-panel";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
@@ -251,8 +252,22 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
 
   // Shows a section in the page: scrolls the canvas to it.
   const reveal = (id: string) => requestAnimationFrame(() => document.querySelector(`[data-sid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const mainRef = useRef<HTMLElement>(null);
+  const svcSection = site.sections.find((x) => x.type === "services");
+  // Opens a service's own page in the preview (or the front page again with null).
+  const openService_ = (i: number | null) => {
+    setServiceIdx(i);
+    if (i === null && svcSection) reveal(svcSection.id);
+    else mainRef.current?.scrollTo({ top: 0 });
+  };
   const select = (id: string | undefined) => {
     setSel(id);
+    // The services section is edited as a list of services, each with its own page.
+    if (id && id === svcSection?.id) {
+      setPanel("services");
+      if (!isDesktopScreen()) setSheet(true);
+      return;
+    }
     if (id) {
       setPanel("section");
       if (!isDesktopScreen()) setSheet(true);
@@ -260,7 +275,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   };
   const openPanel = (id: PanelId) => {
     // Galleri and Ydelser are sections of the page: open the section itself, if the page has one.
-    const type = id === "gallery" ? "gallery" : id === "services" ? "services" : null;
+    const type = id === "gallery" ? "gallery" : null;
     const target = type ? site.sections.find((x) => x.type === type) : undefined;
     if (target) {
       setServicePage(null);
@@ -269,6 +284,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       reveal(target.id);
     } else {
       setPanel(id);
+      if (id === "services" && serviceIdx === null && svcSection) reveal(svcSection.id);
     }
     if (!isDesktopScreen()) setSheet(true);
   };
@@ -313,6 +329,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         onOpenPage={(slug) => setServicePage(slug)}
         rewriting={rewriting}
         onOpenSettings={() => setPanel("business")}
+        onEditServices={() => setPanel("services")}
       />
     ) : panel === "sections" || panel === "section" ? (
       <SectionList site={site} onOpen={(id) => { select(id); reveal(id); }} onMove={move} onAdd={(t) => { add(t); setPanel("section"); }} />
@@ -325,7 +342,20 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     ) : panel === "gallery" ? (
       missingSection("gallery", "Siden har ikke et galleri endnu. Et galleri viser jeres arbejde, lokaler eller produkter.")
     ) : panel === "services" ? (
-      missingSection("services", "Siden har ikke en sektion med ydelser endnu.")
+      svcSection ? (
+        <ServicesPanel
+          site={site}
+          section={svcSection}
+          update={update}
+          upload={uploadImage}
+          open={serviceIdx}
+          onOpen={openService_}
+          onRemove={(title) => undoable(`${title || "Ydelsen"} er slettet.`)}
+          onSectionSettings={() => { setServiceIdx(null); setSel(svcSection.id); setPanel("section"); reveal(svcSection.id); }}
+        />
+      ) : (
+        missingSection("services", "Siden har ikke en sektion med ydelser endnu.")
+      )
     ) : panel === "menu" ? (
       <MenuPanel site={site} update={update} />
     ) : panel === "booking" ? (
@@ -406,11 +436,14 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
 
       <div className="flex min-h-0 flex-1">
         {/* The page, at the chosen device width. */}
-        <main className="relative min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) select(undefined); }}>
+        <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) select(undefined); }}>
           {servicePage && (
             <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm shadow-card">
-              <span>Du ser undersiden for <strong>{openService?.title}</strong>. Teksterne retter du under Ydelser.</span>
-              <Button size="sm" variant="outline" onClick={() => setServicePage(null)}>Tilbage til forsiden</Button>
+              <span>Du ser siden for <strong>{openService?.title}</strong>.</span>
+              <span className="flex gap-2">
+                {panel !== "services" && <Button size="sm" onClick={() => openPanel("services")}>Rediger ydelsen</Button>}
+                <Button size="sm" variant="outline" onClick={() => openService_(null)}>Tilbage til forsiden</Button>
+              </span>
             </div>
           )}
           <ScaledCanvas width={DEVICES[device].width}>

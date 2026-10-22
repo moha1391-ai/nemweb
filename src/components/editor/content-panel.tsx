@@ -94,9 +94,11 @@ interface EditorProps {
   onOpenPage?: ((slug: string) => void) | undefined;
   rewriting?: boolean;
   onOpenSettings: () => void;
+  // Services: opens the panel with the services and their own pages.
+  onEditServices?: (() => void) | undefined;
 }
 
-export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, rewriting, onOpenPage, onOpenSettings }: EditorProps) {
+export function SectionEditor({ site, section, update, patch, upload, reviews, reviewsLink, onBack, onMove, onDuplicate, onDelete, onRewrite, rewriting, onOpenPage, onOpenSettings, onEditServices }: EditorProps) {
   const info = SECTION_INFO[section.type];
   const pageTitle = SECTION_PAGE[section.type];
   const page = pageTitle ? site.pages.find((p) => p.title === pageTitle) : undefined;
@@ -152,7 +154,13 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
         </Field>
       )}
 
-      {isReviews && reviews ? (
+      {section.type === "services" && onEditServices ? (
+        // The services themselves, each with its own page, have their own panel.
+        <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm">
+          <p>{items?.length ?? 0} ydelser. Hver har sin egen side.</p>
+          <Button size="sm" variant="outline" onClick={onEditServices}>Rediger ydelserne</Button>
+        </div>
+      ) : isReviews && reviews ? (
         <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm">
           <p>{reviews.length ? `${reviews.length} anmeldelser vises på siden.` : "Ingen anmeldelser endnu."} Du tilføjer, retter og skjuler dem under Anmeldelser.</p>
           {reviewsLink}

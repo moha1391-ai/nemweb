@@ -1,5 +1,5 @@
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
+import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronDown, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
 import { findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, isReachable, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
@@ -156,6 +156,11 @@ export function SiteRenderer({
     .filter((p) => p.enabled && PAGE_SECTION[p.title] && site.sections.some((s) => s.type === PAGE_SECTION[p.title] && (ctx.editing || !isEmptyPublic(s, ctx))))
     .map((p) => ({ id: p.id, title: p.title, target: `s-${PAGE_SECTION[p.title]}` }));
 
+  // Each service has its own page; the menu's "Ydelser" opens a list of them.
+  const menuServices = (site.sections.find((x) => x.type === "services")?.items ?? [])
+    .filter((it) => it.title.trim())
+    .map((it) => ({ title: it.title, link: ctx.serviceLink?.(it.title) ?? { href: undefined } }));
+
   return (
     <div ref={root} style={vars} lang="da" className="site-root @container min-h-full">
       {/* React hoists this into <head>; each site only loads its own font pair. Its own
@@ -164,7 +169,7 @@ export function SiteRenderer({
       <Suspense fallback={null}>
         <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
       </Suspense>
-      <SiteHeader site={site} nav={nav} links={actions(ctx)} home={home} onHome={service && onOpenPage ? () => onOpenPage(null) : undefined} />
+      <SiteHeader site={site} nav={nav} links={actions(ctx)} home={home} onHome={service && onOpenPage ? () => onOpenPage(null) : undefined} services={menuServices} current={service?.title} />
       {service && (
         <nav aria-label="Brødkrumme" className="px-6 pt-6 text-[14px] @3xl:px-14">
           <a href={basePath} onClick={onOpenPage ? (e) => { e.preventDefault(); onOpenPage(null); } : undefined} className="opacity-60 hover:opacity-100">Forside</a>
@@ -382,18 +387,49 @@ function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
   e.currentTarget.closest(".site-root")?.querySelector(`#${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function SiteHeader({ site, nav, links, home, onHome }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions>; home?: string | undefined; onHome?: (() => void) | undefined }) {
+type MenuService = { title: string; link: { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined } };
+
+// "Ydelser" in the menu: hover or tap opens the list of services, each to its own page.
+function ServicesMenu({ item, services, all, active, line }: { item: NavItem; services: MenuService[]; all: { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined }; active: boolean; line: string }) {
+  const [open, setOpen] = useState(false);
+  const row = "block rounded-[min(var(--s-radius),10px)] px-3 py-2.5 text-[14px] font-medium normal-case tracking-normal transition hover:bg-[color-mix(in_srgb,var(--s-fg)_6%,transparent)]";
+  return (
+    <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button type="button" aria-haspopup="true" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }} className={`flex items-center gap-1 uppercase transition hover:opacity-100 ${active ? "opacity-100" : "opacity-75"}`} style={active ? { boxShadow: "inset 0 -2px 0 var(--s-primary)", paddingBottom: 4 } : undefined}>
+        {item.title} <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-30 pt-3" onClickCapture={() => setOpen(false)}>
+          <div className="min-w-60 border p-2 shadow-xl" style={{ background: "var(--s-bg)", color: "var(--s-fg)", borderColor: line, borderRadius: "min(var(--s-radius), 16px)" }}>
+            {services.map((sv) => <a key={sv.title} {...sv.link} className={row}>{sv.title}</a>)}
+            <div className="my-1 border-t" style={{ borderColor: line }} />
+            <a {...all} className={`${row} font-semibold`}>Alle {item.title.toLowerCase()}</a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SiteHeader({ site, nav, links, home, onHome, services = [], current }: { site: Site; nav: NavItem[]; links: ReturnType<typeof actions>; home?: string | undefined; onHome?: (() => void) | undefined; services?: MenuService[]; current?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const line = "color-mix(in srgb, var(--s-fg) 8%, transparent)";
   const layout = site.theme.navLayout ?? "bar";
   const b = site.business;
-  const linkCls = "hover:opacity-100";
+  const linkCls = "opacity-75 transition hover:opacity-100";
   // On the front page a menu item scrolls to its section; on a service page it goes back to it.
   const go = (target: string) =>
     home === undefined
       ? { href: `#${target}`, onClick: (e: MouseEvent<HTMLAnchorElement>) => jump(e, target) }
       : { href: home ? `${home}#${target}` : undefined, onClick: onHome ? (e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); onHome(); } : undefined };
-  const links_ = (items: NavItem[], cls = "") => items.map((p) => <a key={p.id} {...go(p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>);
+  const links_ = (items: NavItem[], cls = "") =>
+    items.map((p) =>
+      p.target === "s-services" && services.length ? (
+        <ServicesMenu key={p.id} item={p} services={services} all={go(p.target)} active={!!current} line={line} />
+      ) : (
+        <a key={p.id} {...go(p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>
+      ),
+    );
   const call = <span className="hidden @md:inline-flex"><Btn small href={b.phone ? links.phone : links.main}>{b.phone ? <><Phone className="h-3.5 w-3.5" />{b.phone}</> : "Kontakt"}</Btn></span>;
   const burger = nav.length > 0 && (
     <button type="button" className="grid h-10 w-10 place-items-center rounded-full @2xl:hidden" style={{ border: `1px solid ${line}` }} aria-label={open ? "Luk menu" : "Åbn menu"} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
@@ -403,7 +439,19 @@ function SiteHeader({ site, nav, links, home, onHome }: { site: Site; nav: NavIt
   const drawer = open && (
     <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
       {nav.map((p) => (
-        <a key={p.id} {...go(p.target)} onClickCapture={() => setOpen(false)} className="s-head block border-b py-3.5 text-xl" style={{ borderColor: line }}>{p.title}</a>
+        <div key={p.id} className="border-b" style={{ borderColor: line }}>
+          <a {...go(p.target)} onClickCapture={() => setOpen(false)} className="s-head block py-3.5 text-xl">{p.title}</a>
+          {/* On phones the services are listed under "Ydelser", each to its own page. */}
+          {p.target === "s-services" && services.length > 0 && (
+            <div className="-mt-1 space-y-0.5 pb-3 pl-4">
+              {services.map((sv) => (
+                <a key={sv.title} {...sv.link} onClickCapture={() => setOpen(false)} className="flex items-center gap-2 py-1.5 text-[15px]" style={{ color: current === sv.title ? "var(--s-primary)" : undefined, fontWeight: current === sv.title ? 600 : undefined }}>
+                  <ChevronRight className="h-4 w-4 opacity-50" />{sv.title}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       ))}
       {b.phone && (
         <a href={links.phone ?? "#"} className="mt-5 inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold" style={{ background: "var(--s-primary)", color: "var(--s-on-primary)", borderRadius: "var(--s-btn-radius)" }}>
@@ -412,7 +460,8 @@ function SiteHeader({ site, nav, links, home, onHome }: { site: Site; nav: NavIt
       )}
     </nav>
   );
-  const navCls = "hidden gap-7 text-[13px] uppercase tracking-[0.12em] opacity-75 @2xl:flex";
+  // Opacity sits on each link, not the menu, so the services list opens at full strength.
+  const navCls = "hidden items-center gap-7 text-[13px] uppercase tracking-[0.12em] @2xl:flex";
   const glass = { background: "color-mix(in srgb, var(--s-bg) 88%, transparent)" };
 
   if (layout === "floating")
