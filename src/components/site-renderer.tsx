@@ -108,28 +108,7 @@ export function SiteRenderer({
       ? "px-6 py-14"
       : { airy: "px-8 py-24 @3xl:px-16 @3xl:py-40", balanced: "px-6 py-20 @3xl:px-14 @3xl:py-32", compact: "px-6 py-16 @3xl:px-12 @3xl:py-24" }[t.density],
   };
-  const vars = {
-    "--s-primary": t.primary,
-    "--s-on-primary": readableOn(t.primary),
-    "--s-bg": t.background,
-    "--s-fg": t.foreground,
-    "--s-surface": t.surface,
-    "--s-on-surface": readableOn(t.surface, "#141414", "#f5f5f5"),
-    "--s-accent2": t.accent2,
-    "--s-on-accent2": readableOn(t.accent2),
-    "--s-radius": `${t.radius}px`,
-    "--s-btn-radius": t.radius <= 2 ? "0px" : "999px",
-    "--s-head": `"${font.head}", ${font.serif ? "Georgia, serif" : "system-ui, sans-serif"}`,
-    "--s-head-weight": font.headWeight,
-    "--s-head-case": t.headCase === "upper" ? "uppercase" : "none",
-    "--s-head-track": t.headCase === "upper" ? "0.005em" : font.serif ? "-0.01em" : "-0.035em",
-    fontFamily: `"${font.body}", system-ui, sans-serif`,
-    background: t.background,
-    color: t.foreground,
-    // Danish compounds are long ("Ansigtsbehandling"); hyphenate rather than overflow a card.
-    hyphens: "auto",
-    overflowWrap: "break-word",
-  } as CSSProperties;
+  const vars = siteThemeVars(t);
   const sections = shown.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
   // Menu links on a service page lead back to the front page's sections.
   const home = service ? (basePath ?? (onOpenPage ? "" : undefined)) : undefined;
@@ -335,7 +314,7 @@ function ReviewCarousel({ s, ctx, summary }: { s: Section; ctx: Ctx; summary: Re
 function actions(ctx: Ctx) {
   if (ctx.editing) return { main: undefined, phone: undefined };
   const b = ctx.site.business;
-  const booking = safeUrl(b.bookingUrl);
+  const booking = b.onlineBooking ? `/book/${ctx.site.seo.slug}` : safeUrl(b.bookingUrl);
   const hasContact = ctx.site.sections.some((s) => s.type === "contact");
   const phone = b.phone ? `tel:${b.phone.replace(/[^\d+]/g, "")}` : undefined;
   return { main: booking ?? (hasContact ? "#s-contact" : phone), phone };
@@ -377,6 +356,33 @@ const PAGE_SECTION: Record<string, Section["type"]> = {
   Priser: "pricing",
   Kontakt: "contact",
 };
+
+// The site's colours, shapes and fonts as CSS variables, for pages outside the renderer (booking).
+export function siteThemeVars(t: Site["theme"]): CSSProperties {
+  const font = FONTS[t.font];
+  return {
+    "--s-primary": t.primary,
+    "--s-on-primary": readableOn(t.primary),
+    "--s-bg": t.background,
+    "--s-fg": t.foreground,
+    "--s-surface": t.surface,
+    "--s-on-surface": readableOn(t.surface, "#141414", "#f5f5f5"),
+    "--s-accent2": t.accent2,
+    "--s-on-accent2": readableOn(t.accent2),
+    "--s-radius": `${t.radius}px`,
+    "--s-btn-radius": t.radius <= 2 ? "0px" : "999px",
+    "--s-head": `"${font.head}", ${font.serif ? "Georgia, serif" : "system-ui, sans-serif"}`,
+    "--s-head-weight": font.headWeight,
+    "--s-head-case": t.headCase === "upper" ? "uppercase" : "none",
+    "--s-head-track": t.headCase === "upper" ? "0.005em" : font.serif ? "-0.01em" : "-0.035em",
+    fontFamily: `"${font.body}", system-ui, sans-serif`,
+    background: t.background,
+    color: t.foreground,
+    // Danish compounds are long ("Ansigtsbehandling"); hyphenate rather than overflow a card.
+    hyphens: "auto",
+    overflowWrap: "break-word",
+  } as CSSProperties;
+}
 
 type NavItem = { id: string; title: string; target: string };
 

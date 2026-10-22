@@ -305,6 +305,117 @@ export const leads = pgTable("leads", {
   createdAt: createdAt(),
 });
 
+/* ---------- Booking ---------- */
+
+// The site's own booking: on or off, and the rules for when visitors can book.
+export const bookingSettings = pgTable("booking_settings", {
+  siteId: text("site_id")
+    .primaryKey()
+    .references(() => sites.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  // Earliest booking, in minutes from now; how far ahead; pause after each booking; free cancellation until.
+  noticeMinutes: integer("notice_minutes").notNull().default(120),
+  horizonDays: integer("horizon_days").notNull().default(60),
+  bufferMinutes: integer("buffer_minutes").notNull().default(0),
+  cancelHours: integer("cancel_hours").notNull().default(24),
+  updatedAt: updatedAt(),
+});
+
+// What can be booked. Never deleted once used; `active` false hides it.
+export const bookingServices = pgTable(
+  "booking_services",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    // Øre; null shows no price.
+    priceOre: integer("price_ore"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [index("booking_services_site_idx").on(t.siteId)],
+);
+
+// Who can be booked, each with their own week (null: the site's opening hours) and services.
+export const bookingStaff = pgTable(
+  "booking_staff",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    hours: jsonb("hours"),
+    serviceIds: jsonb("service_ids").notNull().default(sql`'[]'::jsonb`),
+    sortOrder: integer("sort_order").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [index("booking_staff_site_idx").on(t.siteId)],
+);
+
+// Holidays and blocked time for one person.
+export const bookingTimeOff = pgTable(
+  "booking_time_off",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => bookingStaff.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    note: text("note"),
+  },
+  (t) => [index("booking_time_off_staff_idx").on(t.staffId, t.startsAt)],
+);
+
+export const bookingStatusEnum = pgEnum("booking_status", ["confirmed", "cancelled"]);
+
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => bookingStaff.id),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => bookingServices.id),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    // Copied at booking time, so later edits to the service do not change past bookings.
+    serviceName: text("service_name").notNull(),
+    staffName: text("staff_name").notNull(),
+    priceOre: integer("price_ore"),
+    customerName: text("customer_name").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    customerPhone: text("customer_phone"),
+    note: text("note"),
+    status: bookingStatusEnum("status").notNull().default("confirmed"),
+    // The visitor's cancel link (only its hash is stored).
+    cancelTokenHash: text("cancel_token_hash").notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: text("cancelled_by"),
+    reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+    // When the owner saw it in the portal (unseen ones are the portal's notification).
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+    ipHash: text("ip_hash"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bookings_site_idx").on(t.siteId, t.startsAt),
+    index("bookings_staff_idx").on(t.staffId, t.startsAt),
+    // A second guard against double booking: one confirmed booking per person and start time.
+    uniqueIndex("bookings_staff_start_uq").on(t.staffId, t.startsAt).where(sql`status = 'confirmed'`),
+    uniqueIndex("bookings_cancel_token_uq").on(t.cancelTokenHash),
+  ],
+);
+
 /* ---------- Administration ---------- */
 
 export const auditLog = pgTable(

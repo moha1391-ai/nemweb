@@ -79,6 +79,8 @@ export interface SiteEditorProps {
   // Portal: the modules the customer's plan includes, and unread messages.
   modules?: ModuleId[] | undefined;
   unread?: number | undefined;
+  // Portal: the booking set-up (it talks to the server itself). `onEnabled` runs when booking is switched on.
+  bookingSetup?: ((site: Site, onEnabled: () => void) => ReactNode) | undefined;
 }
 
 const draftUpload: UploadImage = async (file) => {
@@ -88,7 +90,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0 }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0, bookingSetup }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
@@ -308,6 +310,14 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     </div>
   );
 
+  // Booking switched on: the main buttons say "Book tid", unless the owner already chose booking words.
+  const bookingSwitchedOn = () => {
+    const isBooking = (l: string | undefined) => !!l && /book|bestil tid/i.test(l);
+    const touched = site.sections.some((x) => x.ctaLabel !== undefined && !isBooking(x.ctaLabel) && (x.type === "hero" || x.type === "cta"));
+    if (!touched) return;
+    update((s) => ({ ...s, sections: s.sections.map((x) => ((x.type === "hero" || x.type === "cta") && x.ctaLabel !== undefined && !isBooking(x.ctaLabel) ? { ...x, ctaLabel: "Book tid" } : x)) }));
+    undoable("Knapperne siger nu “Book tid”.");
+  };
   const missingSection = (type: SectionType, text: string) => (
     <div className="space-y-4 text-[15px]">
       <p className="text-muted-foreground">{text}</p>
@@ -363,9 +373,19 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     ) : panel === "menu" ? (
       <MenuPanel site={site} update={update} />
     ) : panel && isModule(panel) ? (
-      <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
-        {panel === "booking" ? <BookingFields site={site} update={update} /> : panel === "google" ? <GoogleFields site={site} update={update} checkSlug={checkSlug} /> : null}
-      </ModulePanel>
+      panel === "booking" && modules.includes("booking") && bookingSetup ? (
+        <div className="space-y-8">
+          {bookingSetup(site, bookingSwitchedOn)}
+          <details className="rounded-xl border border-border p-4 text-[14px]">
+            <summary className="cursor-pointer font-semibold">Bruger I et andet bookingsystem?</summary>
+            <div className="mt-4"><BookingFields site={site} update={update} /></div>
+          </details>
+        </div>
+      ) : (
+        <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
+          {panel === "booking" ? <BookingFields site={site} update={update} /> : panel === "google" ? <GoogleFields site={site} update={update} checkSlug={checkSlug} /> : null}
+        </ModulePanel>
+      )
     ) : panel === "assistant" ? (
       <Assistant onApply={(text) => { let res: string[] = []; update((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
     ) : null;
@@ -522,7 +542,7 @@ function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: Modu
   const Icon = MODULE_ICON[id];
   const plan = [...plans].filter((p) => planModules(p).includes(id)).sort((a, b) => a.monthly - b.monthly)[0];
   // Modules that are planned but not built yet say so honestly, also to customers who have them.
-  const soon = id !== "henvendelser";
+  const soon = id !== "henvendelser" && id !== "booking";
   const intro = (
     <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-transparent p-5">
       <div className="flex items-start justify-between gap-3">

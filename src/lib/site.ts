@@ -119,6 +119,8 @@ export interface Business {
   googlePlaceId?: string | undefined;
   // Link to the business's own booking system (Planway, Fresha, DinnerBooking …).
   bookingUrl?: string | undefined;
+  // Set by the server when the site's own booking is on (never stored): buttons go to /book/<slug>.
+  onlineBooking?: boolean | undefined;
   // The customer's own logo (uploaded image URL); without it the name is shown.
   logo?: string | undefined;
   // A place customers can visit (shop, salon, restaurant), with opening hours.

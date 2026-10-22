@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAllSettings } from "@/server/settings";
 import { logConsent } from "@/server/consent";
 import { submitContact } from "@/server/contact";
+import { bookingOpen } from "@/server/booking";
 import { requestInfo } from "@/server/request";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
@@ -75,9 +76,10 @@ export const recordConsent = createServerFn({ method: "POST" })
 export const getPublicSite = createServerFn({ method: "GET" })
   .validator(z.object({ slug: z.string().min(1).max(80) }))
   .handler(async ({ data }) => {
-    const site = await getPublishedSite(data.slug);
-    if (!site) return null;
-    const [reviews, settings] = await Promise.all([listSiteReviews(site.id, { includeHidden: false }), getAllSettings()]);
+    const found = await getPublishedSite(data.slug);
+    if (!found) return null;
+    const [reviews, settings, booking] = await Promise.all([listSiteReviews(found.id, { includeHidden: false }), getAllSettings(), bookingOpen(data.slug)]);
+    const site = { ...found, business: { ...found.business, onlineBooking: booking } };
     return { site, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), cookiePolicyVersion: settings["cookies.policyVersion"] };
   });
 

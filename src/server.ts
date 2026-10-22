@@ -44,6 +44,15 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Booking reminders: checked every ten minutes while the server runs (one process on Render).
+if (process.env["NODE_ENV"] === "production") {
+  const remind = () =>
+    import("./server/booking")
+      .then((m) => m.sendReminders())
+      .catch((e: unknown) => console.error("[booking] påmindelser fejlede:", e));
+  setInterval(remind, 10 * 60_000).unref?.();
+}
+
 // Server function calls carry JSON (an uploaded image is at most a few MB as base64).
 export const MAX_BODY_BYTES = 12 * 1024 * 1024;
 

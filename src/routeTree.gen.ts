@@ -21,6 +21,7 @@ import { Route as SkabelonerRouteImport } from './routes/skabeloner'
 import { Route as VilkaarRouteImport } from './routes/vilkaar'
 import { Route as AdminAppRouteRouteImport } from './routes/admin/_app/route'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
+import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as EditorSiteIdRouteImport } from './routes/editor.$siteId'
 import { Route as PortalAppRouteRouteImport } from './routes/portal/_app/route'
 import { Route as PortalBekraeftRouteImport } from './routes/portal/bekraeft'
@@ -39,9 +40,11 @@ import { Route as AdminAppKontoRouteImport } from './routes/admin/_app/konto'
 import { Route as AdminAppSkabelonerRouteImport } from './routes/admin/_app/skabeloner'
 import { Route as AdminAppTilkoebRouteImport } from './routes/admin/_app/tilkoeb'
 import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websites'
+import { Route as BookSlugAfbestilRouteImport } from './routes/book.$slug_.afbestil'
 import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
 import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/anmeldelser'
+import { Route as PortalAppBookingerRouteImport } from './routes/portal/_app/bookinger'
 import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/henvendelser'
 import { Route as PortalAppHjaelpRouteImport } from './routes/portal/_app/hjaelp'
 import { Route as PortalAppMedierRouteImport } from './routes/portal/_app/medier'
@@ -111,6 +114,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => AdminRouteRoute,
+} as any)
+const BookSlugRoute = BookSlugRouteImport.update({
+  id: '/book/$slug',
+  path: '/book/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const EditorSiteIdRoute = EditorSiteIdRouteImport.update({
   id: '/editor/$siteId',
@@ -201,6 +209,11 @@ const AdminAppWebsitesRoute = AdminAppWebsitesRouteImport.update({
   path: '/websites',
   getParentRoute: () => AdminAppRouteRoute,
 } as any)
+const BookSlugAfbestilRoute = BookSlugAfbestilRouteImport.update({
+  id: '/book/$slug_/afbestil',
+  path: '/book/$slug/afbestil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalAppIndexRoute = PortalAppIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -214,6 +227,11 @@ const PortalAppAbonnementRoute = PortalAppAbonnementRouteImport.update({
 const PortalAppAnmeldelserRoute = PortalAppAnmeldelserRouteImport.update({
   id: '/anmeldelser',
   path: '/anmeldelser',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppBookingerRoute = PortalAppBookingerRouteImport.update({
+  id: '/bookinger',
+  path: '/bookinger',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
 const PortalAppHenvendelserRoute = PortalAppHenvendelserRouteImport.update({
@@ -279,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
   '/admin/login': typeof AdminLoginRoute
+  '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
   '/portal/bekraeft': typeof PortalBekraeftRoute
   '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
@@ -295,8 +314,10 @@ export interface FileRoutesByFullPath {
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
+  '/book/$slug/afbestil': typeof BookSlugAfbestilRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/bookinger': typeof PortalAppBookingerRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
@@ -322,6 +343,7 @@ export interface FileRoutesByTo {
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
   '/admin/login': typeof AdminLoginRoute
+  '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
   '/portal/bekraeft': typeof PortalBekraeftRoute
   '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
@@ -338,8 +360,10 @@ export interface FileRoutesByTo {
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
+  '/book/$slug/afbestil': typeof BookSlugAfbestilRoute
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/bookinger': typeof PortalAppBookingerRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
@@ -366,6 +390,7 @@ export interface FileRoutesById {
   '/admin/_app': typeof AdminAppRouteRouteWithChildren
   '/portal/_app': typeof PortalAppRouteRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
+  '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
   '/portal/bekraeft': typeof PortalBekraeftRoute
   '/portal/glemt-kodeord': typeof PortalGlemtKodeordRoute
@@ -382,8 +407,10 @@ export interface FileRoutesById {
   '/admin/_app/skabeloner': typeof AdminAppSkabelonerRoute
   '/admin/_app/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/_app/websites': typeof AdminAppWebsitesRoute
+  '/book/$slug_/afbestil': typeof BookSlugAfbestilRoute
   '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
   '/portal/_app/anmeldelser': typeof PortalAppAnmeldelserRoute
+  '/portal/_app/bookinger': typeof PortalAppBookingerRoute
   '/portal/_app/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/_app/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/_app/medier': typeof PortalAppMedierRoute
@@ -411,6 +438,7 @@ export interface FileRouteTypes {
     | '/skabeloner'
     | '/vilkaar'
     | '/admin/login'
+    | '/book/$slug'
     | '/editor/$siteId'
     | '/portal/bekraeft'
     | '/portal/glemt-kodeord'
@@ -427,8 +455,10 @@ export interface FileRouteTypes {
     | '/admin/skabeloner'
     | '/admin/tilkoeb'
     | '/admin/websites'
+    | '/book/$slug/afbestil'
     | '/portal/abonnement'
     | '/portal/anmeldelser'
+    | '/portal/bookinger'
     | '/portal/henvendelser'
     | '/portal/hjaelp'
     | '/portal/medier'
@@ -454,6 +484,7 @@ export interface FileRouteTypes {
     | '/skabeloner'
     | '/vilkaar'
     | '/admin/login'
+    | '/book/$slug'
     | '/editor/$siteId'
     | '/portal/bekraeft'
     | '/portal/glemt-kodeord'
@@ -470,8 +501,10 @@ export interface FileRouteTypes {
     | '/admin/skabeloner'
     | '/admin/tilkoeb'
     | '/admin/websites'
+    | '/book/$slug/afbestil'
     | '/portal/abonnement'
     | '/portal/anmeldelser'
+    | '/portal/bookinger'
     | '/portal/henvendelser'
     | '/portal/hjaelp'
     | '/portal/medier'
@@ -497,6 +530,7 @@ export interface FileRouteTypes {
     | '/admin/_app'
     | '/portal/_app'
     | '/admin/login'
+    | '/book/$slug'
     | '/editor/$siteId'
     | '/portal/bekraeft'
     | '/portal/glemt-kodeord'
@@ -513,8 +547,10 @@ export interface FileRouteTypes {
     | '/admin/_app/skabeloner'
     | '/admin/_app/tilkoeb'
     | '/admin/_app/websites'
+    | '/book/$slug_/afbestil'
     | '/portal/_app/abonnement'
     | '/portal/_app/anmeldelser'
+    | '/portal/_app/bookinger'
     | '/portal/_app/henvendelser'
     | '/portal/_app/hjaelp'
     | '/portal/_app/medier'
@@ -540,8 +576,10 @@ export interface RootRouteChildren {
   PrivatlivRoute: typeof PrivatlivRoute
   SkabelonerRoute: typeof SkabelonerRoute
   VilkaarRoute: typeof VilkaarRoute
+  BookSlugRoute: typeof BookSlugRoute
   EditorSiteIdRoute: typeof EditorSiteIdRoute
   SiteSlugRoute: typeof SiteSlugRoute
+  BookSlugAfbestilRoute: typeof BookSlugAfbestilRoute
   SiteSlugServiceRoute: typeof SiteSlugServiceRoute
 }
 
@@ -630,6 +668,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRouteRoute
+    }
+    '/book/$slug': {
+      id: '/book/$slug'
+      path: '/book/$slug'
+      fullPath: '/book/$slug'
+      preLoaderRoute: typeof BookSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/editor/$siteId': {
       id: '/editor/$siteId'
@@ -757,6 +802,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppWebsitesRouteImport
       parentRoute: typeof AdminAppRouteRoute
     }
+    '/book/$slug_/afbestil': {
+      id: '/book/$slug_/afbestil'
+      path: '/book/$slug/afbestil'
+      fullPath: '/book/$slug/afbestil'
+      preLoaderRoute: typeof BookSlugAfbestilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/_app/': {
       id: '/portal/_app/'
       path: '/'
@@ -776,6 +828,13 @@ declare module '@tanstack/react-router' {
       path: '/anmeldelser'
       fullPath: '/portal/anmeldelser'
       preLoaderRoute: typeof PortalAppAnmeldelserRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/bookinger': {
+      id: '/portal/_app/bookinger'
+      path: '/bookinger'
+      fullPath: '/portal/bookinger'
+      preLoaderRoute: typeof PortalAppBookingerRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
     '/portal/_app/henvendelser': {
@@ -900,6 +959,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 interface PortalAppRouteRouteChildren {
   PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
   PortalAppAnmeldelserRoute: typeof PortalAppAnmeldelserRoute
+  PortalAppBookingerRoute: typeof PortalAppBookingerRoute
   PortalAppHenvendelserRoute: typeof PortalAppHenvendelserRoute
   PortalAppHjaelpRoute: typeof PortalAppHjaelpRoute
   PortalAppMedierRoute: typeof PortalAppMedierRoute
@@ -913,6 +973,7 @@ interface PortalAppRouteRouteChildren {
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppAbonnementRoute: PortalAppAbonnementRoute,
   PortalAppAnmeldelserRoute: PortalAppAnmeldelserRoute,
+  PortalAppBookingerRoute: PortalAppBookingerRoute,
   PortalAppHenvendelserRoute: PortalAppHenvendelserRoute,
   PortalAppHjaelpRoute: PortalAppHjaelpRoute,
   PortalAppMedierRoute: PortalAppMedierRoute,
@@ -962,8 +1023,10 @@ const rootRouteChildren: RootRouteChildren = {
   PrivatlivRoute: PrivatlivRoute,
   SkabelonerRoute: SkabelonerRoute,
   VilkaarRoute: VilkaarRoute,
+  BookSlugRoute: BookSlugRoute,
   EditorSiteIdRoute: EditorSiteIdRoute,
   SiteSlugRoute: SiteSlugRoute,
+  BookSlugAfbestilRoute: BookSlugAfbestilRoute,
   SiteSlugServiceRoute: SiteSlugServiceRoute,
 }
 export const routeTree = rootRouteImport

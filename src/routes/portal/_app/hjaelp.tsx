@@ -16,6 +16,7 @@ const QUESTIONS: [string, string][] = [
   ["Hvordan skifter jeg et billede?", "Klik på sektionen med billedet i Redigér side, og vælg Upload billede eller Vælg fra fotobank. Dine uploadede billeder finder du også under Mediebibliotek."],
   ["Hvordan får jeg nye tekster?", "Tryk Skriv ny tekst under en sektion i Redigér side. Så skriver vi en ny udgave ud fra jeres oplysninger."],
   ["Hvordan kommer siden på nettet?", "Tryk Udgiv i Redigér side. Vi gennemgår siden og kontakter dig om plan og eget domæne, før den går live."],
+  ["Hvordan sætter jeg online booking op?", "Åbn editoren og tryk Booking. Vælg, hvad der kan bookes (med varighed og pris), hvem der kan bookes hos, og jeres regler, og slå booking til. Knapperne på siden fører så til jeres bookingside. Nye bookinger kommer under Bookinger og på mail."],
   ["Hvor ser jeg beskeder fra kunder?", "Under Henvendelser. Du får også en mail, hver gang nogen skriver via kontaktformularen."],
   ["Hvordan skifter jeg kodeord?", "Under Indstillinger."],
 ];

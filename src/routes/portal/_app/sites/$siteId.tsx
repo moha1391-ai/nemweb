@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
+import { BookingSetup } from "@/components/editor/booking-panel";
 import { Button } from "@/components/ui/button";
 import { portalGetSite, portalCheckSlug, portalRequestPublish, portalRewriteSection, portalSaveSite, portalUploadImage } from "@/functions/portal";
 import { SECTION_INFO } from "@/components/editor/content-panel";
@@ -52,6 +53,7 @@ function PortalEditor() {
       initialSection={section}
       checkSlug={checkSlug}
       modules={modules}
+      bookingSetup={(current, onEnabled) => <BookingSetup site={current} onEnabled={onEnabled} />}
       unread={unread}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
       aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}

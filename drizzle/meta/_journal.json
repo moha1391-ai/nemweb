@@ -36,6 +36,13 @@
       "when": 1792590858493,
       "tag": "0004_plans_live_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792666819446,
+      "tag": "0005_booking",
+      "breakpoints": true
     }
   ]
 }
