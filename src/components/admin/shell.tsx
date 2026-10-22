@@ -1,12 +1,13 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { BarChart3, Database, FileClock, Globe, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
+import { BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
 import { adminLogout } from "@/functions/auth";
 
 const NAV = [
   { to: "/admin", label: "Dashboard", icon: BarChart3, exact: true },
   { to: "/admin/kunder", label: "Kunder", icon: Users },
   { to: "/admin/websites", label: "Websites", icon: Globe },
+  { to: "/admin/forside", label: "Forside", icon: House },
   { to: "/admin/skabeloner", label: "Skabeloner", icon: LayoutTemplate },
   { to: "/admin/tilkoeb", label: "Abonnementer & tilkøb", icon: Package },
   { to: "/admin/database", label: "Database", icon: Database },

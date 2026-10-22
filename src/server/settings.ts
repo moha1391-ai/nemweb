@@ -3,6 +3,7 @@
 // and a bad edit can never be stored.
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { DEFAULT_HOME, homeContentSchema, type HomeContent } from "@/lib/home-content";
 import { getDb, schema } from "./db";
 import { PLANS, type Plan } from "@/lib/plans";
 import { SETTING_KEYS } from "@/lib/admin-shared";
@@ -28,6 +29,8 @@ export interface Settings {
   "cookies.policyVersion": string;
   "email.templates": Record<"verify_email" | "reset_password", EmailTemplate>;
   "templates.overrides": Record<string, TemplateOverride>;
+  // The NemWeb front page (texts, order, hidden sections), edited under Admin → Forside.
+  "content.home": HomeContent;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
     },
   },
   "templates.overrides": {},
+  "content.home": DEFAULT_HOME,
 };
 
 const plan = z.object({
@@ -91,6 +95,7 @@ export const SETTING_SCHEMAS: { [K in keyof Settings]: z.ZodType<Settings[K]> } 
         .optional(),
     }),
   ) as z.ZodType<Record<string, TemplateOverride>>,
+  "content.home": homeContentSchema as z.ZodType<HomeContent>,
 };
 
 export type SettingKey = keyof Settings;

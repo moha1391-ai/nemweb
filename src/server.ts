@@ -65,7 +65,9 @@ export function withSecurityHeaders(request: Request, response: Response): Respo
     h.set("X-Content-Type-Options", "nosniff");
     h.set("Referrer-Policy", "strict-origin-when-cross-origin");
     h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-    const admin = url.hostname.startsWith("admin.") || url.pathname.startsWith("/admin");
+    // The front page in preview is framed by Admin → Forside on the same host.
+    const homePreview = url.pathname === "/" && url.searchParams.has("preview");
+    const admin = url.pathname.startsWith("/admin") || (url.hostname.startsWith("admin.") && !homePreview);
     h.set("X-Frame-Options", admin ? "DENY" : "SAMEORIGIN");
     if (!h.has("Content-Security-Policy"))
       h.set(

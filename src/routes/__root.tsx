@@ -128,8 +128,10 @@ function RootShell({ children }: { children: ReactNode }) {
 // portal only use necessary cookies (login), which need no consent.
 function NemwebCookieConsent() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // The front page inside Admin → Forside's preview is not a visit.
+  const preview = useRouterState({ select: (s) => (s.location.search as { preview?: unknown }).preview === true });
   const [version, setVersion] = useState<string | null>(null);
-  const show = !/^\/(admin|portal|site|editor)(\/|$)/.test(path);
+  const show = !preview && !/^\/(admin|portal|site|editor)(\/|$)/.test(path);
   useEffect(() => {
     if (show && !version) getPublicConfig().then((c) => setVersion(c.cookiePolicyVersion)).catch(() => {});
   }, [show, version]);

@@ -33,4 +33,5 @@ export const SETTING_KEYS = [
   "cookies.policyVersion",
   "email.templates",
   "templates.overrides",
+  "content.home",
 ] as const;

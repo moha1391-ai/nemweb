@@ -1,0 +1,239 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, Check, ClipboardList, Clock, Dices, Eye, Heart, ImageIcon, Layers, Palette, Search, ShieldCheck, Smartphone, Sparkles, Star, Zap } from "lucide-react";
+import { MarketingShell, CtaPill } from "@/components/marketing-shell";
+import { PricingTable } from "@/components/pricing-table";
+import { SiteRenderer } from "@/components/site-renderer";
+import { ScaledPreview } from "@/components/scaled-preview";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { INDUSTRIES, WIZARD_KEY, type Site, type TemplateOverrides } from "@/lib/site";
+import { electricians, heroSites } from "@/lib/showcase";
+import { HERO_LABELS } from "@/lib/design/dna";
+import { FONTS } from "@/lib/design/fonts";
+import { PALETTES } from "@/lib/design/palette";
+import type { HomeContent, HomeSectionId } from "@/lib/home-content";
+import type { Plan } from "@/lib/plans";
+
+const ICONS = { palette: Palette, layers: Layers, dices: Dices, image: ImageIcon, shield: ShieldCheck, phone: Smartphone, zap: Zap, clock: Clock, heart: Heart, star: Star, search: Search, sparkles: Sparkles } as const;
+export const FACT_ICON_COMPONENTS = ICONS;
+
+function Tag({ children }: { children: ReactNode }) {
+  return <span className="tag">{children}</span>;
+}
+
+// A heading in two lines; the second in the brand colour. Either may be empty.
+function Two({ title, highlight }: { title: string; highlight: string }) {
+  return (
+    <>
+      {title}
+      {title && highlight && <br />}
+      {highlight && <span className="text-leaf">{highlight}</span>}
+    </>
+  );
+}
+
+function SiteCard({ site }: { site: Site }) {
+  const industry = INDUSTRIES.find((i) => i.id === site.business.industry)?.label ?? "";
+  return (
+    <article className="overflow-hidden rounded-[26px] border border-border bg-card shadow-card">
+      <div className="relative">
+        <ScaledPreview height={760}>
+          <SiteRenderer site={site} />
+        </ScaledPreview>
+        <span className="absolute bottom-3 left-3 rounded-full bg-card px-3 py-1 text-[12px] font-semibold shadow-card">
+          {industry} <span className="mx-1 opacity-40">|</span> {site.business.location}
+        </span>
+      </div>
+      <div className="p-6">
+        <h3 className="font-display text-lg">{site.business.name}</h3>
+        <p className="mt-1 text-[14px] text-muted-foreground">
+          {HERO_LABELS[site.theme.heroLayout]} · {FONTS[site.theme.font].label} · {PALETTES[site.theme.palette].label}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+/*
+ * The NemWeb front page, from its content (src/lib/home-content.ts). Used by "/" and, with
+ * a draft, by the preview in Admin → Forside (`preview` keeps the start form from leaving).
+ */
+export function HomePage({ content: c, plans, templateOverrides, preview = false }: { content: HomeContent; plans: Plan[]; templateOverrides: TemplateOverrides; preview?: boolean }) {
+  const nav = useNavigate();
+  const [name, setName] = useState("");
+  const start = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (preview) return;
+    if (name.trim()) {
+      const prev = JSON.parse(localStorage.getItem(WIZARD_KEY) || "{}");
+      localStorage.setItem(WIZARD_KEY, JSON.stringify({ ...prev, step: 0, data: { ...(prev.data ?? {}), business: { ...(prev.data?.business ?? {}), name: name.trim() } } }));
+    }
+    nav({ to: "/opret" });
+  };
+  const [a, b, d] = useMemo(() => heroSites(templateOverrides), [templateOverrides]) as [Site, Site, Site];
+  const examples = useMemo(() => electricians(templateOverrides), [templateOverrides]);
+  const fromPrice = Math.min(...plans.map((p) => p.monthly));
+  const h = c.hero;
+
+  const sections: Record<HomeSectionId, ReactNode> = {
+    examples: (
+      <section key="examples" data-home="examples" className="py-24">
+        <div className="container-page text-center">
+          {c.examples.tag && <Tag>{c.examples.tag}</Tag>}
+          <h2 className="display-xl mx-auto mt-4 max-w-3xl"><Two {...c.examples} /></h2>
+          {c.examples.text && <p className="lede mx-auto mt-4 max-w-xl">{c.examples.text}</p>}
+        </div>
+        <div className="container-page mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {examples.map((s) => <SiteCard key={s.business.name} site={s} />)}
+        </div>
+      </section>
+    ),
+    facts: (
+      <section key="facts" data-home="facts" className="container-page">
+        <div className="rounded-[32px] bg-secondary px-6 py-14 md:px-14 md:py-20">
+          <div className="text-center">
+            {c.facts.tag && <Tag>{c.facts.tag}</Tag>}
+            <h2 className="display-lg mt-4">{c.facts.title}</h2>
+          </div>
+          <div className="mt-12 grid gap-4 md:grid-cols-2">
+            {c.facts.items.map((f, i) => {
+              const Icon = ICONS[f.icon] ?? Sparkles;
+              return (
+                <div key={i} className="flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-card">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/35 text-primary"><Icon className="h-5 w-5" /></span>
+                  <div>
+                    <h3 className="font-display text-[16px]">{f.title}</h3>
+                    <p className="mt-1 text-[14px] text-muted-foreground">{f.text}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    ),
+    pricing: (
+      <section key="pricing" data-home="pricing" id="priser" className="py-24">
+        <div className="container-page">
+          <div className="text-center">
+            {c.pricing.tag && <Tag>{c.pricing.tag}</Tag>}
+            <h2 className="display-xl mt-4"><Two {...c.pricing} /></h2>
+          </div>
+          <div className="mt-12"><PricingTable plans={plans} /></div>
+        </div>
+      </section>
+    ),
+    compare: (
+      <section key="compare" data-home="compare" className="container-page pb-24">
+        <h2 className="display-lg mx-auto max-w-2xl text-center">{c.compare.title}</h2>
+        <div className="relative mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
+          {[{ ...c.compare.ours, dark: true }, { ...c.compare.theirs, dark: false }].map((col) => (
+            <div key={col.title} className={`rounded-[26px] p-8 shadow-card ${col.dark ? "bg-ink text-ink-foreground" : "border border-border bg-card"}`}>
+              <h3 className="font-display text-xl">{col.title}</h3>
+              <dl className="mt-6">
+                {col.rows.map(([k, v], i) => (
+                  <div key={i} className={`flex justify-between gap-4 border-t py-3.5 text-[15px] ${col.dark ? "border-ink-foreground/15" : "border-border"}`}>
+                    <dt className="opacity-75">{k}</dt>
+                    <dd className={`font-semibold ${col.dark ? "text-accent" : ""}`}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+          <span className="absolute left-1/2 top-1/2 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-background bg-primary font-display text-sm font-bold text-primary-foreground md:grid">VS</span>
+        </div>
+        {c.compare.note && <p className="mt-4 text-center text-[13px] text-muted-foreground">{c.compare.note}</p>}
+      </section>
+    ),
+    faq: (
+      <section key="faq" data-home="faq" className="container-page grid gap-12 pb-24 lg:grid-cols-[1fr_1.4fr]">
+        <div>
+          {c.faq.tag && <Tag>{c.faq.tag}</Tag>}
+          <h2 className="display-lg mt-4"><Two {...c.faq} /></h2>
+          {c.faq.text && <p className="lede mt-4">{c.faq.text}</p>}
+        </div>
+        <Accordion type="single" collapsible className="space-y-3">
+          {c.faq.items.map((f, i) => (
+            <AccordionItem key={i} value={`q${i}`} className="rounded-2xl border border-border bg-card px-5 shadow-card">
+              <AccordionTrigger className="text-left font-display text-[16px] hover:no-underline">{f.q}</AccordionTrigger>
+              <AccordionContent className="text-[15px] text-muted-foreground">{f.a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </section>
+    ),
+    cta: (
+      <section key="cta" data-home="cta" className="container-page">
+        <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, oklch(0.88 0.11 62 / 0.55), transparent 70%), var(--color-secondary)" }}>
+          <h2 className="display-xl mx-auto max-w-2xl"><Two {...c.cta} /></h2>
+          {c.cta.text && <p className="lede mx-auto mt-4 max-w-md">{c.cta.text}</p>}
+          <CtaPill className="mt-8">{c.cta.button}</CtaPill>
+        </div>
+      </section>
+    ),
+  };
+
+  return (
+    <MarketingShell>
+      {/* Hero: promise and checklist on the left, the start form on the right. */}
+      <section data-home="hero" className="relative -mt-20 overflow-hidden pb-20 pt-36" style={{ background: "radial-gradient(ellipse at 15% 0%, oklch(0.88 0.11 62 / 0.5), transparent 55%), radial-gradient(ellipse at 90% 30%, oklch(0.92 0.07 70 / 0.5), transparent 50%)" }}>
+        <div className="container-page grid grid-cols-1 items-center gap-14 lg:grid-cols-[1.3fr_1fr]">
+          <div className="fade-up min-w-0">
+            <h1 className="display-xl"><Two {...h} /></h1>
+            <ul className="mt-8 space-y-3 text-[16px]">
+              {h.bullets.filter(Boolean).map((t, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3.5 w-3.5" /></span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            {/* Real generated sites as floating cards. */}
+            <div className="relative mt-12 hidden h-[300px] sm:block">
+              <div className="absolute left-0 top-6 w-[52%] -rotate-2 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
+                <ScaledPreview height={820}><SiteRenderer site={a} /></ScaledPreview>
+              </div>
+              <div className="absolute left-[38%] top-0 w-[40%] rotate-2 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
+                <ScaledPreview height={820}><SiteRenderer site={b} /></ScaledPreview>
+              </div>
+              <div className="absolute bottom-0 right-0 w-[34%] -rotate-1 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
+                <ScaledPreview height={820}><SiteRenderer site={d} /></ScaledPreview>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative min-w-0 fade-up [animation-delay:120ms]">
+            {h.showPrice && (
+              <div className="absolute -top-7 right-1 z-10 grid h-24 w-24 rotate-12 place-items-center rounded-full bg-ink text-center font-display text-ink-foreground shadow-float sm:-right-3">
+                <div className="leading-tight">
+                  <div className="text-[11px] opacity-80">fra</div>
+                  <div className="text-2xl font-bold text-accent">{fromPrice},-</div>
+                  <div className="text-[10px] opacity-80">pr. md.</div>
+                  <div className="text-[9px] opacity-70">ekskl. moms</div>
+                </div>
+              </div>
+            )}
+            <form onSubmit={start} className="rounded-[28px] border border-border bg-card p-8 text-center shadow-float md:p-10">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-accent/40 text-primary"><Layers className="h-6 w-6" /></div>
+              {h.formTag && <div className="mt-4"><Tag>{h.formTag}</Tag></div>}
+              <h2 className="mt-4 font-display text-3xl"><Two title={h.formTitle} highlight={h.formHighlight} /></h2>
+              <label htmlFor="hero-name" className="mt-7 block text-left text-[14px] font-semibold">{h.formLabel}</label>
+              <div className="mt-2 flex items-center gap-1 rounded-full border border-border bg-background p-1.5 focus-within:ring-2 focus-within:ring-ring/30">
+                <input id="hero-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Indtast navn" className="min-w-0 flex-1 bg-transparent px-4 text-[15px] outline-none placeholder:text-muted-foreground" />
+                <button type="submit" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-5 py-2.5 font-display text-[14px] font-bold text-primary-foreground transition hover:brightness-110">{h.formButton} <ArrowRight className="h-4 w-4" /></button>
+              </div>
+              {h.formSteps.some(Boolean) && (
+                <div className="mt-7 grid grid-cols-2 gap-4 border-t border-border pt-6 text-left text-[13px]">
+                  {h.formSteps[0] && <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary"><ClipboardList className="h-4 w-4" /></span>{h.formSteps[0]}</div>}
+                  {h.formSteps[1] && <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary"><Eye className="h-4 w-4" /></span>{h.formSteps[1]}</div>}
+                </div>
+              )}
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {c.order.filter((id) => !c.hidden.includes(id)).map((id) => sections[id])}
+    </MarketingShell>
+  );
+}

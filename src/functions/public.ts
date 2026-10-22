@@ -7,6 +7,7 @@ import { submitContact } from "@/server/contact";
 import { bookingOpen } from "@/server/booking";
 import { cardPhotos } from "@/server/card-photos";
 import { tradeById } from "@/lib/trades";
+import { withHomeDefaults } from "@/lib/home-content";
 import { requestInfo } from "@/server/request";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
@@ -19,6 +20,7 @@ export const getPublicConfig = createServerFn({ method: "GET" }).handler(async (
   return {
     plans: s["pricing.plans"],
     templateOverrides: s["templates.overrides"],
+    home: withHomeDefaults(s["content.home"]),
     features: { signup: s["features.signup"], reviews: s["features.reviews"] },
     cookiePolicyVersion: s["cookies.policyVersion"],
     stockPhotos: stockEnabled(),
