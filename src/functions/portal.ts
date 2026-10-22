@@ -14,7 +14,7 @@ import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/ser
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
-import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug } from "@/server/sites";
+import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug, customerModules } from "@/server/sites";
 import { INDUSTRIES, slugify, type Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -194,8 +194,8 @@ export const portalGetSite = createServerFn({ method: "GET" })
     if (!row) return null;
     const site = rowToSite(row);
     const others = (await listOwnedSites(user.id)).filter((s) => s.id !== row.id && (s.data as Site).business.industry === site.business.industry).map((s) => rowToSite(s).theme);
-    const reviews = await listSiteReviews(row.id, { includeHidden: false });
-    return { site, others, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r) };
+    const [reviews, modules, unread] = await Promise.all([listSiteReviews(row.id, { includeHidden: false }), customerModules(user.id), unreadCount(user.id)]);
+    return { site, others, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), modules, unread };
   });
 
 export const portalSaveSite = createServerFn({ method: "POST" })

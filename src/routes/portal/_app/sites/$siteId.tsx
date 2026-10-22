@@ -27,7 +27,7 @@ export const Route = createFileRoute("/portal/_app/sites/$siteId")({
 });
 
 function PortalEditor() {
-  const { site, others, reviews, plans, stockPhotos, aiTexts } = Route.useLoaderData();
+  const { site, others, reviews, plans, stockPhotos, aiTexts, modules, unread } = Route.useLoaderData();
   const { panel, section } = Route.useSearch();
   const save = useCallback(async (s: Site) => {
     await portalSaveSite({ data: { site: s as never } });
@@ -51,6 +51,8 @@ function PortalEditor() {
       initialPanel={panel}
       initialSection={section}
       checkSlug={checkSlug}
+      modules={modules}
+      unread={unread}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
       aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}
       others={others}

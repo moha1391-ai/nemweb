@@ -4,6 +4,7 @@ import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "./db";
 import { slugify, type Site } from "@/lib/site";
+import { planModules, type ModuleId } from "@/lib/modules";
 import { normalizeDesign } from "@/lib/design/dna";
 import { importItemsAsReviews } from "./reviews";
 import { getSetting } from "./settings";
@@ -86,7 +87,8 @@ export interface Allowance {
   live: { used: number; allowed: number };
   plan: string | null;
 }
-export async function siteAllowance(userId: string): Promise<Allowance> {
+// The customer's current plan, if they have one that is not cancelled.
+async function currentPlan(userId: string) {
   const db = await getDb();
   const [sub] = await db
     .select()
@@ -94,7 +96,17 @@ export async function siteAllowance(userId: string): Promise<Allowance> {
     .where(and(eq(schema.subscriptions.userId, userId), ne(schema.subscriptions.status, "canceled")))
     .orderBy(desc(schema.subscriptions.createdAt))
     .limit(1);
-  const plan = sub ? (await getSetting("pricing.plans")).find((p) => p.id === sub.planId) : undefined;
+  return sub ? (await getSetting("pricing.plans")).find((p) => p.id === sub.planId) : undefined;
+}
+
+// The editor modules the customer's plan includes; none without a plan.
+export async function customerModules(userId: string): Promise<ModuleId[]> {
+  return planModules(await currentPlan(userId));
+}
+
+export async function siteAllowance(userId: string): Promise<Allowance> {
+  const db = await getDb();
+  const plan = await currentPlan(userId);
   const limits = plan ?? NO_PLAN;
   const rows = await db.select({ status: schema.sites.status, n: sql<number>`count(*)::int` }).from(schema.sites).where(eq(schema.sites.userId, userId)).groupBy(schema.sites.status);
   const count = (s: Status) => rows.find((r) => r.status === s)?.n ?? 0;

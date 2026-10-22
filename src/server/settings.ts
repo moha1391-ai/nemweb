@@ -60,6 +60,7 @@ const plan = z.object({
   drafts: z.number().int().min(1).max(50),
   features: z.array(z.string().max(80)).max(20),
   highlight: z.boolean().optional(),
+  modules: z.array(z.enum(["henvendelser", "booking", "google", "kunder", "funktioner"])).max(10).optional(),
 });
 const template = z.object({ subject: z.string().min(1).max(150), body: z.string().min(1).max(4000) });
 

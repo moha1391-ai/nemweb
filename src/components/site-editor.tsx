@@ -3,7 +3,7 @@
 // tasks (Design, Farver, Logo og firma …) each opens one panel on the right, or a sheet from
 // the bottom on phones. Used for browser drafts (/editor) and for saved sites in the portal.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Building2, CalendarCheck, Check, ChevronDown, CircleCheck, CircleHelp, Copy, ExternalLink, FileText, House, Images, Inbox, LayoutList, LayoutTemplate, Loader2, Menu as MenuIcon, Monitor, Palette, Plus, Redo2, Search, Smartphone, Sparkles, Tablet, Trash2, Undo2, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Building2, CalendarCheck, Check, ChevronDown, CircleCheck, CircleHelp, Copy, ExternalLink, FileText, House, Blocks, Images, Inbox, LayoutList, Lock, Megaphone, LayoutTemplate, Loader2, Menu as MenuIcon, Monitor, Palette, Plus, Redo2, Search, Smartphone, Sparkles, Tablet, Trash2, Undo2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { type UploadImage } from "@/components/image-picker";
@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
+import { MODULES, moduleInfo, planModules, type ModuleId } from "@/lib/modules";
 import { type Review, applyInstruction, designInput, findService, fixPhotoSlots, serviceSlug, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
@@ -33,8 +34,8 @@ const DEVICES = {
 } as const;
 type Device = keyof typeof DEVICES;
 // The editor's tasks, each a button in the row under the top bar that opens its own panel.
-type PanelId = "design" | "colors" | "business" | "gallery" | "services" | "menu" | "sections" | "section" | "booking" | "google" | "assistant";
-const TASKS: { id: Exclude<PanelId, "section">; label: string; icon: typeof LayoutList }[] = [
+type PanelId = "design" | "colors" | "business" | "gallery" | "services" | "menu" | "sections" | "section" | "assistant" | ModuleId;
+const TASKS: { id: Exclude<PanelId, "section" | ModuleId>; label: string; icon: typeof LayoutList }[] = [
   { id: "design", label: "Design", icon: LayoutTemplate },
   { id: "colors", label: "Farver", icon: Palette },
   { id: "business", label: "Logo og firma", icon: Building2 },
@@ -42,11 +43,11 @@ const TASKS: { id: Exclude<PanelId, "section">; label: string; icon: typeof Layo
   { id: "services", label: "Ydelser", icon: Wrench },
   { id: "menu", label: "Menu", icon: MenuIcon },
   { id: "sections", label: "Afsnit", icon: LayoutList },
-  { id: "booking", label: "Booking", icon: CalendarCheck },
-  { id: "google", label: "Google", icon: Search },
   { id: "assistant", label: "Assistent", icon: Sparkles },
 ];
-const PANEL_TITLE: Record<Exclude<PanelId, "section">, string> = Object.fromEntries(TASKS.map((t) => [t.id, t.label])) as never;
+// The modules that come with a plan (see src/lib/modules.ts).
+const MODULE_ICON: Record<ModuleId, typeof LayoutList> = { henvendelser: Inbox, booking: CalendarCheck, google: Search, kunder: Megaphone, funktioner: Blocks };
+const PANEL_TITLE: Record<Exclude<PanelId, "section">, string> = { ...Object.fromEntries(TASKS.map((t) => [t.id, t.label])), ...Object.fromEntries(MODULES.map((m) => [m.id, m.label])) } as never;
 
 export interface SiteEditorProps {
   initial: Site;
@@ -75,6 +76,9 @@ export interface SiteEditorProps {
   mode?: "draft" | "portal";
   // The Unsplash photo bank is configured on the server.
   stock?: boolean;
+  // Portal: the modules the customer's plan includes, and unread messages.
+  modules?: ModuleId[] | undefined;
+  unread?: number | undefined;
 }
 
 const draftUpload: UploadImage = async (file) => {
@@ -84,7 +88,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0 }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
   const [past, setPast] = useState<Site[]>([]);
@@ -358,15 +362,15 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       )
     ) : panel === "menu" ? (
       <MenuPanel site={site} update={update} />
-    ) : panel === "booking" ? (
-      <BookingFields site={site} update={update} />
-    ) : panel === "google" ? (
-      <GoogleFields site={site} update={update} checkSlug={checkSlug} />
+    ) : panel && isModule(panel) ? (
+      <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
+        {panel === "booking" ? <BookingFields site={site} update={update} /> : panel === "google" ? <GoogleFields site={site} update={update} checkSlug={checkSlug} /> : null}
+      </ModulePanel>
     ) : panel === "assistant" ? (
       <Assistant onApply={(text) => { let res: string[] = []; update((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
     ) : null;
   const title = panel === "section" && section ? SECTION_INFO[section.type].label : panel && panel !== "section" ? PANEL_TITLE[panel] : "";
-  const TitleIcon = panel === "section" && section ? SECTION_INFO[section.type].icon : TASKS.find((t) => t.id === panel)?.icon ?? LayoutList;
+  const TitleIcon = panel === "section" && section ? SECTION_INFO[section.type].icon : panel && isModule(panel) ? MODULE_ICON[panel] : TASKS.find((t) => t.id === panel)?.icon ?? LayoutList;
   const activeTask: PanelId | null = panel === "section" && section ? (section.type === "gallery" ? "gallery" : section.type === "services" ? "services" : "sections") : panel;
 
   const status = (
@@ -426,11 +430,20 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
             </button>
           );
         })}
+        {MODULES.map((m) => {
+          const on = activeTask === m.id;
+          const locked = !modules.includes(m.id);
+          const Icon = MODULE_ICON[m.id];
+          return (
+            <button key={m.id} type="button" onClick={() => (on ? close() : openPanel(m.id))} aria-pressed={on} aria-label={locked ? `${m.label} (kræver en plan)` : m.label} className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition sm:text-[15px] ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : locked ? "border-dashed border-border bg-secondary/40 text-muted-foreground hover:text-foreground" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
+              {locked ? <span className="grid h-5 w-5 place-items-center rounded-full bg-foreground text-background"><Lock className="h-3 w-3" /></span> : <Icon className="h-4 w-4" />}
+              {m.label}
+              {m.id === "henvendelser" && !locked && unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{unread}</span>}
+            </button>
+          );
+        })}
         {mode === "portal" && (
-          <>
-            <a href={areaHref("portal", "/henvendelser")} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><Inbox className="h-4 w-4" /> Henvendelser</a>
-            <a href={areaHref("portal", "/hjaelp")} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><CircleHelp className="h-4 w-4" /> Hjælp</a>
-          </>
+          <a href={areaHref("portal", "/hjaelp")} className="flex shrink-0 items-center gap-2 rounded-xl border border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground sm:text-[15px]"><CircleHelp className="h-4 w-4" /> Hjælp</a>
         )}
       </nav>
 
@@ -497,6 +510,66 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       }} />
     </div>
     </StockContext.Provider>
+  );
+}
+
+const isModule = (id: PanelId): id is ModuleId => MODULES.some((m) => m.id === id);
+
+// A module: what it does, and either the module itself or what it takes to get it.
+// `children` is what the customer can already use without the plan (a booking link, Google texts).
+function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: ModuleId; unlocked: boolean; plans: Plan[]; mode: "draft" | "portal"; unread: number; children?: ReactNode }) {
+  const m = moduleInfo(id);
+  const Icon = MODULE_ICON[id];
+  const plan = [...plans].filter((p) => planModules(p).includes(id)).sort((a, b) => a.monthly - b.monthly)[0];
+  // Modules that are planned but not built yet say so honestly, also to customers who have them.
+  const soon = id !== "henvendelser";
+  const intro = (
+    <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-transparent p-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-card text-primary shadow-card"><Icon className="h-6 w-6" /></span>
+        {soon && <span className="rounded-full bg-foreground px-2.5 py-1 text-[11px] font-semibold text-background">Kommer snart</span>}
+      </div>
+      <p className="mt-4 text-[17px] font-semibold leading-snug">{m.pitch}</p>
+      <ul className="mt-3 space-y-2 text-[14px]">
+        {m.points.map((p) => <li key={p} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{p}</li>)}
+      </ul>
+    </div>
+  );
+  if (!unlocked)
+    return (
+      <div className="space-y-6">
+        {intro}
+        <div className="space-y-3 rounded-2xl border border-border p-5">
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><Lock className="h-4 w-4" /> {plan ? `Med ${plan.name}` : "Kræver en plan"}{plan && <span className="font-normal text-muted-foreground">· fra {plan.monthly} kr./md.</span>}</p>
+          <p className="text-[14px] text-muted-foreground">{mode === "draft" ? "Opret en gratis konto, og byg siden færdig. Du vælger plan, når siden skal på nettet." : "Du kan bygge og rette hele siden uden plan. Modulet slås til, når du vælger en plan."}</p>
+          <Button asChild className="w-full"><a href={areaHref("portal", mode === "draft" ? "/opret-konto" : "/abonnement")}>{mode === "draft" ? "Opret gratis konto" : "Vælg plan"} <ArrowRight className="h-4 w-4" /></a></Button>
+        </div>
+        {children && (
+          <div className="space-y-4 border-t border-border pt-6">
+            {id !== "booking" && <h3 className="text-[15px] font-semibold">Det kan du allerede nu</h3>}
+            {children}
+          </div>
+        )}
+      </div>
+    );
+  return (
+    <div className="space-y-6">
+      {id === "henvendelser" ? (
+        <div className="space-y-3 rounded-2xl border border-border p-5">
+          <p className="text-[17px] font-semibold">{unread ? `${unread} ${unread === 1 ? "ny besked" : "nye beskeder"}` : "Ingen nye beskeder"}</p>
+          <p className="text-[14px] text-muted-foreground">Beskeder fra kontaktformularen kommer i indbakken og på din login-mail.</p>
+          <Button asChild className="w-full"><a href={areaHref("portal", "/henvendelser")}>Åbn indbakken <ArrowRight className="h-4 w-4" /></a></Button>
+        </div>
+      ) : (
+        intro
+      )}
+      {soon && <p className="rounded-xl bg-secondary p-4 text-[14px]"><b>Vi bygger det nu.</b> Det er med i din plan, og du får besked, så snart det er klar.{id === "google" && " Titel, beskrivelse og adresse kan du rette allerede nu."}</p>}
+      {children && (
+        <div className="space-y-4 border-t border-border pt-6">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
