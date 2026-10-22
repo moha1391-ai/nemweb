@@ -20,6 +20,7 @@ import { Route as PrivatlivRouteImport } from './routes/privatliv'
 import { Route as SkabelonerRouteImport } from './routes/skabeloner'
 import { Route as VilkaarRouteImport } from './routes/vilkaar'
 import { Route as AdminAppRouteRouteImport } from './routes/admin/_app/route'
+import { Route as AdminForsideEditorRouteImport } from './routes/admin/forside-editor'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as EditorSiteIdRouteImport } from './routes/editor.$siteId'
@@ -111,6 +112,11 @@ const VilkaarRoute = VilkaarRouteImport.update({
 } as any)
 const AdminAppRouteRoute = AdminAppRouteRouteImport.update({
   id: '/_app',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminForsideEditorRoute = AdminForsideEditorRouteImport.update({
+  id: '/forside-editor',
+  path: '/forside-editor',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -314,6 +320,7 @@ export interface FileRoutesByFullPath {
   '/privatliv': typeof PrivatlivRoute
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
+  '/admin/forside-editor': typeof AdminForsideEditorRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/privatliv': typeof PrivatlivRoute
   '/skabeloner': typeof SkabelonerRoute
   '/vilkaar': typeof VilkaarRoute
+  '/admin/forside-editor': typeof AdminForsideEditorRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
@@ -413,6 +421,7 @@ export interface FileRoutesById {
   '/vilkaar': typeof VilkaarRoute
   '/admin/_app': typeof AdminAppRouteRouteWithChildren
   '/portal/_app': typeof PortalAppRouteRouteWithChildren
+  '/admin/forside-editor': typeof AdminForsideEditorRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/editor/$siteId': typeof EditorSiteIdRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/privatliv'
     | '/skabeloner'
     | '/vilkaar'
+    | '/admin/forside-editor'
     | '/admin/login'
     | '/book/$slug'
     | '/editor/$siteId'
@@ -513,6 +523,7 @@ export interface FileRouteTypes {
     | '/privatliv'
     | '/skabeloner'
     | '/vilkaar'
+    | '/admin/forside-editor'
     | '/admin/login'
     | '/book/$slug'
     | '/editor/$siteId'
@@ -562,6 +573,7 @@ export interface FileRouteTypes {
     | '/vilkaar'
     | '/admin/_app'
     | '/portal/_app'
+    | '/admin/forside-editor'
     | '/admin/login'
     | '/book/$slug'
     | '/editor/$siteId'
@@ -696,6 +708,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/admin'
       preLoaderRoute: typeof AdminAppRouteRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/forside-editor': {
+      id: '/admin/forside-editor'
+      path: '/forside-editor'
+      fullPath: '/admin/forside-editor'
+      preLoaderRoute: typeof AdminForsideEditorRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/login': {
@@ -1003,11 +1022,13 @@ const AdminAppRouteRouteWithChildren = AdminAppRouteRoute._addFileChildren(
 
 interface AdminRouteRouteChildren {
   AdminAppRouteRoute: typeof AdminAppRouteRouteWithChildren
+  AdminForsideEditorRoute: typeof AdminForsideEditorRoute
   AdminLoginRoute: typeof AdminLoginRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAppRouteRoute: AdminAppRouteRouteWithChildren,
+  AdminForsideEditorRoute: AdminForsideEditorRoute,
   AdminLoginRoute: AdminLoginRoute,
 }
 
