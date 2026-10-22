@@ -400,8 +400,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   );
 
   const stockSettings = useMemo(
-    () => ({ enabled: stock, industry: site.business.industry, onPicked: (photos: PickedPhoto[]) => update((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
-    [stock, site.business.industry, update],
+    () => ({ enabled: stock, industry: site.business.tradeId ?? site.business.industry, onPicked: (photos: PickedPhoto[]) => update((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
+    [stock, site.business.industry, site.business.tradeId, update],
   );
   const cheapest = Math.min(...plans.map((p) => p.monthly));
   const live = site.status === "published";

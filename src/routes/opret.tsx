@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Children, cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type DragEvent } from "react";
-import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, FileText, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Palette, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Brush, Building2, CalendarCheck, Check, Dumbbell, Ellipsis, FileText, GraduationCap, Hammer, HeartPulse, Monitor, Scale, ShoppingBag, Tractor, Image as ImageIcon, ImagePlus, Loader2, MessageSquareQuote, Palette, Phone, Plus, RefreshCw, Search, Sparkles, Store, Tag, Truck, Users, UtensilsCrossed, Wrench, X, Zap, Briefcase, Droplets, Scissors, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/marketing-shell";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,14 @@ import { ScaledPreview } from "@/components/scaled-preview";
 import { DictateButton } from "@/components/dictate-button";
 import { HoursEditor } from "@/components/hours-editor";
 import { DEFAULT_HOURS, INDUSTRIES, designInput, hoursSummary, isEmail, isPhone, WIZARD_KEY, buildSite, proposeDesigns, recommendPages, saveSite, templateFor, type IndustryId, type SiteCopy, type SectionItem, type Site, type WizardData } from "@/lib/site";
-import { INDUSTRY_WORDS, SPECIALTIES } from "@/lib/specialties";
+import { SPECIALTIES } from "@/lib/specialties";
+import { CATEGORIES, searchTrades, tradeById, tradesIn, type Trade } from "@/lib/trades";
+import { iconFor } from "@/lib/design/icons";
 import { blobToBase64, blobToDataUrl, compressImage, compressLogo, dominantColor } from "@/lib/image";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { PRESETS, PRESET_FILTERS, presetById, presetDesign } from "@/lib/design/presets";
 import { DesignDialog } from "@/components/design-dialog";
-import { getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
+import { getCardPhotos, getPublicConfig, searchStockPhotos, trackStockDownload } from "@/functions/public";
 import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-picker";
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalSiteAllowance, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
@@ -171,7 +173,7 @@ function Wizard() {
     return { ...d, goals, pages: withGallery, business: { ...b, location, hours: visit ? b.hours ?? DEFAULT_HOURS : undefined, address: visit ? b.address : undefined } };
   }, [d, b, visit, regions]);
 
-  const wide = step === S.proposals || step === S.style ? "max-w-6xl" : step === S.gate ? "max-w-5xl" : [S.industry, S.features, S.choice].includes(step as 1) ? "max-w-4xl" : "max-w-2xl";
+  const wide = step === S.proposals || step === S.style || step === S.industry ? "max-w-6xl" : step === S.gate ? "max-w-5xl" : [S.industry, S.features, S.choice].includes(step as 1) ? "max-w-4xl" : "max-w-2xl";
   return (
     <div className="min-h-screen bg-background">
       <header className="container-page flex h-16 items-center justify-between">
@@ -212,7 +214,7 @@ function Wizard() {
           {step === S.features && <FeaturesStep d={d} setD={setD} visit={!!visit} />}
           {step === S.logo && <LogoStep logo={b.logo} onLogo={async (f) => { const url = await upload(f, "logo"); setB("logo", url); const c = await dominantColor(url); setLogoColor(c); if (c && !d.primary) setD((p) => ({ ...p, primary: c })); }} onRemove={() => { setB("logo", undefined); setLogoColor(null); }} />}
           {step === S.photos && (
-            <StockContext.Provider value={{ enabled: config.stockPhotos, industry: b.industry, onPicked: addCredits }}>
+            <StockContext.Provider value={{ enabled: config.stockPhotos, industry: b.tradeId ?? b.industry, onPicked: addCredits }}>
               <PhotosStep images={d.images ?? []} max={account ? MAX_IMAGES.account : MAX_IMAGES.draft} onChange={(images) => setD((p) => ({ ...p, images }))} upload={(f) => upload(f, "photo")} hasGallery={finalData.pages.includes("Galleri")} stock={config.stockPhotos} />
             </StockContext.Provider>
           )}
@@ -329,21 +331,89 @@ function StepHead({ title, text }: { title: string; text?: string }) {
   );
 }
 
+// Icons for the areas, shown until (or instead of) their photo.
+const CATEGORY_ICONS: Record<string, LucideIcon> = { bygge: Hammer, handel: ShoppingBag, it: Monitor, kreativ: Palette, landbrug: Tractor, oplevelse: UtensilsCrossed, raadgivning: Scale, sundhed: HeartPulse, transport: Truck, undervisning: GraduationCap, andet: Ellipsis };
+
+// Photos for the cards, fetched from the server's cache (kept for the visit).
+const cardPhotoCache: Record<string, CardPhoto> = {};
+function useCardPhotos(keys: string[], enabled: boolean): Record<string, CardPhoto> {
+  const [photos, setPhotos] = useState<Record<string, CardPhoto>>(() => ({ ...cardPhotoCache }));
+  const missing = keys.filter((k) => !cardPhotoCache[k]).join(",");
+  useEffect(() => {
+    if (!enabled || !missing) return;
+    let live = true;
+    getCardPhotos({ data: { keys: missing.split(",").slice(0, 40) } })
+      .then((found) => {
+        Object.assign(cardPhotoCache, found);
+        if (live) setPhotos({ ...cardPhotoCache });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [missing, enabled]);
+  return photos;
+}
+
+type CardPhoto = Awaited<ReturnType<typeof getCardPhotos>>[string];
+
+function PhotoCard({ photo, icon: Icon, label, sub, on, onClick, dashed }: { photo?: CardPhoto | undefined; icon: LucideIcon; label: string; sub?: string | undefined; on?: boolean; onClick: () => void; dashed?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} className={`group overflow-hidden rounded-2xl border bg-card p-2 text-left shadow-card transition hover:-translate-y-0.5 ${on ? "border-primary ring-2 ring-primary/30" : dashed ? "border-dashed border-border" : "border-border hover:border-foreground/30"}`}>
+      <div className="aspect-[16/10] overflow-hidden rounded-xl bg-secondary">
+        {photo ? (
+          <img src={photo.url} alt="" title={`Foto: ${photo.credit.name} / Unsplash`} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+        ) : (
+          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-primary/15 to-secondary text-primary"><Icon className="h-9 w-9" strokeWidth={1.5} /></div>
+        )}
+      </div>
+      <div className="flex items-center gap-2.5 px-1.5 pb-1 pt-2.5">
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${on ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}><Icon className="h-4 w-4" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">{label}</span>
+          {sub && <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>}
+        </span>
+        {on ? <Check className="h-4 w-4 shrink-0 text-primary" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />}
+      </div>
+    </button>
+  );
+}
+
 function IndustryStep({ d, setD, owner }: { d: WizardData; setD: SetD; owner: string }) {
+  const { stockPhotos } = Route.useLoaderData();
+  const b = d.business;
+  const current = tradeById(b.tradeId);
   const [q, setQ] = useState("");
   const [own, setOwn] = useState("");
-  const b = d.business;
-  const term = q.trim().toLowerCase();
-  const matches = (id: IndustryId, label: string) => !term || label.toLowerCase().includes(term) || INDUSTRY_WORDS[id].some((w) => w.includes(term) || term.includes(w));
-  const list = INDUSTRIES.filter((i) => matches(i.id, i.label));
-  const pick = (id: IndustryId) =>
+  // The open area: where the chosen trade is, until the customer goes back to all areas.
+  const [cat, setCat] = useState<string | null>(current?.category ?? (b.industry === "andet" ? "andet" : null));
+  const details = useRef<HTMLDivElement>(null);
+  const found = searchTrades(q);
+  const searching = q.trim().length >= 2;
+  const shownTrades = searching ? found : cat ? tradesIn(cat) : [];
+  const photos = useCardPhotos(searching || cat ? shownTrades.map((t) => `trade:${t.id}`) : CATEGORIES.map((c) => `cat:${c.id}`), stockPhotos);
+
+  // The chosen trade's usual services, with the standard texts where the base industry has them.
+  const servicesOf = (t: Trade): SectionItem[] => t.services.map((title) => SPECIALTIES[t.base].find((x) => x.title === title) ?? { title, text: "" });
+  const reveal = () => setTimeout(() => details.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  const pickTrade = (t: Trade) => {
     setD((p) => ({
       ...p,
-      business: { ...p.business, industry: id },
-      // A new industry starts with its three most common specialties ticked.
-      specialties: p.business.industry === id ? p.specialties : SPECIALTIES[id].slice(0, 3),
+      business: { ...p.business, industry: t.base, trade: t.label, tradeId: t.id },
+      // A new trade starts with its three most common services ticked.
+      specialties: p.business.tradeId === t.id ? p.specialties : servicesOf(t).slice(0, 3),
       pages: [],
     }));
+    setCat(t.category);
+    setQ("");
+    reveal();
+  };
+  const pickOther = () => {
+    setD((p) => ({ ...p, business: { ...p.business, industry: "andet", tradeId: undefined, trade: p.business.tradeId ? "" : p.business.trade }, specialties: p.business.industry === "andet" && !p.business.tradeId ? p.specialties : [], pages: [] }));
+    setCat("andet");
+    setQ("");
+    reveal();
+  };
   const chosen = d.specialties ?? [];
   const toggle = (it: SectionItem) => setD((p) => { const cur = p.specialties ?? []; return { ...p, specialties: cur.some((x) => x.title === it.title) ? cur.filter((x) => x.title !== it.title) : [...cur, it] }; });
   const addOwn = () => {
@@ -352,42 +422,62 @@ function IndustryStep({ d, setD, owner }: { d: WizardData; setD: SetD; owner: st
     setD((p) => ({ ...p, specialties: [...(p.specialties ?? []), { title, text: "" }] }));
     setOwn("");
   };
-  const catalog = b.industry ? SPECIALTIES[b.industry] : [];
+  const catalog = current ? servicesOf(current) : b.industry && b.industry !== "andet" ? SPECIALTIES[b.industry] : [];
   const extra = chosen.filter((c) => !catalog.some((x) => x.title === c.title));
+  const isOther = b.industry === "andet" && !current;
+  const category = CATEGORIES.find((c) => c.id === cat);
+
   return (
     <div>
-      <StepHead title={owner ? `Hej ${owner.split(" ")[0]}, hvad laver I?` : "Hvad laver I?"} text="Vælg den branche, der passer bedst. Vi bruger den til tekster, billeder og design." />
-      <div className="relative mb-5">
-        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Søg, fx tømrer, frisør, café, revisor…" className="h-12 rounded-full pl-11" aria-label="Søg branche" />
+      <div className="mb-6 text-center">
+        <h1 className="text-3xl font-bold sm:text-4xl">{owner ? `Hej ${owner.split(" ")[0]},` : "Hej,"}</h1>
+        <p className="mt-2 text-lg text-muted-foreground">{cat && !searching && cat !== "andet" ? "Hvad er dit fagområde?" : "Hvad laver man i din virksomhed?"}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {list.map((i) => {
-          const I = ICONS[i.id];
-          const on = b.industry === i.id;
-          return (
-            <button key={i.id} type="button" onClick={() => pick(i.id)} aria-pressed={on} className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/25" : "border-border bg-card hover:border-foreground/30"}`}>
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${on ? "bg-primary text-primary-foreground" : "bg-secondary"}`}><I className="h-5 w-5" /></span>
-              <span className="min-w-0">
-                <span className="block font-semibold">{i.label}</span>
-                <span className="block truncate text-xs text-muted-foreground">{SPECIALTIES[i.id].slice(0, 3).map((x) => x.title).join(", ") || "Alle andre brancher"}</span>
-              </span>
-            </button>
-          );
-        })}
-        {!list.length && <p className="col-span-full text-sm text-muted-foreground">Ingen branche matcher "{q}". Vælg "Anden virksomhed" nedenfor. <button type="button" className="font-semibold text-primary" onClick={() => { setQ(""); pick("andet"); }}>Vælg Anden virksomhed</button></p>}
+      <div className="relative mx-auto mb-7 max-w-xl">
+        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Søg dit fag, fx tømrer, frisør, revisor…" className="h-12 rounded-full pl-11" aria-label="Søg dit fag" />
       </div>
 
-      {b.industry && (
-        <div className="mt-10 space-y-4 rounded-2xl border border-border bg-card p-5">
-          {b.industry === "andet" && (
+      {searching ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {found.map((t) => <PhotoCard key={t.id} photo={photos[`trade:${t.id}`]} icon={iconFor(t.label, t.base)} label={t.label} sub={CATEGORIES.find((c) => c.id === t.category)?.label} on={b.tradeId === t.id} onClick={() => pickTrade(t)} />)}
+            <PhotoCard icon={Ellipsis} label="Andet" sub="Skriv selv, hvad I laver" dashed on={isOther} onClick={pickOther} />
+          </div>
+          {!found.length && <p className="mt-4 text-center text-sm text-muted-foreground">Ingen fag matcher "{q}". Vælg Andet, og skriv selv, hvad I laver.</p>}
+        </>
+      ) : !cat ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {CATEGORIES.map((c) => {
+            const Icon = CATEGORY_ICONS[c.id] ?? Store;
+            return <PhotoCard key={c.id} photo={photos[`cat:${c.id}`]} icon={Icon} label={c.label} dashed={c.id === "andet"} onClick={() => (c.id === "andet" ? pickOther() : setCat(c.id))} />;
+          })}
+        </div>
+      ) : (
+        <>
+          <button type="button" onClick={() => setCat(null)} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Alle brancher{category && cat !== "andet" ? ` · ${category.label}` : ""}</button>
+          {cat !== "andet" && (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {tradesIn(cat).map((t) => <PhotoCard key={t.id} photo={photos[`trade:${t.id}`]} icon={iconFor(t.label, t.base)} label={t.label} on={b.tradeId === t.id} onClick={() => pickTrade(t)} />)}
+              <PhotoCard icon={Ellipsis} label="Andet" sub="Skriv selv, hvad I laver" dashed on={isOther} onClick={pickOther} />
+            </div>
+          )}
+        </>
+      )}
+      {stockPhotos && !searching && <p className="mt-3 text-center text-[11px] text-muted-foreground">Fotos fra Unsplash</p>}
+
+      {(current || isOther) && (
+        <div ref={details} className="mt-10 scroll-mt-6 space-y-4 rounded-2xl border border-border bg-card p-5">
+          {current ? (
+            <p className="text-sm text-muted-foreground">Dit fag: <b className="text-foreground">{current.label}</b></p>
+          ) : (
             <Field label="Hvad laver I? *">
-              <Input value={b.trade ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, trade: e.target.value } }))} placeholder="Fx fotograf, dyrlæge eller tøjbutik" />
+              <Input value={b.trade ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, trade: e.target.value } }))} placeholder="Fx bådebygger, urmager eller tolk" />
             </Field>
           )}
           <div>
-            <h2 className="text-xl font-bold">Hvad er jeres specialer?</h2>
-            <p className="text-sm text-muted-foreground">De specialer, I vælger, bliver til jeres ydelser på siden. I kan rette teksterne bagefter.</p>
+            <h2 className="text-xl font-bold">Hvad tilbyder I?</h2>
+            <p className="text-sm text-muted-foreground">Det, I vælger, bliver til jeres ydelser på siden, hver med sin egen underside. I kan rette teksterne bagefter.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {[...catalog, ...extra].map((it) => {
@@ -400,7 +490,7 @@ function IndustryStep({ d, setD, owner }: { d: WizardData; setD: SetD; owner: st
             })}
           </div>
           <div className="flex gap-2">
-            <Input value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOwn(); } }} placeholder="Tilføj jeres eget, fx Bryllupsfrisure" aria-label="Eget speciale" />
+            <Input value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOwn(); } }} placeholder="Tilføj jeres eget, fx Bryllupsfrisure" aria-label="Egen ydelse" />
             <Button type="button" variant="outline" onClick={addOwn} disabled={!own.trim()}>Tilføj</Button>
           </div>
         </div>
@@ -685,7 +775,7 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
     }
   };
   const done = [
-    b.name && `${b.name}${b.industry ? ` · ${b.industry === "andet" ? b.trade : INDUSTRIES.find((i) => i.id === b.industry)?.label}` : ""}`,
+    b.name && `${b.name}${b.industry ? ` · ${b.trade || INDUSTRIES.find((i) => i.id === b.industry)?.label}` : ""}`,
     d.specialties?.length ? `${d.specialties.length} ydelser: ${d.specialties.slice(0, 3).map((x) => x.title).join(", ")}${d.specialties.length > 3 ? " …" : ""}` : "",
     b.address ? `Adresse og åbningstider` : b.location ? `Område: ${b.location}` : "",
     b.logo ? "Jeres logo" : "",
@@ -837,7 +927,7 @@ function Generate({ data: given, owner, sentTo, onDone, onPickDesign }: { data: 
   useEffect(() => {
     if (!needsPhotos) return;
     const give = setTimeout(() => setAuto((a) => a ?? []), 8000);
-    searchStockPhotos({ data: { industry: given.business.industry } })
+    searchStockPhotos({ data: { industry: given.business.tradeId ?? given.business.industry } })
       .then((res) => setAuto((a) => a ?? (res.ok ? res.photos.slice(0, AUTO_PHOTOS).map((p) => ({ url: p.url, credit: p.credit, downloadLocation: p.downloadLocation })) : [])))
       .catch(() => setAuto((a) => a ?? []))
       .finally(() => clearTimeout(give));

@@ -307,6 +307,17 @@ export const leads = pgTable("leads", {
   createdAt: createdAt(),
 });
 
+/* ---------- Photo bank ---------- */
+
+// One photo per wizard card (a trade or an area), fetched once from Unsplash and kept,
+// so the cards cost no requests after the first visitor.
+export const stockCache = pgTable("stock_cache", {
+  key: text("key").primaryKey(),
+  url: text("url").notNull(),
+  credit: jsonb("credit").notNull(),
+  createdAt: createdAt(),
+});
+
 /* ---------- Booking ---------- */
 
 // The site's own booking: on or off, and the rules for when visitors can book.

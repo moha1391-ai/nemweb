@@ -12,6 +12,7 @@ import { listTables, queryTable } from "@/server/admin/db-viewer";
 import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
 import { diagnoseStock } from "@/server/stock";
+import { warmCardPhotos } from "@/server/card-photos";
 import { diagnoseAi } from "@/server/ai";
 import { deleteTestData } from "@/server/booking";
 
@@ -28,6 +29,12 @@ const json = (v: unknown) => (v === null || v === undefined ? null : JSON.string
 export const adminTestStock = createServerFn({ method: "POST" }).handler(async () => {
   await requireAdmin();
   return diagnoseStock();
+});
+
+// Fetches photos for the wizard's area and trade cards ahead of the customers (20 an hour).
+export const adminWarmCardPhotos = createServerFn({ method: "POST" }).handler(async () => {
+  await requireAdmin();
+  return warmCardPhotos();
 });
 
 export const adminTestAi = createServerFn({ method: "POST" }).handler(async () => {

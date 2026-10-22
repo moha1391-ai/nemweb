@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { adminGetSettings, adminTestAi, adminTestStock, adminUpdateSetting } from "@/functions/admin";
+import { adminGetSettings, adminTestAi, adminTestStock, adminWarmCardPhotos, adminUpdateSetting } from "@/functions/admin";
 import { getPublicConfig } from "@/functions/public";
 import { StockContext, StockPicker } from "@/components/stock-picker";
 import { TEMPLATES, type TemplateOverrides } from "@/lib/site";
@@ -130,7 +130,27 @@ function StockCheck() {
         </div>
         <Button size="sm" variant="outline" onClick={run} disabled={busy}>{busy ? "Tester…" : "Test fotobanken"}</Button>
       </div>
+      <CardPhotos />
     </Panel>
+  );
+}
+
+// The photos on the wizard's area and trade cards: fetched once, then kept.
+function CardPhotos() {
+  const [res, setRes] = useState<{ have: number; total: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setRes(await adminWarmCardPhotos().catch(() => null));
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border p-4 text-[14px]">
+      <p className="min-w-0 flex-1 text-muted-foreground">
+        {res ? `${res.have} af ${res.total} brancher og fag i opstartsguiden har billede.${res.have < res.total ? " Der hentes højst 20 i timen; tryk igen senere for flere." : ""}` : "Billeder til brancher og fag i opstartsguiden hentes, første gang nogen ser dem. Hent dem på forhånd her."}
+      </p>
+      <Button size="sm" variant="outline" onClick={run} disabled={busy}>{busy ? "Henter…" : "Hent branchebilleder"}</Button>
+    </div>
   );
 }
 

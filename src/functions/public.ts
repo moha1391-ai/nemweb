@@ -5,6 +5,8 @@ import { getAllSettings } from "@/server/settings";
 import { logConsent } from "@/server/consent";
 import { submitContact } from "@/server/contact";
 import { bookingOpen } from "@/server/booking";
+import { cardPhotos } from "@/server/card-photos";
+import { tradeById } from "@/lib/trades";
 import { requestInfo } from "@/server/request";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
@@ -45,13 +47,19 @@ export const searchStockPhotos = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     if (!stockEnabled()) return { ok: false as const, error: "Fotobanken er ikke slået til." };
     if (!allowStockCall()) return { ok: false as const, error: "Du har søgt mange gange. Prøv igen om lidt." };
-    const query = data.query || STOCK_QUERIES[data.industry ?? ""] || "small business";
+    // "industry" may also be a trade (src/lib/trades.ts), which has a more precise search.
+    const query = data.query || tradeById(data.industry)?.q || STOCK_QUERIES[data.industry ?? ""] || "small business";
     try {
       return { ok: true as const, query, photos: await searchStock(query, data.page ?? 1) };
     } catch (e) {
       return { ok: false as const, error: e instanceof Error ? e.message : "Fotobanken svarede ikke." };
     }
   });
+
+// Photos for the wizard's area and trade cards (kept once fetched; missing ones show an icon).
+export const getCardPhotos = createServerFn({ method: "POST" })
+  .validator(z.object({ keys: z.array(z.string().max(40)).max(40) }))
+  .handler(async ({ data }) => cardPhotos(data.keys));
 
 // Called when a customer picks a photo (Unsplash's "download" event for the photographer).
 export const trackStockDownload = createServerFn({ method: "POST" })

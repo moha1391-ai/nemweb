@@ -6,6 +6,7 @@ import {
   Phone, PiggyBank, Pizza, Plug, Receipt, Recycle, Ruler, Salad, Scale, Scissors, ShieldCheck, Shirt, ShoppingBag, ShowerHead, Siren,
   Smile, Snowflake, Soup, Sparkles, SprayCan, Sprout, Star, Stethoscope, Sun, Target, Thermometer, Trash2, TreePine, Truck, Users,
   Utensils, UtensilsCrossed, Video, Wifi, Wind, Wine, Wrench, Zap,
+  BedDouble, Glasses, Languages, PenTool, Tractor,
   type LucideIcon,
 } from "lucide-react";
 
@@ -15,6 +16,24 @@ import {
  * general ones. Unknown services fall back to the industry's own icon.
  */
 const RULES: [RegExp, LucideIcon][] = [
+  // Trades by name (the wizard's trade cards), before the general words below.
+  [/dyrlæge|hundefrisør|hundepasser|hundetræner|dyrehandel|hestepension/, PawPrint],
+  [/fodterapeut|zoneterapeut/, Footprints],
+  [/massør/, Hand],
+  [/kiropraktor|fysioterapeut/, Activity],
+  [/tatovør/, PenTool],
+  [/optiker/, Glasses],
+  [/tandlæge/, Smile],
+  [/revisor|bogholder/, Calculator],
+  [/ejendomsmægler/, House],
+  [/oversætter|sprogskole/, Languages],
+  [/køreskole|taxa|bilforhandler|autoværksted|dækcenter|autolakerer/, Car],
+  [/vognmand|kurér|flyttefirma/, Truck],
+  [/hotel|bed & breakfast|ferieudlejning/, BedDouble],
+  [/landbrug|maskinstation|gårdbutik/, Tractor],
+  [/webbureau|softwareudvikler|it-support|computerreparation|data & ai/, Laptop],
+  [/arkitekt/, Ruler],
+  [/grafisk designer|kunstner/, Palette],
   // Electrician
   [/elbil|lader|ladestander/, BatteryCharging],
   [/solcelle|solenergi/, Sun],
