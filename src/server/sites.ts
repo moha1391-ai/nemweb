@@ -99,6 +99,11 @@ async function currentPlan(userId: string) {
   return sub ? (await getSetting("pricing.plans")).find((p) => p.id === sub.planId) : undefined;
 }
 
+// A paying customer: one with a current plan.
+export async function hasPlan(userId: string): Promise<boolean> {
+  return !!(await currentPlan(userId));
+}
+
 // The editor modules the customer's plan includes; none without a plan.
 export async function customerModules(userId: string): Promise<ModuleId[]> {
   return planModules(await currentPlan(userId));

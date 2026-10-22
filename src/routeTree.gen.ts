@@ -54,7 +54,9 @@ import { Route as SiteSlugServiceRouteImport } from './routes/site.$slug_.$servi
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
 import { Route as AdminAppKunderIdRouteImport } from './routes/admin/_app/kunder/$id'
 import { Route as PortalAppSitesSiteIdRouteImport } from './routes/portal/_app/sites/$siteId'
+import { Route as PortalAppTestSiteIdRouteImport } from './routes/portal/_app/test.$siteId'
 import { Route as PortalAppVisSiteIdRouteImport } from './routes/portal/_app/vis.$siteId'
+import { Route as PortalAppTestSiteIdBookRouteImport } from './routes/portal/_app/test.$siteId_.book'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -279,9 +281,19 @@ const PortalAppSitesSiteIdRoute = PortalAppSitesSiteIdRouteImport.update({
   path: '/sites/$siteId',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppTestSiteIdRoute = PortalAppTestSiteIdRouteImport.update({
+  id: '/test/$siteId',
+  path: '/test/$siteId',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const PortalAppVisSiteIdRoute = PortalAppVisSiteIdRouteImport.update({
   id: '/vis/$siteId',
   path: '/vis/$siteId',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppTestSiteIdBookRoute = PortalAppTestSiteIdBookRouteImport.update({
+  id: '/test/$siteId_/book',
+  path: '/test/$siteId/book',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
 
@@ -328,8 +340,10 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalAppIndexRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/test/$siteId': typeof PortalAppTestSiteIdRoute
   '/portal/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/kunder/': typeof AdminAppKunderIndexRoute
+  '/portal/test/$siteId/book': typeof PortalAppTestSiteIdBookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -372,8 +386,10 @@ export interface FileRoutesByTo {
   '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/test/$siteId': typeof PortalAppTestSiteIdRoute
   '/portal/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/kunder': typeof AdminAppKunderIndexRoute
+  '/portal/test/$siteId/book': typeof PortalAppTestSiteIdBookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -421,8 +437,10 @@ export interface FileRoutesById {
   '/portal/_app/': typeof PortalAppIndexRoute
   '/admin/_app/kunder/$id': typeof AdminAppKunderIdRoute
   '/portal/_app/sites/$siteId': typeof PortalAppSitesSiteIdRoute
+  '/portal/_app/test/$siteId': typeof PortalAppTestSiteIdRoute
   '/portal/_app/vis/$siteId': typeof PortalAppVisSiteIdRoute
   '/admin/_app/kunder/': typeof AdminAppKunderIndexRoute
+  '/portal/_app/test/$siteId_/book': typeof PortalAppTestSiteIdBookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -469,8 +487,10 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/kunder/$id'
     | '/portal/sites/$siteId'
+    | '/portal/test/$siteId'
     | '/portal/vis/$siteId'
     | '/admin/kunder/'
+    | '/portal/test/$siteId/book'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -513,8 +533,10 @@ export interface FileRouteTypes {
     | '/site/$slug/$service'
     | '/admin/kunder/$id'
     | '/portal/sites/$siteId'
+    | '/portal/test/$siteId'
     | '/portal/vis/$siteId'
     | '/admin/kunder'
+    | '/portal/test/$siteId/book'
   id:
     | '__root__'
     | '/'
@@ -561,8 +583,10 @@ export interface FileRouteTypes {
     | '/portal/_app/'
     | '/admin/_app/kunder/$id'
     | '/portal/_app/sites/$siteId'
+    | '/portal/_app/test/$siteId'
     | '/portal/_app/vis/$siteId'
     | '/admin/_app/kunder/'
+    | '/portal/_app/test/$siteId_/book'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -900,11 +924,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppSitesSiteIdRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/test/$siteId': {
+      id: '/portal/_app/test/$siteId'
+      path: '/test/$siteId'
+      fullPath: '/portal/test/$siteId'
+      preLoaderRoute: typeof PortalAppTestSiteIdRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/portal/_app/vis/$siteId': {
       id: '/portal/_app/vis/$siteId'
       path: '/vis/$siteId'
       fullPath: '/portal/vis/$siteId'
       preLoaderRoute: typeof PortalAppVisSiteIdRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
+    '/portal/_app/test/$siteId_/book': {
+      id: '/portal/_app/test/$siteId_/book'
+      path: '/test/$siteId/book'
+      fullPath: '/portal/test/$siteId/book'
+      preLoaderRoute: typeof PortalAppTestSiteIdBookRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
   }
@@ -967,7 +1005,9 @@ interface PortalAppRouteRouteChildren {
   PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
   PortalAppSitesSiteIdRoute: typeof PortalAppSitesSiteIdRoute
+  PortalAppTestSiteIdRoute: typeof PortalAppTestSiteIdRoute
   PortalAppVisSiteIdRoute: typeof PortalAppVisSiteIdRoute
+  PortalAppTestSiteIdBookRoute: typeof PortalAppTestSiteIdBookRoute
 }
 
 const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
@@ -981,7 +1021,9 @@ const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
   PortalAppSitesSiteIdRoute: PortalAppSitesSiteIdRoute,
+  PortalAppTestSiteIdRoute: PortalAppTestSiteIdRoute,
   PortalAppVisSiteIdRoute: PortalAppVisSiteIdRoute,
+  PortalAppTestSiteIdBookRoute: PortalAppTestSiteIdBookRoute,
 }
 
 const PortalAppRouteRouteWithChildren = PortalAppRouteRoute._addFileChildren(

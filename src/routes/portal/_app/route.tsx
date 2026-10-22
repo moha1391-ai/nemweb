@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ComponentType } from "react";
-import { CalendarCheck, CreditCard, ExternalLink, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
+import { CalendarCheck, CreditCard, ExternalLink, FlaskConical, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 import { portalNavInfo } from "@/functions/portal";
@@ -25,13 +25,22 @@ function PortalLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
   // The editor uses the whole screen, so it gets no portal menu.
-  const inEditor = /^\/portal\/(sites|vis)\/[^/]+/.test(path);
+  const inEditor = /^\/portal\/(sites|vis|test)\/[^/]+/.test(path);
   const site = info.site;
   // Few, plain entries: what a customer comes to do.
   const main: Item[] = [
     { label: "Hjem", icon: Home, to: "/portal", exact: true },
     site ? { label: "Redigér side", icon: Pencil, href: `/portal/sites/${site.id}` } : { label: "Lav din side", icon: Pencil, to: "/opret" },
-    ...(site ? [{ label: "Se din side", icon: ExternalLink, href: site.status === "published" ? `/site/${site.slug}` : `/portal/vis/${site.id}`, external: true }] : []),
+    // Before publishing, a paying customer tests the working site; others see how it looks.
+    ...(site
+      ? [
+          site.status === "published"
+            ? { label: "Se din side", icon: ExternalLink, href: `/site/${site.slug}`, external: true }
+            : info.paying
+              ? { label: "Test din side", icon: FlaskConical, href: `/portal/test/${site.id}`, external: true }
+              : { label: "Se din side", icon: ExternalLink, href: `/portal/vis/${site.id}`, external: true },
+        ]
+      : []),
   ];
   const more: Item[] = [
     ...(info.bookings ? [{ label: "Bookinger", icon: CalendarCheck, to: "/portal/bookinger", badge: info.newBookings }] : []),

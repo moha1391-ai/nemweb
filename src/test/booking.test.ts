@@ -156,3 +156,49 @@ describe("booking", () => {
     expect((await getBookingConfig(siteId)).staff.map((s) => s.name)).toEqual(["Anna"]);
   });
 });
+
+describe("the owner's test version", () => {
+  it("books without taking times, before publishing, and is cleared when the site goes live", async () => {
+    const { owner, siteId, slug } = await setup();
+    const db = await getDb();
+    await db.update(schema.sites).set({ status: "draft" }).where(eq(schema.sites.id, siteId));
+    const { makeBooking: book, deleteTestData, testBookingSite } = await import("@/server/booking");
+    expect(await testBookingSite(owner.id, siteId)).not.toBeNull();
+    const test = { userId: owner.id, siteId };
+    const a = await book(visitor(slug, at("10:00"), ANNA), "203.0.113.5", NOW, test);
+    const b = await book(visitor(slug, at("10:00"), ANNA, "igen@eksempel.dk"), "203.0.113.5", NOW, test);
+    expect(a.ok && b.ok).toBe(true);
+    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.template, "booking_confirmed"));
+    expect(mails.every((m) => m.subject.startsWith("[Test]"))).toBe(true);
+    // Published, the time is free for real visitors.
+    await db.update(schema.sites).set({ status: "published" }).where(eq(schema.sites.id, siteId));
+    expect(await publicAvailability(slug, SVC, ANNA, DAY, NOW)).toContain(at("10:00"));
+    expect((await listOwnerBookings(owner.id, { from: new Date(NOW), to: new Date(NOW + 30 * 86400_000) })).every((x) => x.isTest)).toBe(true);
+    await deleteTestData(siteId);
+    expect(await listOwnerBookings(owner.id, { from: new Date(NOW), to: new Date(NOW + 30 * 86400_000) })).toEqual([]);
+  });
+
+  it("is only for paying owners, and only their own site", async () => {
+    const { siteId, slug } = await setup(null);
+    const db = await getDb();
+    const [owner] = await db.select().from(schema.users).where(eq(schema.users.email, "ejer@salon.dk"));
+    const { testBookingSite, makeBooking: book } = await import("@/server/booking");
+    expect(await testBookingSite(owner!.id, siteId)).toBeNull();
+    const [other] = await db.insert(schema.users).values({ email: "anden@eksempel.dk", passwordHash: "x", role: "customer" }).returning();
+    await db.insert(schema.subscriptions).values({ userId: other!.id, planId: "business", status: "active" });
+    expect(await testBookingSite(other!.id, siteId)).toBeNull();
+    expect((await book(visitor(slug, at("10:00")), null, NOW, { userId: other!.id, siteId })).ok).toBe(false);
+  });
+
+  it("takes test messages on an unpublished site from its owner", async () => {
+    const { owner, siteId } = await setup();
+    const db = await getDb();
+    await db.update(schema.sites).set({ status: "draft" }).where(eq(schema.sites.id, siteId));
+    const { submitContact } = await import("@/server/contact");
+    const msg = { siteId, name: "Mig", contact: "mig@eksempel.dk", message: "Virker formularen?", website: "", elapsedMs: 8000 };
+    expect(await submitContact(msg, "203.0.113.5")).toMatchObject({ ok: false });
+    expect(await submitContact(msg, "203.0.113.5", owner.id)).toEqual({ ok: true });
+    const [m] = await db.select().from(schema.contactMessages).where(eq(schema.contactMessages.siteId, siteId));
+    expect(m?.isTest).toBe(true);
+  });
+});

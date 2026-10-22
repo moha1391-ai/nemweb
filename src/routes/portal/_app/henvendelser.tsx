@@ -30,7 +30,7 @@ function Messages() {
           <article key={m.id} className={`rounded-2xl border bg-card p-5 ${m.read ? "border-border" : "border-accent ring-1 ring-accent"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 font-semibold">{m.name}{!m.read && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px]">Ny</span>}</div>
+                <div className="flex items-center gap-2 font-semibold">{m.name}{!m.read && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px]">Ny</span>}{m.isTest && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]" title="Sendt fra testversionen. Slettes, når siden udgives.">Test</span>}</div>
                 <div className="text-[13px] text-muted-foreground">{m.contact} · {when(m.createdAt)}{m.siteName && ` · ${m.siteName}`}</div>
               </div>
               <div className="flex gap-1">

@@ -13,6 +13,7 @@ import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
 import { diagnoseStock } from "@/server/stock";
 import { diagnoseAi } from "@/server/ai";
+import { deleteTestData } from "@/server/booking";
 
 const PAGE_SIZE = 25;
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -285,6 +286,8 @@ export const adminSetSiteStatus = createServerFn({ method: "POST" })
       .update(schema.sites)
       .set({ status: data.status, publishedAt: data.status === "published" ? new Date() : null, updatedAt: new Date() })
       .where(eq(schema.sites.id, data.id));
+    // Messages and bookings made while the owner tested the site go when it is published.
+    if (data.status === "published") await deleteTestData(data.id);
     await audit({ actorId: admin.id, actorRole: "superadmin", action: "site.status_changed", targetType: "site", targetId: data.id, metadata: { status: data.status }, ip: requestInfo().ip });
     return { ok: true };
   });

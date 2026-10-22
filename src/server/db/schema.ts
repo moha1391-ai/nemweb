@@ -142,6 +142,8 @@ export const contactMessages = pgTable(
     contact: text("contact").notNull(),
     message: text("message").notNull(),
     ipHash: text("ip_hash"),
+    // Sent from the owner's test version of the site; deleted when the site is published.
+    isTest: boolean("is_test").notNull().default(false),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -404,6 +406,8 @@ export const bookings = pgTable(
     reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
     // When the owner saw it in the portal (unseen ones are the portal's notification).
     seenAt: timestamp("seen_at", { withTimezone: true }),
+    // Made in the owner's test version: never blocks a time, deleted when the site is published.
+    isTest: boolean("is_test").notNull().default(false),
     ipHash: text("ip_hash"),
     createdAt: createdAt(),
   },
@@ -411,7 +415,7 @@ export const bookings = pgTable(
     index("bookings_site_idx").on(t.siteId, t.startsAt),
     index("bookings_staff_idx").on(t.staffId, t.startsAt),
     // A second guard against double booking: one confirmed booking per person and start time.
-    uniqueIndex("bookings_staff_start_uq").on(t.staffId, t.startsAt).where(sql`status = 'confirmed'`),
+    uniqueIndex("bookings_staff_start_uq").on(t.staffId, t.startsAt).where(sql`status = 'confirmed' and not is_test`),
     uniqueIndex("bookings_cancel_token_uq").on(t.cancelTokenHash),
   ],
 );

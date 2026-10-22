@@ -7,7 +7,7 @@ import { newToken, sha256 } from "./auth/crypto";
 import { anonymizeIp } from "./consent";
 import { layout, portalUrl, publicBaseUrl, sendEmail } from "./email";
 import { withLock } from "./lock";
-import { customerModules, rowToSite } from "./sites";
+import { customerModules, getOwnedSite, hasPlan, rowToSite } from "./sites";
 import { DEFAULT_HOURS, isEmail, isPhone, type OpeningHours } from "@/lib/site";
 import { addDays, freeStarts, formatDuration, formatPrice, formatWhen, localDay, localToUtc, type Busy } from "@/lib/booking-time";
 
@@ -110,14 +110,27 @@ export async function saveBookingConfig(siteId: string, c: BookingConfig): Promi
 
 type SiteRow = typeof schema.sites.$inferSelect;
 
-// A published site whose owner's plan has booking, with booking switched on.
-async function bookableSite(slug: string): Promise<{ row: SiteRow; config: BookingConfig } | null> {
-  const db = await getDb();
-  const [row] = await db.select().from(schema.sites).where(and(eq(schema.sites.slug, slug), eq(schema.sites.status, "published")));
+type Found = { row: SiteRow; config: BookingConfig; test: boolean };
+
+// A site whose owner's plan has booking, with booking switched on and something to book.
+async function bookingFor(row: SiteRow | undefined | null, test: boolean): Promise<Found | null> {
   if (!row?.userId) return null;
   if (!(await customerModules(row.userId)).includes("booking")) return null;
   const config = await getBookingConfig(row.id);
-  return config.enabled && config.services.length && config.staff.length ? { row, config } : null;
+  return config.enabled && config.services.length && config.staff.length ? { row, config, test } : null;
+}
+
+// For visitors: published sites only.
+async function bookableSite(slug: string): Promise<Found | null> {
+  const db = await getDb();
+  const [row] = await db.select().from(schema.sites).where(and(eq(schema.sites.slug, slug), eq(schema.sites.status, "published")));
+  return bookingFor(row, false);
+}
+
+// The owner's test version: their own site, published or not, if they are a paying customer.
+export async function testBookingSite(userId: string, siteId: string): Promise<Found | null> {
+  if (!(await hasPlan(userId))) return null;
+  return bookingFor(await getOwnedSite(userId, siteId), true);
 }
 
 // Whether visitors to this published site can book (the site's buttons then go to the booking page).
@@ -132,7 +145,10 @@ export async function bookingEnabledFor(siteId: string, userId: string | null): 
 }
 
 export async function publicBookingInfo(slug: string) {
-  const found = await bookableSite(slug);
+  return bookingInfo(await bookableSite(slug));
+}
+
+export async function bookingInfo(found: Found | null) {
   if (!found) return null;
   const { row, config } = found;
   const site = rowToSite(row);
@@ -156,7 +172,8 @@ async function busyFor(staffIds: string[], day: string): Promise<Map<string, Bus
     db
       .select({ staffId: schema.bookings.staffId, start: schema.bookings.startsAt, end: schema.bookings.endsAt })
       .from(schema.bookings)
-      .where(and(inArray(schema.bookings.staffId, staffIds), eq(schema.bookings.status, "confirmed"), lt(schema.bookings.startsAt, to), gt(schema.bookings.endsAt, from))),
+      // Test bookings never take a time, neither for visitors nor in the test itself.
+      .where(and(inArray(schema.bookings.staffId, staffIds), eq(schema.bookings.status, "confirmed"), eq(schema.bookings.isTest, false), lt(schema.bookings.startsAt, to), gt(schema.bookings.endsAt, from))),
     db
       .select({ staffId: schema.bookingTimeOff.staffId, start: schema.bookingTimeOff.startsAt, end: schema.bookingTimeOff.endsAt })
       .from(schema.bookingTimeOff)
@@ -186,7 +203,10 @@ async function freeTimes(row: SiteRow, config: BookingConfig, serviceId: string,
 }
 
 export async function publicAvailability(slug: string, serviceId: string, staffId: string | null, day: string, now = Date.now()) {
-  const found = await bookableSite(slug);
+  return availability(await bookableSite(slug), serviceId, staffId, day, now);
+}
+
+export async function availability(found: Found | null, serviceId: string, staffId: string | null, day: string, now = Date.now()) {
   if (!found) return null;
   return (await freeTimes(found.row, found.config, serviceId, staffId, day, now)).map((t) => t.start);
 }
@@ -209,13 +229,14 @@ export type BookResult =
   | { ok: true; booking: { id: string; start: number; end: number; service: string; staff: string; price: string; site: string; address: string | null; cancelUntil: number }; cancelToken: string }
   | { ok: false; error: string; taken?: boolean };
 
-export async function makeBooking(input: BookingInput, ip: string | null, now = Date.now()): Promise<BookResult> {
+// `test`: made in the owner's test version (see testBookingSite) instead of on the published site.
+export async function makeBooking(input: BookingInput, ip: string | null, now = Date.now(), test?: { userId: string; siteId: string }): Promise<BookResult> {
   if (input.website) return { ok: false, error: "Bookingen kunne ikke gennemføres." };
   if (!input.name.trim()) return { ok: false, error: "Skriv dit navn." };
   if (!isEmail(input.email)) return { ok: false, error: "Skriv en gyldig e-mail, så vi kan sende dig en bekræftelse." };
   if (input.phone.trim() && !isPhone(input.phone)) return { ok: false, error: "Telefonnummeret skal have mindst 8 cifre." };
-  const found = await bookableSite(input.slug);
-  if (!found) return { ok: false, error: "Der kan ikke bookes online hos denne virksomhed lige nu." };
+  const found = test ? await testBookingSite(test.userId, test.siteId) : await bookableSite(input.slug);
+  if (!found) return { ok: false, error: test ? "Slå online booking til i editoren for at teste den." : "Der kan ikke bookes online hos denne virksomhed lige nu." };
   const { row, config } = found;
   const db = await getDb();
   const ipHash = ip ? await sha256(`booking|${anonymizeIp(ip)}`) : null;
@@ -237,7 +258,7 @@ export async function makeBooking(input: BookingInput, ip: string | null, now = 
       const counts = await db
         .select({ staffId: schema.bookings.staffId, n: count() })
         .from(schema.bookings)
-        .where(and(inArray(schema.bookings.staffId, free.staffIds), eq(schema.bookings.status, "confirmed"), gte(schema.bookings.startsAt, localToUtc(day, 0)), lt(schema.bookings.startsAt, localToUtc(addDays(day, 1), 0))))
+        .where(and(inArray(schema.bookings.staffId, free.staffIds), eq(schema.bookings.status, "confirmed"), eq(schema.bookings.isTest, false), gte(schema.bookings.startsAt, localToUtc(day, 0)), lt(schema.bookings.startsAt, localToUtc(addDays(day, 1), 0))))
         .groupBy(schema.bookings.staffId);
       staffId = [...free.staffIds].sort((a, b) => (counts.find((c) => c.staffId === a)?.n ?? 0) - (counts.find((c) => c.staffId === b)?.n ?? 0))[0]!;
     }
@@ -259,6 +280,7 @@ export async function makeBooking(input: BookingInput, ip: string | null, now = 
         customerPhone: input.phone.trim().slice(0, 30) || null,
         note: input.note.trim().slice(0, 1000) || null,
         cancelTokenHash: await sha256(token),
+        isTest: found.test,
         ipHash,
       })
       .returning();
@@ -308,7 +330,7 @@ async function mailBooked(row: SiteRow, b: BookingRow, token: string, cancelHour
   const cancel = cancelHours ? `Kan du ikke komme? Afbestil senest ${cancelHours} timer før via linket.` : "Kan du ikke komme? Afbestil via linket.";
   await sendEmail({
     to: b.customerEmail,
-    subject: `Din tid hos ${name} er booket`,
+    subject: `${b.isTest ? "[Test] " : ""}Din tid hos ${name} er booket`,
     template: "booking_confirmed",
     text: [`Hej ${b.customerName}`, `Din tid hos ${name} er booket:`, ...lines(b, withStaff), ...where, `${cancel} ${cancelUrl(row.slug, token)}`].join("\n\n"),
     html: layout(`Din tid hos ${name} er booket`, [`Hej ${b.customerName}`, ...lines(b, withStaff), ...where, cancel], { label: "Se eller afbestil", url: cancelUrl(row.slug, token) }),
@@ -318,7 +340,7 @@ async function mailBooked(row: SiteRow, b: BookingRow, token: string, cancelHour
     const who = [b.customerName, b.customerEmail, b.customerPhone].filter(Boolean).join(" · ");
     await sendEmail({
       to: owner,
-      subject: `Ny booking: ${b.serviceName} ${formatWhen(b.startsAt)}`,
+      subject: `${b.isTest ? "[Test] " : ""}Ny booking: ${b.serviceName} ${formatWhen(b.startsAt)}`,
       template: "booking_new",
       text: [...lines(b, true), `Kunde: ${who}`, ...(b.note ? [`Besked: ${b.note}`] : []), `Se alle bookinger: ${portalUrl("/bookinger")}`].join("\n\n"),
       html: layout("Ny booking", [...lines(b, true), `Kunde: ${who}`, ...(b.note ? [`Besked: ${b.note}`] : [])], { label: "Se bookinger", url: portalUrl("/bookinger") }),
@@ -434,6 +456,7 @@ export async function listOwnerBookings(userId: string, opts: { from: Date; to: 
     note: b.note,
     status: b.status,
     cancelledBy: b.cancelledBy,
+    isTest: b.isTest,
     isNew: !b.seenAt,
   }));
 }
@@ -488,4 +511,13 @@ export async function sendReminders(now = Date.now()): Promise<number> {
     });
   }
   return due.length;
+}
+
+/* ---------- The test version ---------- */
+
+// When a site is published, what was made while testing it goes.
+export async function deleteTestData(siteId: string) {
+  const db = await getDb();
+  await db.delete(schema.bookings).where(and(eq(schema.bookings.siteId, siteId), eq(schema.bookings.isTest, true)));
+  await db.delete(schema.contactMessages).where(and(eq(schema.contactMessages.siteId, siteId), eq(schema.contactMessages.isTest, true)));
 }

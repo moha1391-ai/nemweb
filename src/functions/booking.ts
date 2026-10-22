@@ -3,9 +3,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { audit } from "@/server/audit";
 import { HttpError, requestInfo, requireCustomer } from "@/server/request";
-import { customerModules, getOwnedSite } from "@/server/sites";
+import { customerModules, getOwnedSite, hasPlan, rowToSite } from "@/server/sites";
+import { submitContact } from "@/server/contact";
+import { listSiteReviews } from "@/server/reviews";
 import {
+  availability,
   bookingByToken,
+  bookingInfo,
+  testBookingSite,
   bookingConfigSchema,
   cancelAsOwner,
   cancelByToken,
@@ -109,4 +114,76 @@ export const portalCancelBooking = createServerFn({ method: "POST" })
     if (!(await cancelAsOwner(session.user.id, data.id, data.reason.trim()))) throw new HttpError(404, "Bookingen findes ikke.");
     await audit({ actorId: session.user.id, actorRole: "customer", action: "booking.cancelled", targetType: "booking", targetId: data.id, ip: requestInfo().ip });
     return { ok: true };
+  });
+
+/* ---------- The owner's test version (paying customers) ---------- */
+
+const siteId = z.string().min(4).max(64);
+
+// The whole site, working, for its owner only: null when it is not theirs, or they have no plan.
+export const portalTestSite = createServerFn({ method: "GET" })
+  .validator(z.object({ siteId }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const row = await getOwnedSite(user.id, data.siteId);
+    if (!row) return { state: "missing" as const };
+    if (!(await hasPlan(user.id))) return { state: "no-plan" as const, siteId: row.id, name: rowToSite(row).business.name };
+    const [reviews, booking] = await Promise.all([listSiteReviews(row.id, { includeHidden: false }), testBookingSite(user.id, row.id)]);
+    const site = rowToSite(row);
+    return {
+      state: "ok" as const,
+      site: { ...site, business: { ...site.business, onlineBooking: !!booking } },
+      reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r),
+    };
+  });
+
+export const portalTestContact = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      siteId,
+      name: z.string().trim().min(1, "Skriv dit navn.").max(120),
+      contact: z.string().trim().min(5, "Skriv din telefon eller e-mail, så vi kan svare.").max(200),
+      message: z.string().trim().min(2, "Skriv en besked.").max(5000),
+      website: z.string().max(200),
+      elapsedMs: z.number().int().min(0),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    return submitContact(data, requestInfo().ip, user.id);
+  });
+
+export const portalTestBookingPage = createServerFn({ method: "GET" })
+  .validator(z.object({ siteId }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    return bookingInfo(await testBookingSite(user.id, data.siteId));
+  });
+
+export const portalTestBookingTimes = createServerFn({ method: "GET" })
+  .validator(z.object({ siteId, serviceId: id, staffId: id.nullable(), day }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    return availability(await testBookingSite(user.id, data.siteId), data.serviceId, data.staffId, data.day);
+  });
+
+export const portalTestBook = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      siteId,
+      slug,
+      serviceId: id,
+      staffId: id.nullable(),
+      start: z.number().int(),
+      name: z.string().max(120),
+      email: z.string().max(200),
+      phone: z.string().max(30),
+      note: z.string().max(1000),
+      website: z.string().max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const { siteId: site, ...input } = data;
+    return makeBooking(input, requestInfo().ip, Date.now(), { userId: user.id, siteId: site });
   });

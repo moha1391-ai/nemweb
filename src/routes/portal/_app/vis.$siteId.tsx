@@ -22,7 +22,10 @@ function Preview() {
     <>
       <div className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-2 bg-foreground px-4 py-2 text-[13px] text-background">
         <span>Forhåndsvisning af {site.business.name}. Siden er ikke udgivet endnu.</span>
-        <Link to="/portal/sites/$siteId" params={{ siteId: site.id }} className="rounded-full bg-background px-3 py-1 font-semibold text-foreground">Redigér side</Link>
+        <span className="flex gap-2">
+          <Link to="/portal/test/$siteId" params={{ siteId: site.id }} className="rounded-full border border-background/40 px-3 py-1 font-semibold">Test formular og booking</Link>
+          <Link to="/portal/sites/$siteId" params={{ siteId: site.id }} className="rounded-full bg-background px-3 py-1 font-semibold text-foreground">Redigér side</Link>
+        </span>
       </div>
       <SiteRenderer site={site} reviews={reviews} page={page ?? undefined} onOpenPage={(p) => { setPage(p); window.scrollTo({ top: 0 }); }} />
     </>

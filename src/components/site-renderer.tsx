@@ -30,6 +30,7 @@ interface Ctx {
   editText?: ((id: string, patch: Partial<Section>) => void) | undefined;
   // Where a service's own page is: a link on the live site, or the editor opening it.
   serviceLink?: ((title: string) => { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined }) | undefined;
+  bookingHref?: string | undefined;
 }
 
 export type ContactHandler = (m: { name: string; contact: string; message: string; website: string; elapsedMs: number }) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -61,6 +62,7 @@ export function SiteRenderer({
   basePath,
   onOpenPage,
   onEditText,
+  bookingHref,
 }: {
   // A service's own page (its slug) instead of the front page.
   page?: string | undefined;
@@ -70,6 +72,8 @@ export function SiteRenderer({
   onOpenPage?: ((slug: string | null) => void) | undefined;
   // Editor: headings and texts can be edited right on the page.
   onEditText?: ((id: string, patch: Partial<Section>) => void) | undefined;
+  // Where the booking buttons go when online booking is on (the owner's test version has its own).
+  bookingHref?: string | undefined;
   // Editor only: buttons shown on the selected section (move, copy, delete).
   sectionTools?: ((s: Section, index: number) => ReactNode) | undefined;
   // Public site only: sends the contact form. Without it the form is a preview.
@@ -95,6 +99,7 @@ export function SiteRenderer({
     compact: !!compact,
     editing: !!onSelect,
     onContact,
+    bookingHref,
     // A service page is made when shown, so its texts are edited in the panel, not here.
     editText: service ? undefined : onEditText,
     serviceLink: basePath
@@ -314,7 +319,7 @@ function ReviewCarousel({ s, ctx, summary }: { s: Section; ctx: Ctx; summary: Re
 function actions(ctx: Ctx) {
   if (ctx.editing) return { main: undefined, phone: undefined };
   const b = ctx.site.business;
-  const booking = b.onlineBooking ? `/book/${ctx.site.seo.slug}` : safeUrl(b.bookingUrl);
+  const booking = b.onlineBooking ? (ctx.bookingHref ?? `/book/${ctx.site.seo.slug}`) : safeUrl(b.bookingUrl);
   const hasContact = ctx.site.sections.some((s) => s.type === "contact");
   const phone = b.phone ? `tel:${b.phone.replace(/[^\d+]/g, "")}` : undefined;
   return { main: booking ?? (hasContact ? "#s-contact" : phone), phone };

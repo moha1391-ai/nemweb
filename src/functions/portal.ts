@@ -15,7 +15,7 @@ import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/se
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
 import { unseenBookings } from "@/server/booking";
-import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug, customerModules } from "@/server/sites";
+import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug, customerModules, hasPlan } from "@/server/sites";
 import { INDUSTRIES, slugify, type Site } from "@/lib/site";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -31,9 +31,10 @@ const actor = (s: Awaited<ReturnType<typeof requireCustomer>>) =>
 export const portalNavInfo = createServerFn({ method: "GET" }).handler(async () => {
   const { user } = await requireCustomer();
   const [site] = await listOwnedSites(user.id);
-  const [unread, newBookings, modules] = await Promise.all([unreadCount(user.id).catch(() => 0), unseenBookings(user.id).catch(() => 0), customerModules(user.id)]);
+  const [unread, newBookings, modules, paying] = await Promise.all([unreadCount(user.id).catch(() => 0), unseenBookings(user.id).catch(() => 0), customerModules(user.id), hasPlan(user.id)]);
   return {
     unread,
+    paying,
     // Bookinger shows when the plan has booking (or old bookings are still there to see).
     bookings: modules.includes("booking") || newBookings > 0,
     newBookings,

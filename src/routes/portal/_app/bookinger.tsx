@@ -101,6 +101,7 @@ function BookingCard({ b }: { b: Booking }) {
           <div className="flex flex-wrap items-center gap-2 font-semibold">
             {b.service}
             {b.isNew && !cancelled && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px]">Ny</span>}
+            {b.isTest && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]" title="Lavet i testversionen. Slettes, når siden udgives.">Test</span>}
             {cancelled && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">Aflyst {b.cancelledBy === "kunde" ? "af kunden" : "af jer"}</span>}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-muted-foreground">

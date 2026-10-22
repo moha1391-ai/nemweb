@@ -3,7 +3,7 @@
 // tasks (Design, Farver, Logo og firma …) each opens one panel on the right, or a sheet from
 // the bottom on phones. Used for browser drafts (/editor) and for saved sites in the portal.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Building2, CalendarCheck, Check, ChevronDown, CircleCheck, CircleHelp, Copy, ExternalLink, FileText, House, Blocks, Images, Inbox, LayoutList, Lock, Megaphone, LayoutTemplate, Loader2, Menu as MenuIcon, Monitor, Palette, Plus, Redo2, Search, Smartphone, Sparkles, Tablet, Trash2, Undo2, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Building2, CalendarCheck, Check, ChevronDown, CircleCheck, CircleHelp, Copy, ExternalLink, FileText, FlaskConical, House, Blocks, Images, Inbox, LayoutList, Lock, Megaphone, LayoutTemplate, Loader2, Menu as MenuIcon, Monitor, Palette, Plus, Redo2, Search, Smartphone, Sparkles, Tablet, Trash2, Undo2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { SiteRenderer } from "@/components/site-renderer";
 import { type UploadImage } from "@/components/image-picker";
@@ -426,6 +426,12 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button variant="ghost" size="sm" onClick={undo} disabled={!past.length} title="Fortryd (Ctrl+Z)"><Undo2 className="h-4 w-4" /><span className="hidden xl:inline">Fortryd</span></Button>
           <Button variant="ghost" size="icon" onClick={redo} disabled={!future.length} aria-label="Gentag" title="Gentag" className="hidden sm:inline-flex"><Redo2 className="h-4 w-4" /></Button>
+          {mode === "portal" && !live && (
+            // The working site (form, booking) before it is published; asks for a plan if there is none.
+            <a href={areaHref("portal", `/test/${site.id}`)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[14px] font-semibold hover:border-foreground/30 md:flex" title="Prøv siden, som den virker for dine kunder">
+              <FlaskConical className="h-4 w-4" /> Test siden
+            </a>
+          )}
           {live ? (
             <a href={`/site/${site.seo.slug}`} target="_blank" rel="noreferrer" onClick={(e) => { if (mode !== "portal") e.preventDefault(); }} className="ml-1 flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-4 pr-1 text-[14px] font-semibold">
               <span className="h-2 w-2 rounded-full bg-primary" /> Live <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground"><ExternalLink className="h-4 w-4" /></span>
