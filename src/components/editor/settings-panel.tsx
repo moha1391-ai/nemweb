@@ -5,23 +5,10 @@ import { Switch } from "@/components/ui/switch";
 import { HoursEditor } from "@/components/hours-editor";
 import { ImagePicker, type UploadImage } from "@/components/image-picker";
 import { DEFAULT_HOURS, isEmail, isPhone, safeUrl, type Site } from "@/lib/site";
-import { Field } from "./content-panel";
+import { CharCount as Count, Field, Group } from "./fields";
 
 type Update = (fn: (s: Site) => Site) => void;
 
-function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const Count = ({ n, max }: { n: number; max: number }) => <div className={`text-right text-xs ${n > max ? "text-destructive" : "text-muted-foreground"}`}>{n}/{max}</div>;
 
 export type CheckSlug = (slug: string) => Promise<{ wanted: string; got: string; free: boolean }>;
 

@@ -3,12 +3,12 @@ import { BadgeCheck, CircleHelp, LifeBuoy, ArrowDown, ArrowLeft, ArrowUp, Chevro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { GalleryPicker, ImagePicker, type UploadImage } from "@/components/image-picker";
-import { safeUrl, serviceSlug, type Review, type Section, type SectionType, type Site } from "@/lib/site";
+import { safeUrl, serviceSlug, type Review, type Section, type SectionItem, type SectionType, type Site } from "@/lib/site";
 import { HERO_LABELS, REVIEWS_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
 import { HERO_THUMBS, REVIEWS_THUMBS, SERVICES_THUMBS, ThumbPicker } from "./layout-thumbs";
+import { Field, IconBtn, ItemList } from "./fields";
 
 type Update = (fn: (s: Site) => Site) => void;
 
@@ -167,29 +167,32 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
         </div>
       ) : items && (
         <Field label={isReviews ? "Anmeldelser" : section.type === "pricing" ? "Priser" : section.type === "faq" ? "Spørgsmål" : "Punkter"}>
-          <div className="space-y-2">
-            {items.map((it, i) => (
-              <div key={i} className="relative space-y-2 rounded-xl border border-border p-3">
-                <button type="button" aria-label="Fjern" onClick={() => patch({ items: items.filter((_, j) => j !== i) })} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                <Input value={it.title} placeholder={isReviews ? "Navn" : section.type === "faq" ? "Spørgsmål" : "Titel"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className="pr-8" />
-                <Textarea rows={2} value={it.text} placeholder={isReviews ? "Hvad skrev kunden?" : section.type === "faq" ? "Svar" : "Beskrivelse"} onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
-                {itemImages && <ImagePicker value={it.image ?? ""} photo onChange={(image) => patch({ items: items.map((x, j) => (j === i ? { ...x, image } : x)) })} upload={upload} />}
+          <ItemList<SectionItem>
+            items={items}
+            onChange={(next) => patch({ items: next })}
+            fresh={() => (isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" })}
+            addLabel={isReviews ? "Tilføj anmeldelse" : section.type === "faq" ? "Tilføj spørgsmål" : "Tilføj punkt"}
+            summary={(it) => ({ title: it.title, text: it.text, image: itemImages ? it.image : undefined })}
+            render={(it, up) => (
+              <>
+                <Field label={isReviews ? "Navn" : section.type === "faq" ? "Spørgsmål" : "Titel"}><Input value={it.title} onChange={(e) => up({ title: e.target.value })} /></Field>
+                <Field label={isReviews ? "Hvad skrev kunden?" : section.type === "faq" ? "Svar" : "Beskrivelse"}><Textarea rows={3} value={it.text} onChange={(e) => up({ text: e.target.value })} /></Field>
+                {itemImages && <ImagePicker value={it.image ?? ""} photo onChange={(image) => up({ image })} upload={upload} />}
                 {section.type === "services" && (
                   // Each service has its own page; its texts are edited here.
                   <details className="rounded-lg bg-secondary/60 px-3 py-2 text-sm">
                     <summary className="cursor-pointer font-semibold">Underside</summary>
                     <div className="mt-2 space-y-2">
-                      <Textarea rows={2} value={it.intro ?? ""} placeholder="Indledning øverst på undersiden" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, intro: e.target.value } : x)) })} />
-                      <Textarea rows={3} value={(it.points ?? []).join("\n")} placeholder="Det får du (én pr. linje)" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, points: e.target.value.split("\n") } : x)) })} />
-                      <Textarea rows={4} value={it.details ?? ""} placeholder="Mere om ydelsen" onChange={(e) => patch({ items: items.map((x, j) => (j === i ? { ...x, details: e.target.value } : x)) })} />
+                      <Textarea rows={2} value={it.intro ?? ""} placeholder="Indledning øverst på undersiden" onChange={(e) => up({ intro: e.target.value })} />
+                      <Textarea rows={3} value={(it.points ?? []).join("\n")} placeholder="Det får du (én pr. linje)" onChange={(e) => up({ points: e.target.value.split("\n") })} />
+                      <Textarea rows={4} value={it.details ?? ""} placeholder="Mere om ydelsen" onChange={(e) => up({ details: e.target.value })} />
                       {onOpenPage && <Button size="sm" variant="outline" onClick={() => onOpenPage(serviceSlug(it.title))}>Vis undersiden</Button>}
                     </div>
                   </details>
                 )}
-              </div>
-            ))}
-            <Button size="sm" variant="outline" onClick={() => patch({ items: [...items, isReviews ? { title: "", text: "" } : { title: "Nyt punkt", text: "Beskrivelse" }] })}><Plus className="h-3.5 w-3.5" /> {isReviews ? "Tilføj anmeldelse" : "Tilføj punkt"}</Button>
-          </div>
+              </>
+            )}
+          />
         </Field>
       )}
 
@@ -219,14 +222,4 @@ export function SectionEditor({ site, section, update, patch, upload, reviews, r
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
-}
-
-export function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-30">
-      {children}
-    </button>
-  );
-}
+export { Field, IconBtn } from "./fields";

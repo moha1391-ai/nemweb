@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AuthCard, FormError, FormNotice } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { customerLogin, getCustomerMe, resendVerificationFn } from "@/functions/auth";
 
@@ -63,7 +64,7 @@ function PortalLogin() {
             <Label htmlFor="password">Kodeord</Label>
             <Link to="/portal/glemt-kodeord" className="text-[13px] text-primary hover:underline">Glemt kodeord?</Link>
           </div>
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         {error && (
           <FormError>

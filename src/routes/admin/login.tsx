@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AuthCard, FormError } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { adminLogin, getAdminMe } from "@/functions/auth";
 
@@ -47,7 +48,7 @@ function AdminLogin() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Kodeord</Label>
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         {needsTotp && (
           <div className="space-y-1.5">

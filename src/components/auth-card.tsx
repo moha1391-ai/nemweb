@@ -13,7 +13,8 @@ export function AuthCard({ title, subtitle, children, footer, dark }: { title: s
         <div className="rounded-[24px] border border-border bg-card p-7 text-card-foreground shadow-float">
           <h1 className="font-display text-2xl">{title}</h1>
           {subtitle && <p className="mt-1.5 text-[15px] text-muted-foreground">{subtitle}</p>}
-          <div className="mt-6">{children}</div>
+          {/* Roomier fields and button than in the panels, as on the front page and in the guide. */}
+          <div className="mt-6 [&_button[type=submit]]:h-11 [&_input]:h-11">{children}</div>
         </div>
         {footer && <div className={`mt-6 text-center text-[14px] ${dark ? "text-ink-foreground/70" : "text-muted-foreground"}`}>{footer}</div>}
       </div>

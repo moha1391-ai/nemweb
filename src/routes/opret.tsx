@@ -548,7 +548,7 @@ function FeaturesStep({ d, setD, visit }: { d: WizardData; setD: SetD; visit: bo
   const restaurant = d.business.industry === "restaurant";
   const ctas: { id: NonNullable<WizardData["cta"]>; label: string; text: string; icon: LucideIcon }[] = [
     { id: "contact", label: "Kontakte jer", text: "Ringe eller skrive via formularen", icon: Phone },
-    { id: "booking", label: restaurant ? "Booke et bord" : "Booke en tid", text: "Knap til jeres bookingsystem", icon: CalendarCheck },
+    { id: "booking", label: restaurant ? "Booke et bord" : "Booke en tid", text: restaurant ? "Gæsterne booker bord online" : "Kunderne booker tid online", icon: CalendarCheck },
     { id: "quote", label: "Få et tilbud", text: "Beskrive opgaven og få pris", icon: FileText },
   ];
   const pages = d.pages;
@@ -570,11 +570,17 @@ function FeaturesStep({ d, setD, visit }: { d: WizardData; setD: SetD; visit: bo
           })}
         </div>
         {d.cta === "booking" && (
-          <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-            <Field label="Link til jeres bookingsystem (valgfrit)">
-              <Input value={d.business.bookingUrl ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, bookingUrl: e.target.value } }))} placeholder="https://… fx fra Planway, Fresha eller DinnerBooking" inputMode="url" />
-            </Field>
-            <p className="mt-1.5 text-xs text-muted-foreground">Uden link fører knappen til kontaktformularen. I kan tilføje det senere.</p>
+          <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-sm">
+            <p>Med NemWebs egen booking (fra Pro) booker kunderne direkte på siden. Ydelser, tider og medarbejdere sætter I op i editoren, og bookingerne kommer på mail og i kundeportalen. Indtil da fører knappen til kontaktformularen.</p>
+            <details className="mt-3">
+              <summary className="cursor-pointer font-semibold">Bruger I allerede et andet bookingsystem?</summary>
+              <div className="mt-3">
+                <Field label="Link til jeres bookingsystem">
+                  <Input value={d.business.bookingUrl ?? ""} onChange={(e) => setD((p) => ({ ...p, business: { ...p.business, bookingUrl: e.target.value } }))} placeholder="https://… fx fra Planway, Fresha eller DinnerBooking" inputMode="url" />
+                </Field>
+                <p className="mt-1.5 text-xs text-muted-foreground">Så fører knapperne dertil i stedet. I kan også ændre det senere.</p>
+              </div>
+            </details>
           </div>
         )}
       </div>

@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ImagePicker, type UploadImage } from "@/components/image-picker";
 import { iconFor } from "@/lib/design/icons";
 import type { Section, SectionItem, Site } from "@/lib/site";
-import { Field } from "./content-panel";
+import { Field, ItemList } from "./fields";
 
 /*
  * Ydelser: every service is its own page. The panel lists them (with "Tilføj ydelse"); a
@@ -118,17 +118,20 @@ function ServiceEditor({ site, item, index, count, upload, setItems, onBack, onM
         <Field label="Det får du (ét punkt pr. linje)"><Textarea rows={4} value={(item.points ?? []).join("\n")} placeholder={"Fx Gratis første samtale\nFast pris"} onChange={(e) => set({ points: e.target.value.split("\n") })} /></Field>
         <Field label="Mere om ydelsen"><Textarea rows={5} value={item.details ?? ""} onChange={(e) => set({ details: e.target.value })} /></Field>
         <Field label="Spørgsmål og svar">
-          <div className="space-y-2">
-            {faq.map((q, i) => (
-              <div key={i} className="relative space-y-2 rounded-xl border border-border p-3">
-                <button type="button" aria-label="Fjern spørgsmålet" onClick={() => setFaq(faq.filter((_, j) => j !== i))} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                <Input value={q.title} placeholder="Spørgsmål" className="pr-8" onChange={(e) => setFaq(faq.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                <Textarea rows={2} value={q.text} placeholder="Svar" onChange={(e) => setFaq(faq.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-              </div>
-            ))}
-            {!faq.length && <p className="text-[13px] text-muted-foreground">Uden egne spørgsmål viser siden dem fra forsiden.</p>}
-            <Button size="sm" variant="outline" onClick={() => setFaq([...faq, { title: "", text: "" }])}><Plus className="h-3.5 w-3.5" /> Tilføj spørgsmål</Button>
-          </div>
+          <ItemList
+            items={faq}
+            onChange={setFaq}
+            fresh={() => ({ title: "", text: "" })}
+            addLabel="Tilføj spørgsmål"
+            empty="Uden egne spørgsmål viser siden dem fra forsiden."
+            summary={(q) => ({ title: q.title, text: q.text })}
+            render={(q, up) => (
+              <>
+                <Field label="Spørgsmål"><Input value={q.title} onChange={(e) => up({ title: e.target.value })} /></Field>
+                <Field label="Svar"><Textarea rows={3} value={q.text} onChange={(e) => up({ text: e.target.value })} /></Field>
+              </>
+            )}
+          />
         </Field>
       </div>
 

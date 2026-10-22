@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AuthCard, FormError, FormNotice } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { customerSignup } from "@/functions/auth";
 
@@ -54,7 +55,7 @@ function Signup() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Kodeord</Label>
-            <Input id="password" type="password" autoComplete="new-password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <PasswordInput id="password" autoComplete="new-password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} required />
             <p className="text-[13px] text-muted-foreground">Mindst 10 tegn.</p>
           </div>
           {error && <FormError>{error}</FormError>}

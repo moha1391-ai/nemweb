@@ -2,11 +2,12 @@
 // The defaults are the page as written; admin's version is stored in the content.home setting.
 import { z } from "zod";
 
-export const HOME_SECTIONS = ["examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const;
+export const HOME_SECTIONS = ["steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const;
 export type HomeSectionId = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionId | "hero" | "seo", string> = {
   hero: "Topsektion",
+  steps: "Sådan virker det",
   examples: "Eksempler",
   facts: "Fakta",
   testimonials: "Udtalelser",
@@ -38,6 +39,8 @@ export const homeContentSchema = z.object({
     formSteps: z.array(text(60)).max(2),
     showPrice: z.boolean(),
   }),
+  // Three short steps from idea to a published page.
+  steps: heading.extend({ tag: text(40), items: z.array(z.object({ title: text(60), text: text(200) })).max(4) }),
   examples: heading.extend({ tag: text(40), text: text(300) }),
   facts: z.object({ tag: text(40), title: text(120), items: z.array(z.object({ icon: z.enum(FACT_ICONS), title: text(60), text: text(240) })).max(9) }),
   // Real quotes from real customers only; the section shows nothing until there is one.
@@ -76,6 +79,16 @@ export const DEFAULT_HOME: HomeContent = {
     formButton: "Prøv gratis",
     formSteps: ["Svar på få spørgsmål (2 min.)", "Se din side, før du beslutter dig"],
     showPrice: true,
+  },
+  steps: {
+    tag: "Sådan virker det",
+    title: "Fra idé til hjemmeside",
+    highlight: "i tre trin",
+    items: [
+      { title: "Fortæl om virksomheden", text: "Svar på få spørgsmål om branche, stil og kontakt. Det tager et par minutter." },
+      { title: "Se jeres side med det samme", text: "Vi designer siden og skriver teksterne ud fra jeres svar. Gratis og uden kreditkort." },
+      { title: "Ret og gå live", text: "Ret tekster, billeder og farver med klik. Når I er klar, kommer siden på nettet." },
+    ],
   },
   examples: { tag: "Eksempler", title: "Seks elektrikere.", highlight: "Seks forskellige hjemmesider.", text: "Samme branche, forskellig personlighed. Alle seks sider er designet af NemWeb, så ingen af dem ligner de andre." },
   facts: {
@@ -119,7 +132,7 @@ export const DEFAULT_HOME: HomeContent = {
 export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined): HomeContent {
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
-  for (const k of ["seo", "hero", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
   // Sections added since the version was saved come in their default place, hidden as by default.
   const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
   merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];

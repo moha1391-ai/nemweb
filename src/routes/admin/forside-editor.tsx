@@ -1,12 +1,14 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileText, Settings2, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone } from "lucide-react";
+import { ChevronDown, FileText, Settings2, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ImagePicker } from "@/components/image-picker";
+import { CharCount, Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
+import { ICONS } from "@/components/marketing-edit";
 import { getAdminMe } from "@/functions/auth";
 import { adminGetSettings, adminPublishHome, adminUpdateSetting, adminUploadImage } from "@/functions/admin";
 import { blobToBase64, compressImage } from "@/lib/image";
@@ -40,8 +42,9 @@ export const Route = createFileRoute("/admin/forside-editor")({
 });
 
 type Key = "hero" | HomeSectionId | "seo" | "sections";
-const ICON_LABELS: Record<(typeof FACT_ICONS)[number], string> = { palette: "Palet", layers: "Lag", dices: "Terninger", image: "Billede", shield: "Skjold", phone: "Mobil", zap: "Lyn", clock: "Ur", heart: "Hjerte", star: "Stjerne", search: "Søg", sparkles: "Gnister" };
-const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, examples: Images, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
+const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
+// The icon of each kind of block on an extra page.
+const BLOCK_ICON: Record<BlockType, LucideIcon> = { hero: LayoutTemplate, text: AlignLeft, imageText: ImageIcon, cards: ListChecks, quotes: MessageSquareQuote, faq: CircleHelp, cta: Megaphone };
 const title = (k: Key) => (k === "sections" ? "Afsnit" : HOME_SECTION_LABELS[k]);
 
 const uploadImage = async (file: File) => {
@@ -243,156 +246,189 @@ function HomeEditor() {
     updateDoc((d) => ({ ...d, pages: d.pages.filter((x) => x.id !== id) }));
   };
 
+  const factIcon = (k: (typeof FACT_ICONS)[number]) => {
+    const Icon = ICONS[k];
+    return <Icon className="h-5 w-5" />;
+  };
   const fields: Record<Exclude<Key, "sections">, ReactNode> = {
     hero: (
       <>
-        <Two value={c.hero} onChange={(v) => set("hero", v)} label="Overskrift" />
-        <Lines label="Punkter" value={c.hero.bullets} max={5} onChange={(bullets) => set("hero", { bullets })} placeholder="Fx Ingen binding" />
-        <div className="space-y-3 rounded-xl bg-secondary/60 p-3">
-          <div className="text-[13px] font-semibold">Startformularen</div>
-          <F label="Lille mærke"><Input value={c.hero.formTag} onChange={(e) => set("hero", { formTag: e.target.value })} /></F>
-          <Two value={{ title: c.hero.formTitle, highlight: c.hero.formHighlight }} onChange={(v) => set("hero", { ...(v.title !== undefined ? { formTitle: v.title } : {}), ...(v.highlight !== undefined ? { formHighlight: v.highlight } : {}) })} label="Overskrift" />
-          <F label="Spørgsmål"><Input value={c.hero.formLabel} onChange={(e) => set("hero", { formLabel: e.target.value })} /></F>
-          <F label="Knap"><Input value={c.hero.formButton} onChange={(e) => set("hero", { formButton: e.target.value })} /></F>
-          <F label="To små trin under formularen">
+        <Group title="Toppen af sektionen" hint="Du kan også skrive direkte på siden til venstre.">
+          <TwoLineField value={c.hero} onChange={(v) => set("hero", v)} label="Overskrift" />
+        </Group>
+        <Group title="Punkter under overskriften" hint="Korte fordele med flueben. Højst 5.">
+          <Lines value={c.hero.bullets} max={5} onChange={(bullets) => set("hero", { bullets })} placeholder="Fx Ingen binding" />
+        </Group>
+        <Group title="Startformularen" hint="Kortet til højre, hvor besøgende skriver firmanavnet og starter guiden.">
+          <Field label="Lille mærke"><Input value={c.hero.formTag} onChange={(e) => set("hero", { formTag: e.target.value })} /></Field>
+          <TwoLineField value={{ title: c.hero.formTitle, highlight: c.hero.formHighlight }} onChange={(v) => set("hero", { ...(v.title !== undefined ? { formTitle: v.title } : {}), ...(v.highlight !== undefined ? { formHighlight: v.highlight } : {}) })} />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Spørgsmål"><Input value={c.hero.formLabel} onChange={(e) => set("hero", { formLabel: e.target.value })} /></Field>
+            <Field label="Knap"><Input value={c.hero.formButton} onChange={(e) => set("hero", { formButton: e.target.value })} /></Field>
+          </div>
+          <Field label="To små trin under formularen">
             <Input value={c.hero.formSteps[0] ?? ""} onChange={(e) => set("hero", { formSteps: [e.target.value, c.hero.formSteps[1] ?? ""] })} />
-            <Input value={c.hero.formSteps[1] ?? ""} onChange={(e) => set("hero", { formSteps: [c.hero.formSteps[0] ?? "", e.target.value] })} className="mt-2" />
-          </F>
-          <label className="flex items-center justify-between text-[14px]">Vis "fra"-prisen (laveste plan) <Switch checked={c.hero.showPrice} onCheckedChange={(showPrice) => set("hero", { showPrice })} /></label>
-        </div>
+            <Input value={c.hero.formSteps[1] ?? ""} onChange={(e) => set("hero", { formSteps: [c.hero.formSteps[0] ?? "", e.target.value] })} />
+          </Field>
+          <Toggle label={`Vis "fra"-prisen`} hint="Den laveste plans pris i et mærke på kortet." checked={c.hero.showPrice} onChange={(showPrice) => set("hero", { showPrice })} />
+        </Group>
+      </>
+    ),
+    steps: (
+      <>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.steps.tag} onChange={(e) => set("steps", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.steps} onChange={(v) => set("steps", v)} />
+        </Group>
+        <Group title={`Trin (${c.steps.items.length})`} hint="Tallene sættes automatisk efter rækkefølgen.">
+          <ItemList
+            items={c.steps.items}
+            max={4}
+            onChange={(items) => set("steps", { items })}
+            fresh={() => ({ title: "", text: "" })}
+            addLabel="Tilføj trin"
+            summary={(it) => ({ title: it.title, text: it.text })}
+            render={(it, up) => (
+              <>
+                <Field label="Titel"><Input value={it.title} onChange={(e) => up({ title: e.target.value })} /></Field>
+                <Field label="Tekst"><Textarea rows={3} value={it.text} onChange={(e) => up({ text: e.target.value })} /></Field>
+              </>
+            )}
+          />
+        </Group>
       </>
     ),
     examples: (
       <>
-        <F label="Lille mærke"><Input value={c.examples.tag} onChange={(e) => set("examples", { tag: e.target.value })} /></F>
-        <Two value={c.examples} onChange={(v) => set("examples", v)} label="Overskrift" />
-        <F label="Tekst"><Textarea rows={3} value={c.examples.text} onChange={(e) => set("examples", { text: e.target.value })} /></F>
-        <p className="text-[12px] text-muted-foreground">Eksempelsiderne laves af designmotoren og følger branchebillederne under Skabeloner.</p>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.examples.tag} onChange={(e) => set("examples", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.examples} onChange={(v) => set("examples", v)} />
+          <Field label="Tekst"><Textarea rows={3} value={c.examples.text} onChange={(e) => set("examples", { text: e.target.value })} /></Field>
+        </Group>
+        <Note>Eksempelsiderne laves af designmotoren og følger branchebillederne under Skabeloner.</Note>
       </>
     ),
     facts: (
       <>
-        <F label="Lille mærke"><Input value={c.facts.tag} onChange={(e) => set("facts", { tag: e.target.value })} /></F>
-        <F label="Overskrift"><Input value={c.facts.title} onChange={(e) => set("facts", { title: e.target.value })} /></F>
-        <Items
-          items={c.facts.items}
-          max={9}
-          onChange={(items) => set("facts", { items })}
-          fresh={{ icon: "sparkles" as const, title: "", text: "" }}
-          addLabel="Tilføj fakta"
-          render={(it, up) => (
-            <>
-              <div className="flex gap-2">
-                <select value={it.icon} onChange={(e) => up({ icon: e.target.value as typeof it.icon })} className="h-9 rounded-md border border-input bg-background px-2 text-[13px]" aria-label="Ikon">
-                  {FACT_ICONS.map((i) => <option key={i} value={i}>{ICON_LABELS[i]}</option>)}
-                </select>
-                <Input value={it.title} onChange={(e) => up({ title: e.target.value })} placeholder="Titel" />
-              </div>
-              <Textarea rows={2} value={it.text} onChange={(e) => up({ text: e.target.value })} placeholder="Tekst" />
-            </>
-          )}
-        />
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.facts.tag} onChange={(e) => set("facts", { tag: e.target.value })} /></Field>
+          <Field label="Overskrift"><Input value={c.facts.title} onChange={(e) => set("facts", { title: e.target.value })} /></Field>
+        </Group>
+        <Group title={`Fakta (${c.facts.items.length})`} hint="Tryk på et punkt for at rette det.">
+          <ItemList
+            items={c.facts.items}
+            max={9}
+            onChange={(items) => set("facts", { items })}
+            fresh={() => ({ icon: "sparkles" as const, title: "", text: "" })}
+            addLabel="Tilføj fakta"
+            summary={(it) => ({ title: it.title, text: it.text, icon: factIcon(it.icon) })}
+            render={(it, up) => <CardFields item={it} update={up} />}
+          />
+        </Group>
       </>
     ),
     testimonials: (
       <>
-        <p className="rounded-lg bg-secondary/60 p-3 text-[13px]">Kun rigtige udtalelser fra rigtige kunder, som har sagt ja til at blive citeret. Sektionen vises først, når der er mindst én.</p>
-        <F label="Lille mærke"><Input value={c.testimonials.tag} onChange={(e) => set("testimonials", { tag: e.target.value })} /></F>
-        <Two value={c.testimonials} onChange={(v) => set("testimonials", v)} label="Overskrift" />
-        <Items
-          items={c.testimonials.items}
-          max={12}
-          onChange={(items) => set("testimonials", { items })}
-          fresh={{ quote: "", name: "", role: "", image: "" }}
-          addLabel="Tilføj udtalelse"
-          render={(it, up) => (
-            <>
-              <Textarea rows={3} value={it.quote} onChange={(e) => up({ quote: e.target.value })} placeholder="Hvad sagde kunden?" />
-              <div className="grid grid-cols-2 gap-2">
-                <Input value={it.name} onChange={(e) => up({ name: e.target.value })} placeholder="Navn" />
-                <Input value={it.role} onChange={(e) => up({ role: e.target.value })} placeholder="Virksomhed, fx Salon Lyng" />
-              </div>
-              <ImagePicker value={it.image} photo emptyHint="Valgfrit: et portræt. Ellers vises forbogstavet." onChange={(image) => up({ image })} upload={uploadImage} />
-            </>
-          )}
-        />
+        <Note>Kun rigtige udtalelser fra rigtige kunder, som har sagt ja til at blive citeret. Sektionen vises først, når der er mindst én.</Note>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.testimonials.tag} onChange={(e) => set("testimonials", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.testimonials} onChange={(v) => set("testimonials", v)} />
+        </Group>
+        <Group title={`Udtalelser (${c.testimonials.items.length})`}>
+          <ItemList
+            items={c.testimonials.items}
+            max={12}
+            onChange={(items) => set("testimonials", { items })}
+            fresh={() => ({ quote: "", name: "", role: "", image: "" })}
+            addLabel="Tilføj udtalelse"
+            empty="Ingen udtalelser endnu."
+            summary={(it) => ({ title: it.name || "Ny udtalelse", text: it.quote, image: it.image || undefined, icon: <MessageSquareQuote className="h-5 w-5" /> })}
+            render={(it, up) => <QuoteFields item={it} update={up} />}
+          />
+        </Group>
       </>
     ),
     pricing: (
       <>
-        <F label="Lille mærke"><Input value={c.pricing.tag} onChange={(e) => set("pricing", { tag: e.target.value })} /></F>
-        <Two value={c.pricing} onChange={(v) => set("pricing", v)} label="Overskrift" />
-        <p className="text-[12px] text-muted-foreground">Planer og priser rettes under Indstillinger → Planer.</p>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.pricing.tag} onChange={(e) => set("pricing", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.pricing} onChange={(v) => set("pricing", v)} />
+        </Group>
+        <Note>Planer, priser og punkterne under dem rettes under <Link to="/admin/indstillinger" className="font-semibold text-primary hover:underline">Indstillinger → Planer</Link>.</Note>
       </>
     ),
     compare: (
       <>
-        <F label="Overskrift"><Input value={c.compare.title} onChange={(e) => set("compare", { title: e.target.value })} /></F>
+        <Group title="Toppen af sektionen">
+          <Field label="Overskrift"><Input value={c.compare.title} onChange={(e) => set("compare", { title: e.target.value })} /></Field>
+          <Field label="Note under tabellen"><Input value={c.compare.note} onChange={(e) => set("compare", { note: e.target.value })} /></Field>
+        </Group>
         {(["ours", "theirs"] as const).map((side) => (
-          <div key={side} className="space-y-2 rounded-xl bg-secondary/60 p-3">
-            <F label={side === "ours" ? "Vores kolonne" : "Den anden kolonne"}><Input value={c.compare[side].title} onChange={(e) => set("compare", { [side]: { ...c.compare[side], title: e.target.value } })} /></F>
-            <Items
+          <Group key={side} title={side === "ours" ? "Vores kolonne" : "Den anden kolonne"}>
+            <Field label="Navn"><Input value={c.compare[side].title} onChange={(e) => set("compare", { [side]: { ...c.compare[side], title: e.target.value } })} /></Field>
+            <ItemList
               items={c.compare[side].rows}
               max={8}
               onChange={(rows) => set("compare", { [side]: { ...c.compare[side], rows } })}
-              fresh={["", ""] as [string, string]}
+              fresh={() => ["", ""] as [string, string]}
               addLabel="Tilføj række"
+              summary={(row) => ({ title: row[0], text: row[1] })}
               render={(row, up) => (
                 <div className="grid grid-cols-2 gap-2">
-                  <Input value={row[0]} onChange={(e) => up([e.target.value, row[1]])} placeholder="Fx Opstartspris" />
-                  <Input value={row[1]} onChange={(e) => up([row[0], e.target.value])} placeholder="Fx 0,-" />
+                  <Field label="Emne"><Input value={row[0]} onChange={(e) => up([e.target.value, row[1]])} placeholder="Fx Opstartspris" /></Field>
+                  <Field label="Værdi"><Input value={row[1]} onChange={(e) => up([row[0], e.target.value])} placeholder="Fx 0,-" /></Field>
                 </div>
               )}
             />
-          </div>
+          </Group>
         ))}
-        <F label="Note under"><Input value={c.compare.note} onChange={(e) => set("compare", { note: e.target.value })} /></F>
       </>
     ),
     faq: (
       <>
-        <F label="Lille mærke"><Input value={c.faq.tag} onChange={(e) => set("faq", { tag: e.target.value })} /></F>
-        <Two value={c.faq} onChange={(v) => set("faq", v)} label="Overskrift" />
-        <F label="Tekst"><Textarea rows={2} value={c.faq.text} onChange={(e) => set("faq", { text: e.target.value })} /></F>
-        <Items
-          items={c.faq.items}
-          max={12}
-          onChange={(items) => set("faq", { items })}
-          fresh={{ q: "", a: "" }}
-          addLabel="Tilføj spørgsmål"
-          render={(it, up) => (
-            <>
-              <Input value={it.q} onChange={(e) => up({ q: e.target.value })} placeholder="Spørgsmål" />
-              <Textarea rows={3} value={it.a} onChange={(e) => up({ a: e.target.value })} placeholder="Svar" />
-            </>
-          )}
-        />
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.faq.tag} onChange={(e) => set("faq", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.faq} onChange={(v) => set("faq", v)} />
+          <Field label="Tekst"><Textarea rows={2} value={c.faq.text} onChange={(e) => set("faq", { text: e.target.value })} /></Field>
+        </Group>
+        <Group title={`Spørgsmål (${c.faq.items.length})`}>
+          <ItemList
+            items={c.faq.items}
+            max={12}
+            onChange={(items) => set("faq", { items })}
+            fresh={() => ({ q: "", a: "" })}
+            addLabel="Tilføj spørgsmål"
+            summary={(it) => ({ title: it.q, text: it.a, icon: <CircleHelp className="h-5 w-5" /> })}
+            render={(it, up) => <FaqFields item={it} update={up} />}
+          />
+        </Group>
       </>
     ),
     cta: (
-      <>
-        <Two value={c.cta} onChange={(v) => set("cta", v)} label="Overskrift" />
-        <F label="Tekst"><Input value={c.cta.text} onChange={(e) => set("cta", { text: e.target.value })} /></F>
-        <F label="Knap"><Input value={c.cta.button} onChange={(e) => set("cta", { button: e.target.value })} /></F>
-      </>
+      <Group title="Afslutningen" hint="Knappen fører til guiden, hvor kunden laver sin side.">
+        <TwoLineField value={c.cta} onChange={(v) => set("cta", v)} />
+        <Field label="Tekst"><Input value={c.cta.text} onChange={(e) => set("cta", { text: e.target.value })} /></Field>
+        <Field label="Knap"><Input value={c.cta.button} onChange={(e) => set("cta", { button: e.target.value })} /></Field>
+      </Group>
     ),
-    seo: (
-      <>
-        <F label="Titel i Google"><Input value={c.seo.title} onChange={(e) => set("seo", { title: e.target.value })} /><Count n={c.seo.title.length} max={60} /></F>
-        <F label="Beskrivelse i Google"><Textarea rows={3} value={c.seo.description} onChange={(e) => set("seo", { description: e.target.value })} /><Count n={c.seo.description.length} max={155} /></F>
-      </>
-    ),
+    seo: <SeoFields value={c.seo} onChange={(seo) => set("seo", seo)} />,
   };
 
   const sectionTools = (id: HomeSectionId) => {
     const i = c.order.indexOf(id);
     const hidden = c.hidden.includes(id);
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border p-3">
-        <label className="flex flex-1 items-center gap-3 text-[14px]"><Switch checked={!hidden} onCheckedChange={(on) => setHidden(id, !on)} /> {hidden ? "Skjult på forsiden" : "Vises på forsiden"}</label>
-        <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-4 w-4" /></IconBtn>
-        <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-4 w-4" /></IconBtn>
-      </div>
+      <>
+        {/* As in the customers' editor: where the section is, and a way back to all of them. */}
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => open("sections")} className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" /> Alle afsnit · {i + 2} af {c.order.length + 1}
+          </button>
+          <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-4 w-4" /></IconBtn>
+          <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-4 w-4" /></IconBtn>
+        </div>
+        <Toggle label={hidden ? "Skjult på forsiden" : "Vises på forsiden"} hint={hidden ? "Slå til for at vise sektionen igen." : "Slå fra for at skjule sektionen uden at miste teksterne."} checked={!hidden} onChange={(on) => setHidden(id, !on)} />
+      </>
     );
   };
   const sectionsList = (
@@ -582,21 +618,16 @@ function PageSwitcher({ pages, current, onPick, onAdd }: { pages: MarketingPage[
 function PageSettings({ page, problem, onChange, onDelete }: { page: MarketingPage; problem: string | null; onChange: (fn: (p: MarketingPage) => MarketingPage) => void; onDelete: () => void }) {
   const reserved = RESERVED_SLUGS.includes(page.slug);
   return (
-    <div className="space-y-5">
-      <F label="Navn (i menuen)"><Input value={page.title} onChange={(e) => onChange((p) => ({ ...p, title: e.target.value }))} /></F>
-      <F label="Adresse">
-        <div className="flex items-center gap-1 text-[14px]"><span className="text-muted-foreground">nemweb.dk/</span><Input value={page.slug} onChange={(e) => onChange((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} /></div>
-        {reserved ? <p className="text-[12px] text-destructive">Den adresse bruges allerede af NemWeb. Vælg en anden.</p> : problem ? <p className="text-[12px] text-destructive">{problem}</p> : <p className="text-[12px] text-muted-foreground">Fx om-os. Små bogstaver, tal og bindestreg.</p>}
-      </F>
-      <label className="flex items-center justify-between rounded-xl border border-border p-3 text-[14px]">
-        <span><span className="block font-semibold">Vis i menuen</span><span className="block text-[12px] text-muted-foreground">Siden står altid i bunden af alle sider.</span></span>
-        <Switch checked={page.inMenu} onCheckedChange={(inMenu) => onChange((p) => ({ ...p, inMenu }))} />
-      </label>
-      <div className="space-y-3 border-t border-border pt-5">
-        <div className="text-[14px] font-semibold">Google</div>
-        <F label="Titel"><Input value={page.seo.title} onChange={(e) => onChange((p) => ({ ...p, seo: { ...p.seo, title: e.target.value } }))} /><Count n={page.seo.title.length} max={60} /></F>
-        <F label="Beskrivelse"><Textarea rows={3} value={page.seo.description} onChange={(e) => onChange((p) => ({ ...p, seo: { ...p.seo, description: e.target.value } }))} /><Count n={page.seo.description.length} max={155} /></F>
-      </div>
+    <div className="space-y-4">
+      <Group title="Siden">
+        <Field label="Navn (i menuen)"><Input value={page.title} onChange={(e) => onChange((p) => ({ ...p, title: e.target.value }))} /></Field>
+        <Field label="Adresse">
+          <div className="flex items-center gap-1 text-[14px]"><span className="text-muted-foreground">nemweb.dk/</span><Input value={page.slug} onChange={(e) => onChange((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} /></div>
+          {reserved ? <p className="text-[12px] text-destructive">Den adresse bruges allerede af NemWeb. Vælg en anden.</p> : problem ? <p className="text-[12px] text-destructive">{problem}</p> : <p className="text-[12px] text-muted-foreground">Fx om-os. Små bogstaver, tal og bindestreg.</p>}
+        </Field>
+        <Toggle label="Vis i menuen" hint="Siden står altid i bunden af alle sider." checked={page.inMenu} onChange={(inMenu) => onChange((p) => ({ ...p, inMenu }))} />
+      </Group>
+      <SeoFields value={page.seo} onChange={(seo) => onChange((p) => ({ ...p, seo }))} />
       <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}><Trash2 className="h-4 w-4" /> Slet siden</Button>
     </div>
   );
@@ -605,12 +636,16 @@ function PageSettings({ page, problem, onChange, onDelete }: { page: MarketingPa
 function AddBlock({ onAdd }: { onAdd: (type: BlockType) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      {BLOCK_TYPES.map((type) => (
-        <button key={type} type="button" onClick={() => onAdd(type)} className="rounded-xl border border-border p-3 text-left transition hover:border-primary hover:bg-primary/5">
-          <div className="text-[14px] font-semibold">{BLOCK_INFO[type].label}</div>
-          <div className="text-[12px] text-muted-foreground">{BLOCK_INFO[type].text}</div>
-        </button>
-      ))}
+      {BLOCK_TYPES.map((type) => {
+        const Icon = BLOCK_ICON[type];
+        return (
+          <button key={type} type="button" onClick={() => onAdd(type)} className="rounded-xl border border-border p-3 text-left transition hover:border-primary hover:bg-primary/5">
+            <Icon className="h-4 w-4 text-primary" />
+            <div className="mt-1.5 text-[14px] font-semibold">{BLOCK_INFO[type].label}</div>
+            <div className="text-[12px] leading-snug text-muted-foreground">{BLOCK_INFO[type].text}</div>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -619,109 +654,101 @@ function AddBlock({ onAdd }: { onAdd: (type: BlockType) => void }) {
 function BlockFields({ block: b, index, count, onChange, onMove, onDelete }: { block: PageBlock; index: number; count: number; onChange: (b: PageBlock) => void; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const set = (patch: Record<string, unknown>) => onChange({ ...b, ...patch } as PageBlock);
   const text = (k: string, label: string, rows = 0, placeholder = "") => (
-    <F label={label}>
+    <Field label={label}>
       {rows ? <Textarea rows={rows} value={(b as Record<string, unknown>)[k] as string} placeholder={placeholder} onChange={(e) => set({ [k]: e.target.value })} /> : <Input value={(b as Record<string, unknown>)[k] as string} placeholder={placeholder} onChange={(e) => set({ [k]: e.target.value })} />}
-    </F>
+    </Field>
   );
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 rounded-xl border border-border p-3 text-[14px]">
-        <span className="flex-1 text-muted-foreground">Blok {index + 1} af {count}</span>
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-[13px] font-medium text-muted-foreground">Blok {index + 1} af {count}</span>
         <IconBtn label="Flyt op" disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp className="h-4 w-4" /></IconBtn>
         <IconBtn label="Flyt ned" disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown className="h-4 w-4" /></IconBtn>
       </div>
       {b.type === "hero" && (
-        <>
+        <Group title="Toppen af sektionen">
           {text("tag", "Lille mærke")}
-          <Two value={b} onChange={(v) => set(v)} label="Overskrift" />
+          <TwoLineField value={b} onChange={(v) => set(v)} />
           {text("text", "Tekst", 3)}
-        </>
+        </Group>
       )}
       {b.type === "text" && (
-        <>
+        <Group title="Tekst" hint="En tom linje giver nyt afsnit.">
           {text("heading", "Overskrift")}
-          {text("body", "Tekst", 10, "Skriv teksten. En tom linje giver nyt afsnit.")}
-        </>
+          {text("body", "Tekst", 10, "Skriv teksten her.")}
+        </Group>
       )}
       {b.type === "imageText" && (
         <>
-          <F label="Billede"><ImagePicker value={b.image} photo onChange={(image) => set({ image })} upload={uploadImage} /></F>
-          <label className="flex items-center justify-between text-[14px]">Billedet til højre <Switch checked={b.imageRight} onCheckedChange={(imageRight) => set({ imageRight })} /></label>
-          {text("heading", "Overskrift")}
-          {text("body", "Tekst", 6)}
+          <Group title="Billede">
+            <ImagePicker value={b.image} photo onChange={(image) => set({ image })} upload={uploadImage} />
+            <Toggle label="Billedet til højre" checked={b.imageRight} onChange={(imageRight) => set({ imageRight })} />
+          </Group>
+          <Group title="Tekst">
+            {text("heading", "Overskrift")}
+            {text("body", "Tekst", 6)}
+          </Group>
         </>
       )}
       {b.type === "cards" && (
         <>
-          {text("tag", "Lille mærke")}
-          {text("heading", "Overskrift")}
-          <Items
-            items={b.items}
-            max={9}
-            onChange={(items) => set({ items })}
-            fresh={{ icon: "sparkles" as const, title: "", text: "" }}
-            addLabel="Tilføj kort"
-            render={(it, up) => (
-              <>
-                <div className="flex gap-2">
-                  <select value={it.icon} onChange={(e) => up({ icon: e.target.value as typeof it.icon })} className="h-9 rounded-md border border-input bg-background px-2 text-[13px]" aria-label="Ikon">
-                    {FACT_ICONS.map((i) => <option key={i} value={i}>{ICON_LABELS[i]}</option>)}
-                  </select>
-                  <Input value={it.title} onChange={(e) => up({ title: e.target.value })} placeholder="Titel" />
-                </div>
-                <Textarea rows={2} value={it.text} onChange={(e) => up({ text: e.target.value })} placeholder="Tekst" />
-              </>
-            )}
-          />
+          <Group title="Toppen af sektionen">
+            {text("tag", "Lille mærke")}
+            {text("heading", "Overskrift")}
+          </Group>
+          <Group title={`Kort (${b.items.length})`}>
+            <ItemList
+              items={b.items}
+              max={9}
+              onChange={(items) => set({ items })}
+              fresh={() => ({ icon: "sparkles" as const, title: "", text: "" })}
+              addLabel="Tilføj kort"
+              summary={(it) => { const Icon = ICONS[it.icon]; return { title: it.title, text: it.text, icon: <Icon className="h-5 w-5" /> }; }}
+              render={(it, up) => <CardFields item={it} update={up} />}
+            />
+          </Group>
         </>
       )}
       {b.type === "quotes" && (
         <>
-          <p className="rounded-lg bg-secondary/60 p-3 text-[13px]">Kun rigtige udtalelser fra rigtige kunder, som har sagt ja til at blive citeret.</p>
-          {text("heading", "Overskrift")}
-          <Items
-            items={b.items}
-            max={12}
-            onChange={(items) => set({ items })}
-            fresh={{ quote: "", name: "", role: "", image: "" }}
-            addLabel="Tilføj udtalelse"
-            render={(it, up) => (
-              <>
-                <Textarea rows={3} value={it.quote} onChange={(e) => up({ quote: e.target.value })} placeholder="Hvad sagde kunden?" />
-                <div className="grid grid-cols-2 gap-2">
-                  <Input value={it.name} onChange={(e) => up({ name: e.target.value })} placeholder="Navn" />
-                  <Input value={it.role} onChange={(e) => up({ role: e.target.value })} placeholder="Virksomhed" />
-                </div>
-                <ImagePicker value={it.image} photo emptyHint="Valgfrit: et portræt." onChange={(image) => up({ image })} upload={uploadImage} />
-              </>
-            )}
-          />
+          <Note>Kun rigtige udtalelser fra rigtige kunder, som har sagt ja til at blive citeret.</Note>
+          <Group title="Toppen af sektionen">{text("heading", "Overskrift")}</Group>
+          <Group title={`Udtalelser (${b.items.length})`}>
+            <ItemList
+              items={b.items}
+              max={12}
+              onChange={(items) => set({ items })}
+              fresh={() => ({ quote: "", name: "", role: "", image: "" })}
+              addLabel="Tilføj udtalelse"
+              empty="Ingen udtalelser endnu."
+              summary={(it) => ({ title: it.name || "Ny udtalelse", text: it.quote, image: it.image || undefined, icon: <MessageSquareQuote className="h-5 w-5" /> })}
+              render={(it, up) => <QuoteFields item={it} update={up} />}
+            />
+          </Group>
         </>
       )}
       {b.type === "faq" && (
         <>
-          {text("heading", "Overskrift")}
-          <Items
-            items={b.items}
-            max={12}
-            onChange={(items) => set({ items })}
-            fresh={{ q: "", a: "" }}
-            addLabel="Tilføj spørgsmål"
-            render={(it, up) => (
-              <>
-                <Input value={it.q} onChange={(e) => up({ q: e.target.value })} placeholder="Spørgsmål" />
-                <Textarea rows={3} value={it.a} onChange={(e) => up({ a: e.target.value })} placeholder="Svar" />
-              </>
-            )}
-          />
+          <Group title="Toppen af sektionen">{text("heading", "Overskrift")}</Group>
+          <Group title={`Spørgsmål (${b.items.length})`}>
+            <ItemList
+              items={b.items}
+              max={12}
+              onChange={(items) => set({ items })}
+              fresh={() => ({ q: "", a: "" })}
+              addLabel="Tilføj spørgsmål"
+              summary={(it) => ({ title: it.q, text: it.a, icon: <CircleHelp className="h-5 w-5" /> })}
+              render={(it, up) => <FaqFields item={it} update={up} />}
+            />
+          </Group>
         </>
       )}
       {b.type === "cta" && (
-        <>
-          <Two value={b} onChange={(v) => set(v)} label="Overskrift" />
+        <Group title="Afslutningen" hint="Knappen fører til guiden, hvor kunden laver sin side.">
+          <TwoLineField value={b} onChange={(v) => set(v)} />
           {text("text", "Tekst")}
-          {text("button", "Knap (fører til Opret hjemmeside)")}
-        </>
+          {text("button", "Knap")}
+        </Group>
       )}
       <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}><Trash2 className="h-4 w-4" /> Slet blokken</Button>
     </div>
@@ -749,73 +776,79 @@ function Preview({ frame, src, width }: { frame: React.RefObject<HTMLIFrameEleme
   );
 }
 
-function F({ label, children }: { label: string; children: ReactNode }) {
+// The fields of the list items the front page and the extra pages share.
+type Up<T> = (patch: Partial<T> | T) => void;
+type Card = { icon: (typeof FACT_ICONS)[number]; title: string; text: string };
+function CardFields({ item, update }: { item: Card; update: Up<Card> }) {
   return (
-    <div className="space-y-1.5">
-      <div className="text-[13px] font-medium">{label}</div>
-      {children}
-    </div>
+    <>
+      <Field label="Ikon"><IconPicker value={item.icon} icons={ICONS} onChange={(icon) => update({ icon })} /></Field>
+      <Field label="Titel"><Input value={item.title} onChange={(e) => update({ title: e.target.value })} /></Field>
+      <Field label="Tekst"><Textarea rows={3} value={item.text} onChange={(e) => update({ text: e.target.value })} /></Field>
+    </>
   );
 }
 
-// A heading in two lines: the second line is shown in the brand colour.
-function Two({ value, onChange, label }: { value: { title: string; highlight: string }; onChange: (v: Partial<{ title: string; highlight: string }>) => void; label: string }) {
+type QuoteItem = { quote: string; name: string; role: string; image: string };
+function QuoteFields({ item, update }: { item: QuoteItem; update: Up<QuoteItem> }) {
   return (
-    <F label={label}>
-      <Input value={value.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="Første linje" />
-      <Input value={value.highlight} onChange={(e) => onChange({ highlight: e.target.value })} placeholder="Anden linje (i farve)" className="mt-2" />
-    </F>
-  );
-}
-
-function Lines({ label, value, max, onChange, placeholder }: { label: string; value: string[]; max: number; onChange: (v: string[]) => void; placeholder: string }) {
-  return (
-    <F label={label}>
-      <div className="space-y-2">
-        {value.map((v, i) => (
-          <div key={i} className="flex gap-1">
-            <Input value={v} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} placeholder={placeholder} />
-            <IconBtn label="Fjern" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></IconBtn>
-          </div>
-        ))}
-        {value.length < max && <Button size="sm" variant="outline" onClick={() => onChange([...value, ""])}><Plus className="h-3.5 w-3.5" /> Tilføj</Button>}
+    <>
+      <Field label="Hvad sagde kunden?"><Textarea rows={4} value={item.quote} onChange={(e) => update({ quote: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Navn"><Input value={item.name} onChange={(e) => update({ name: e.target.value })} /></Field>
+        <Field label="Virksomhed"><Input value={item.role} onChange={(e) => update({ role: e.target.value })} placeholder="Fx Salon Lyng" /></Field>
       </div>
-    </F>
+      <Field label="Portræt (valgfrit)"><ImagePicker value={item.image} photo emptyHint="Uden portræt vises forbogstavet." onChange={(image) => update({ image })} upload={uploadImage} /></Field>
+    </>
   );
 }
 
-function Items<T>({ items, max, onChange, fresh, addLabel, render }: { items: T[]; max: number; onChange: (v: T[]) => void; fresh: T; addLabel: string; render: (it: T, update: (patch: Partial<T> | T) => void) => ReactNode }) {
-  const update = (i: number) => (patch: Partial<T> | T) => onChange(items.map((x, j) => (j === i ? (Array.isArray(patch) ? (patch as T) : { ...x, ...patch }) : x)));
-  const move = (i: number, d: -1 | 1) => {
-    const a = [...items];
-    const j = i + d;
-    if (j < 0 || j >= a.length) return;
-    [a[i], a[j]] = [a[j]!, a[i]!];
-    onChange(a);
-  };
+type FaqItem = { q: string; a: string };
+function FaqFields({ item, update }: { item: FaqItem; update: Up<FaqItem> }) {
+  return (
+    <>
+      <Field label="Spørgsmål"><Input value={item.q} onChange={(e) => update({ q: e.target.value })} /></Field>
+      <Field label="Svar"><Textarea rows={4} value={item.a} onChange={(e) => update({ a: e.target.value })} /></Field>
+    </>
+  );
+}
+
+// How the page looks in Google's results, with a small preview like the customers' Google panel.
+function SeoFields({ value, onChange }: { value: { title: string; description: string }; onChange: (v: { title: string; description: string }) => void }) {
+  return (
+    <Group title="Google" hint="Sådan kan siden se ud i Googles søgeresultater.">
+      <div className="rounded-xl border border-border bg-card p-3">
+        <div className="truncate text-[16px] text-[#1a0dab]">{value.title || "Titel mangler"}</div>
+        <div className="line-clamp-2 text-[13px] text-muted-foreground">{value.description || "Beskrivelse mangler."}</div>
+      </div>
+      <Field label="Titel"><Input value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} /><CharCount n={value.title.length} max={60} /></Field>
+      <Field label="Beskrivelse"><Textarea rows={3} value={value.description} onChange={(e) => onChange({ ...value, description: e.target.value })} /><CharCount n={value.description.length} max={155} /></Field>
+    </Group>
+  );
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-[14px]">
+      <span><span className="block font-semibold">{label}</span>{hint && <span className="block text-[12px] text-muted-foreground">{hint}</span>}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </label>
+  );
+}
+
+const Note = ({ children }: { children: ReactNode }) => <p className="rounded-xl bg-secondary p-3 text-[13px]">{children}</p>;
+
+function Lines({ value, max, onChange, placeholder }: { value: string[]; max: number; onChange: (v: string[]) => void; placeholder: string }) {
   return (
     <div className="space-y-2">
-      {items.map((it, i) => (
-        <div key={i} className="space-y-2 rounded-lg border border-border bg-background p-2.5">
-          {render(it, update(i))}
-          <div className="flex justify-end">
-            <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
-            <IconBtn label="Flyt ned" disabled={i === items.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
-            <IconBtn label="Fjern" onClick={() => onChange(items.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></IconBtn>
-          </div>
+      {value.map((v, i) => (
+        <div key={i} className="flex items-center gap-1">
+          <Check className="h-4 w-4 shrink-0 text-primary" />
+          <Input value={v} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} placeholder={placeholder} />
+          <IconBtn label="Fjern" onClick={() => onChange(value.filter((_, j) => j !== i))}><X className="h-4 w-4" /></IconBtn>
         </div>
       ))}
-      {items.length < max && <Button size="sm" variant="outline" onClick={() => onChange([...items, structuredClone(fresh)])}><Plus className="h-3.5 w-3.5" /> {addLabel}</Button>}
+      {value.length < max && <Button size="sm" variant="outline" onClick={() => onChange([...value, ""])}><Plus className="h-3.5 w-3.5" /> Tilføj punkt</Button>}
     </div>
   );
 }
-
-function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30">
-      {children}
-    </button>
-  );
-}
-
-const Count = ({ n, max }: { n: number; max: number }) => <div className={`text-right text-[12px] ${n > max ? "text-destructive" : "text-muted-foreground"}`}>{n}/{max}</div>;

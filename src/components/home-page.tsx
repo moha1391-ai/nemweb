@@ -61,6 +61,23 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
   const h = c.hero;
 
   const sections: Record<HomeSectionId, ReactNode> = {
+    steps: (
+      <Block key="steps" id="steps" className="container-page pb-8 pt-4">
+        <div className="text-center">
+          {(c.steps.tag || editing) && <Tag><E path="steps.tag" value={c.steps.tag} placeholder="Mærke" /></Tag>}
+          <h2 className="display-lg mx-auto mt-4 max-w-3xl"><Two {...c.steps} path="steps" /></h2>
+        </div>
+        <ol className="mt-12 grid gap-5 md:grid-cols-3">
+          {c.steps.items.map((st, i) => (
+            <li key={i} className="relative rounded-[26px] border border-border bg-card p-7 shadow-card">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-primary font-display text-[18px] font-bold text-primary-foreground">{i + 1}</span>
+              <h3 className="mt-5 font-display text-[19px]"><E path={`steps.items.${i}.title`} value={st.title} placeholder="Trin" /></h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground"><E path={`steps.items.${i}.text`} value={st.text} multiline placeholder="Tekst" /></p>
+            </li>
+          ))}
+        </ol>
+      </Block>
+    ),
     examples: (
       <Block key="examples" id="examples" className="py-24">
         <div className="container-page text-center">

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { FormError } from "@/components/auth-card";
 import { changePasswordFn, sendPasswordLinkFn } from "@/functions/auth";
@@ -58,9 +59,9 @@ function Profile() {
         <form onSubmit={savePassword} className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-6">
           <h2 className="font-display text-lg">Skift kodeord</h2>
           {pwError && <FormError>{pwError}</FormError>}
-          <div><Label htmlFor="current">Nuværende kodeord</Label><Input id="current" name="current" type="password" required autoComplete="current-password" /></div>
-          <div><Label htmlFor="next">Nyt kodeord (mindst 10 tegn)</Label><Input id="next" name="next" type="password" required minLength={10} autoComplete="new-password" /></div>
-          <div><Label htmlFor="repeat">Gentag nyt kodeord</Label><Input id="repeat" name="repeat" type="password" required minLength={10} autoComplete="new-password" /></div>
+          <div><Label htmlFor="current">Nuværende kodeord</Label><PasswordInput id="current" name="current" required autoComplete="current-password" /></div>
+          <div><Label htmlFor="next">Nyt kodeord (mindst 10 tegn)</Label><PasswordInput id="next" name="next" required minLength={10} autoComplete="new-password" /></div>
+          <div><Label htmlFor="repeat">Gentag nyt kodeord</Label><PasswordInput id="repeat" name="repeat" required minLength={10} autoComplete="new-password" /></div>
           <Button type="submit" disabled={!!me.impersonatedBy}>Skift kodeord</Button>
           {me.impersonatedBy && <p className="text-[14px] text-muted-foreground">Kodeordet kan ikke ændres, mens du er logget ind som kunden.</p>}
         </form>
