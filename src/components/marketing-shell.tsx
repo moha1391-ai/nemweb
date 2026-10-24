@@ -137,6 +137,8 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <div className="font-display font-bold">Kontakt</div>
             {shell.email && <a href={`mailto:${shell.email}`} className="block opacity-75 hover:opacity-100">{shell.email}</a>}
             {shell.hours && <p className="opacity-75">{shell.hours}</p>}
+            {shell.address && <p className="opacity-75">{shell.address}</p>}
+            {shell.cvr && <p className="opacity-75">CVR {shell.cvr}</p>}
             <div className="pt-4 font-display font-bold">Juridisk</div>
             <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
             <Link to="/cookies" className="block opacity-75 hover:opacity-100">Cookiepolitik</Link>

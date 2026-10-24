@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useContext, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ClipboardList, Eye, Layers, Sparkles } from "lucide-react";
 import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
@@ -9,7 +9,8 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { INDUSTRIES, WIZARD_KEY, type Site, type TemplateOverrides } from "@/lib/site";
-import { electricians, heroSites } from "@/lib/showcase";
+import { SHOWCASE, beauty, heroSites, withName } from "@/lib/showcase";
+import { EditorDemo } from "@/components/editor-demo";
 import { HERO_LABELS } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
 import { PALETTES } from "@/lib/design/palette";
@@ -56,8 +57,18 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
     }
     nav({ to: "/opret" });
   };
-  const [a, b, d] = useMemo(() => heroSites(templateOverrides), [templateOverrides]) as [Site, Site, Site];
-  const examples = useMemo(() => electricians(templateOverrides), [templateOverrides]);
+  // The name typed in the start form, a moment after typing: the previews show it.
+  const [shownName, setShownName] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setShownName(name.trim().slice(0, 40)), 300);
+    return () => clearTimeout(t);
+  }, [name]);
+  const hero = useMemo(() => heroSites(templateOverrides), [templateOverrides]);
+  const [a, b, d] = useMemo(() => hero.map((x) => withName(x, shownName)), [hero, shownName]) as [Site, Site, Site];
+  // Examples by trade: the visitor picks theirs.
+  const [trade, setTrade] = useState<(typeof SHOWCASE)[number]["id"]>("el");
+  const examples = useMemo(() => SHOWCASE.find((x) => x.id === trade)!.sites(templateOverrides), [trade, templateOverrides]);
+  const demoSite = useMemo(() => beauty(templateOverrides)[1]!, [templateOverrides]);
   const fromPrice = Math.min(...plans.map((p) => p.monthly));
   const h = c.hero;
 
@@ -86,8 +97,37 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
           <h2 className="display-xl mx-auto mt-4 max-w-3xl"><Two {...c.examples} path="examples" /></h2>
           {(c.examples.text || editing) && <p className="lede mx-auto mt-4 max-w-xl"><E path="examples.text" value={c.examples.text} multiline placeholder="Tekst" /></p>}
         </div>
-        <div className="container-page mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="container-page mt-10 flex justify-center">
+          <div role="tablist" aria-label="Branche" className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-border bg-card p-1.5 shadow-card">
+            {SHOWCASE.map((x) => (
+              <button key={x.id} type="button" role="tab" aria-selected={trade === x.id} onClick={() => setTrade(x.id)} className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold transition ${trade === x.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="container-page mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {examples.map((s) => <SiteCard key={s.business.name} site={s} />)}
+        </div>
+      </Block>
+    ),
+    editor: (
+      <Block key="editor" id="editor" className="py-24">
+        <div className="container-page grid items-center gap-12 lg:grid-cols-[1fr_1.3fr]">
+          <div>
+            {(c.editor.tag || editing) && <Tag><E path="editor.tag" value={c.editor.tag} placeholder="Mærke" /></Tag>}
+            <h2 className="display-lg mt-4"><Two {...c.editor} path="editor" /></h2>
+            {(c.editor.text || editing) && <p className="lede mt-4"><E path="editor.text" value={c.editor.text} multiline placeholder="Tekst" /></p>}
+            <ul className="mt-6 space-y-3 text-[16px]">
+              {c.editor.bullets.map((t, i) => (!t && !editing ? null : (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-3.5 w-3.5" /></span>
+                  <E path={`editor.bullets.${i}`} value={t} placeholder="Punkt" />
+                </li>
+              )))}
+            </ul>
+          </div>
+          <EditorDemo site={demoSite} />
         </div>
       </Block>
     ),
@@ -213,8 +253,9 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
                 </li>
               )))}
             </ul>
-            {/* Real generated sites as floating cards. */}
-            <div className="relative mt-12 hidden h-[300px] sm:block">
+            {/* Real generated sites as floating cards; they take the name typed in the form. */}
+            {shownName && <p className="mt-10 hidden items-center gap-2 text-[14px] font-semibold text-primary sm:flex"><Sparkles className="h-4 w-4" /> Sådan kunne {shownName} se ud</p>}
+            <div className={`relative hidden h-[300px] sm:block ${shownName ? "mt-4" : "mt-12"}`}>
               <div className="absolute left-0 top-6 w-[52%] -rotate-2 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
                 <ScaledPreview height={820}><SiteRenderer site={a} /></ScaledPreview>
               </div>
@@ -224,6 +265,14 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
               <div className="absolute bottom-0 right-0 w-[34%] -rotate-1 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
                 <ScaledPreview height={820}><SiteRenderer site={d} /></ScaledPreview>
               </div>
+            </div>
+          </div>
+
+          {/* Phones: one preview under the start form, so the page shows what you get from the start. */}
+          <div className="order-last sm:hidden">
+            {shownName && <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="h-4 w-4" /> Sådan kunne {shownName} se ud</p>}
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-float">
+              <ScaledPreview height={760}><SiteRenderer site={a} /></ScaledPreview>
             </div>
           </div>
 
@@ -258,7 +307,9 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
         </div>
       </Block>
 
-      {c.order.filter((id) => !c.hidden.includes(id)).map((id) => sections[id])}
+      {c.order
+        .filter((id) => !c.hidden.includes(id) && sections[id])
+        .map((id) => (c.dark.includes(id) ? <div key={id} className="band-dark py-4">{sections[id]}</div> : sections[id]))}
     </MarketingShell>
     </Editing.Provider>
   );

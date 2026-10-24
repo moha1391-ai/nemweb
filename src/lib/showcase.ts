@@ -53,3 +53,56 @@ export const heroSites = generate(
   ],
   "forside",
 );
+
+// More trades for the front page's examples, so every visitor can find their own.
+export const beauty = generate(
+  [
+    example("Salon Lyng", "skoenhed", "Horsens", P(0.7, 0.5, 0.6, 0.8)),
+    example("Studio Nord", "skoenhed", "Aalborg", P(0.9, 0.4, 0.8, 0.6)),
+    example("Hår & Hygge", "skoenhed", "Svendborg", P(0.3, 0.8, 0.5, 0.3)),
+  ],
+  "skoenhed",
+);
+export const food = generate(
+  [
+    example("Bord & Bænk", "restaurant", "Aarhus C", P(0.5, 0.7, 0.8, 0.5)),
+    example("Café Havn", "restaurant", "Esbjerg", P(0.4, 0.6, 0.4, 0.3)),
+    example("Smag", "restaurant", "København K", P(0.8, 0.3, 0.9, 0.9)),
+  ],
+  "mad",
+);
+export const advisors = generate(
+  [
+    example("Klarhed Rådgivning", "konsulent", "Odense", P(0.6, 0.2, 0.4, 0.7)),
+    example("Tal & Tryghed", "konsulent", "Kolding", P(0.4, 0.3, 0.3, 0.8)),
+    example("Retning", "konsulent", "København", P(0.9, 0.5, 0.7, 0.6)),
+  ],
+  "raadgivning",
+);
+export const builders = generate(
+  [
+    example("Tømrer Holm", "byggeri", "Silkeborg", P(0.3, 0.3, 0.4, 0.4)),
+    example("VVS-Gården", "vvs", "Randers", P(0.6, 0.4, 0.6, 0.3)),
+    example("Mur & Facade", "byggeri", "Herning", P(0.7, 0.2, 0.8, 0.6)),
+  ],
+  "haandvaerk",
+);
+
+export const SHOWCASE = [
+  { id: "el", label: "Elektriker", sites: electricians },
+  { id: "skoenhed", label: "Frisør & skønhed", sites: beauty },
+  { id: "mad", label: "Restaurant & café", sites: food },
+  { id: "raad", label: "Rådgivning", sites: advisors },
+  { id: "haandvaerk", label: "Håndværk & byg", sites: builders },
+] as const;
+
+// A site with another business name, as the visitor types theirs on the front page.
+export function withName(site: Site, name: string): Site {
+  const n = name.trim();
+  if (!n) return site;
+  const escape = (s: string) => JSON.stringify(s).slice(1, -1);
+  const json = JSON.stringify(site).split(escape(site.business.name)).join(escape(n));
+  const out = JSON.parse(json) as Site;
+  // The name big in the top section, so it can be read even in a small preview.
+  return { ...out, sections: out.sections.map((s) => (s.type === "hero" ? { ...s, heading: n } : s)) };
+}

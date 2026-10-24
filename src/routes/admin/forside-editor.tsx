@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileText, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered, Building2, Menu as MenuIcon, Palette, Wrench, GalleryHorizontalEnd as GalleryIcon, RotateCcw } from "lucide-react";
+import { ChevronDown, FileText, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered, MousePointerClick, Moon, Building2, Menu as MenuIcon, Palette, Wrench, GalleryHorizontalEnd as GalleryIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/admin/forside-editor")({
 });
 
 type Key = "hero" | HomeSectionId | "seo" | "sections";
-const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, services: Wrench, gallery: GalleryIcon, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
+const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, editor: MousePointerClick, services: Wrench, gallery: GalleryIcon, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
 // The icon of each kind of block on an extra page.
 const BLOCK_ICON: Record<BlockType, LucideIcon> = { hero: LayoutTemplate, text: AlignLeft, imageText: ImageIcon, cards: ListChecks, services: Wrench, gallery: GalleryIcon, quotes: MessageSquareQuote, faq: CircleHelp, cta: Megaphone };
 // The editor's tasks, as in the customers' editor; the same on every page.
@@ -434,6 +434,19 @@ function HomeEditor() {
       </Group>
     ),
     seo: <SeoFields value={c.seo} onChange={(seo) => set("seo", seo)} />,
+    editor: (
+      <>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.editor.tag} onChange={(e) => set("editor", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.editor} onChange={(v) => set("editor", v)} />
+          <Field label="Tekst"><Textarea rows={3} value={c.editor.text} onChange={(e) => set("editor", { text: e.target.value })} /></Field>
+        </Group>
+        <Group title="Punkter" hint="Korte fordele med flueben. Højst 4.">
+          <Lines value={c.editor.bullets} max={4} onChange={(bullets) => set("editor", { bullets })} placeholder="Fx Fortryd alt" />
+        </Group>
+        <Note>Den lille film til højre viser editoren med en af eksempelsiderne: en tekst skrives, farverne og designet skifter.</Note>
+      </>
+    ),
     services: (
       <>
         <Group title="Toppen af sektionen">
@@ -473,6 +486,7 @@ function HomeEditor() {
           <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-4 w-4" /></IconBtn>
           <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-4 w-4" /></IconBtn>
         </div>
+        <Toggle label="Mørk baggrund" hint="Giver rytme ned ad siden. Bruger den mørke farve fra Farver." checked={c.dark.includes(id)} onChange={(on) => update((x) => ({ ...x, dark: on ? [...new Set([...x.dark, id])] : x.dark.filter((d) => d !== id) }))} />
         <Toggle label={hidden ? "Skjult på forsiden" : "Vises på forsiden"} hint={hidden ? "Slå til for at vise sektionen igen." : "Slå fra for at skjule sektionen uden at miste teksterne."} checked={!hidden} onChange={(on) => setHidden(id, !on)} />
       </>
     );
@@ -493,6 +507,7 @@ function HomeEditor() {
               <Icon className="h-4 w-4 text-muted-foreground" />
               <span className="truncate font-semibold">{HOME_SECTION_LABELS[id]}</span>
               {hidden && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">Skjult</span>}
+              {c.dark.includes(id) && <span className="flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] text-background"><Moon className="h-3 w-3" /> Mørk</span>}
             </button>
             <IconBtn label="Flyt op" disabled={i === 0} onClick={() => move(id, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
             <IconBtn label="Flyt ned" disabled={i === c.order.length - 1} onClick={() => move(id, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
@@ -549,6 +564,8 @@ function HomeEditor() {
         <Field label="Kort om NemWeb"><Textarea rows={3} value={c.shell.about} onChange={(e) => set("shell", { about: e.target.value })} /></Field>
         <Field label="E-mail"><Input type="email" value={c.shell.email} onChange={(e) => set("shell", { email: e.target.value })} /></Field>
         <Field label="Åbningstider"><Input value={c.shell.hours} onChange={(e) => set("shell", { hours: e.target.value })} placeholder="Fx Hverdage 9–16" /></Field>
+        <Field label="Adresse"><Input value={c.shell.address} onChange={(e) => set("shell", { address: e.target.value })} placeholder="Fx Vejnavn 1, 8000 Aarhus C" /></Field>
+        <Field label="CVR-nummer"><Input value={c.shell.cvr} inputMode="numeric" maxLength={20} onChange={(e) => set("shell", { cvr: e.target.value })} placeholder="8 cifre" /></Field>
       </Group>
     ),
     seo: page ? <SeoFields value={page.seo} onChange={(seo) => updatePage(page.id, (p) => ({ ...p, seo }))} /> : fields.seo,

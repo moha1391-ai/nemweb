@@ -2,13 +2,14 @@
 // The defaults are the page as written; admin's version is stored in the content.home setting.
 import { z } from "zod";
 
-export const HOME_SECTIONS = ["steps", "examples", "services", "facts", "gallery", "testimonials", "pricing", "compare", "faq", "cta"] as const;
+export const HOME_SECTIONS = ["steps", "examples", "editor", "services", "facts", "gallery", "testimonials", "pricing", "compare", "faq", "cta"] as const;
 export type HomeSectionId = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionId | "hero" | "seo", string> = {
   hero: "Topsektion",
   steps: "Sådan virker det",
   examples: "Eksempler",
+  editor: "Ret selv",
   services: "Ydelser",
   gallery: "Galleri",
   facts: "Fakta",
@@ -30,6 +31,8 @@ const heading = z.object({ title: text(120), highlight: text(120) });
 export const homeContentSchema = z.object({
   order: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
   hidden: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
+  // Sections shown on a dark band, for rhythm down the page.
+  dark: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
   seo: z.object({ title: text(70), description: text(170) }),
   hero: heading.extend({
     bullets: z.array(text(100)).max(5),
@@ -44,6 +47,8 @@ export const homeContentSchema = z.object({
   // Three short steps from idea to a published page.
   steps: heading.extend({ tag: text(40), items: z.array(z.object({ title: text(60), text: text(200) })).max(4) }),
   examples: heading.extend({ tag: text(40), text: text(300) }),
+  // How easy the site is to change, with a small moving demo of the editor.
+  editor: heading.extend({ tag: text(40), text: text(300), bullets: z.array(text(100)).max(4) }),
   facts: z.object({ tag: text(40), title: text(120), items: z.array(z.object({ icon: z.enum(FACT_ICONS), title: text(60), text: text(240) })).max(9) }),
   // What NemWeb offers, as cards; each can lead to one of NemWeb's own pages (its slug).
   services: heading.extend({
@@ -82,6 +87,8 @@ export const homeContentSchema = z.object({
     about: text(300),
     email: text(120),
     hours: text(60),
+    cvr: text(20),
+    address: text(160),
   }),
 });
 export type HomeContent = z.infer<typeof homeContentSchema>;
@@ -90,6 +97,7 @@ export const DEFAULT_HOME: HomeContent = {
   order: [...HOME_SECTIONS],
   // Hidden until admin has added real quotes, photos and services.
   hidden: ["testimonials", "gallery", "services"],
+  dark: ["editor"],
   seo: {
     title: "NemWeb – en hjemmeside, der ligner jer",
     description: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Én gennemarbejdet side med tekster skrevet til jer. Hosting, SEO og ændringer inkluderet.",
@@ -129,6 +137,13 @@ export const DEFAULT_HOME: HomeContent = {
       { icon: "phone", title: "Mobilvenlig", text: "Siden ser skarp ud på telefon, tablet og computer." },
     ],
   },
+  editor: {
+    tag: "Ret selv",
+    title: "Ret din side",
+    highlight: "med et klik",
+    text: "Klik på en tekst og skriv. Skift farver, billeder og design, når du vil. Alt gemmes automatisk, og du kan altid fortryde.",
+    bullets: ["Ret tekster direkte på siden", "Nye farver og nyt design med ét klik", "Gemmes automatisk, og du kan fortryde"],
+  },
   services: { tag: "Ydelser", title: "Det kan NemWeb", highlight: "hjælpe med", text: "", items: [] },
   gallery: { tag: "Galleri", title: "Udvalgte sider", highlight: "", text: "", images: [] },
   testimonials: { tag: "Udtalelser", title: "Det siger vores kunder", highlight: "", items: [] },
@@ -162,6 +177,8 @@ export const DEFAULT_HOME: HomeContent = {
     about: "NemWeb bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.",
     email: "hej@nemweb.dk",
     hours: "Hverdage 9–16",
+    cvr: "",
+    address: "",
   },
 };
 
@@ -169,12 +186,14 @@ export const DEFAULT_HOME: HomeContent = {
 export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined): HomeContent {
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
-  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "brand", "shell", "services", "gallery"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "brand", "shell", "services", "gallery", "editor"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
   // Sections added since the version was saved come in their default place, hidden as by default.
   const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
   merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];
   for (const s of added) merged.order.splice(Math.min(HOME_SECTIONS.indexOf(s), merged.order.length), 0, s);
   merged.hidden = [...merged.hidden, ...added.filter((s) => DEFAULT_HOME.hidden.includes(s))];
+  // New sections that are dark by default come dark.
+  if (saved.dark) merged.dark = [...saved.dark, ...added.filter((s) => DEFAULT_HOME.dark.includes(s))];
   return merged;
 }
 

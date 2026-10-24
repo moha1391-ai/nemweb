@@ -263,3 +263,45 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/*
+ * A dark band on NemWeb's own pages (Admin → Forside: "Mørk baggrund"). It uses the dark brand
+ * colour, and turns the tokens inside it dark too, so cards, borders and muted text follow.
+ */
+.band-dark {
+  --background: var(--ink);
+  --foreground: var(--ink-foreground);
+  --card: color-mix(in oklch, var(--ink-foreground) 7%, var(--ink));
+  --card-foreground: var(--ink-foreground);
+  --secondary: color-mix(in oklch, var(--ink-foreground) 5%, var(--ink));
+  --secondary-foreground: var(--ink-foreground);
+  --muted: color-mix(in oklch, var(--ink-foreground) 10%, var(--ink));
+  --muted-foreground: color-mix(in oklch, var(--ink-foreground) 72%, var(--ink));
+  --border: color-mix(in oklch, var(--ink-foreground) 14%, var(--ink));
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 20%), 0 14px 34px -14px rgb(0 0 0 / 45%);
+  --leaf: var(--accent);
+  background: var(--ink);
+  color: var(--ink-foreground);
+}
+
+/* The few utilities that read the --color-* tokens (lede, tag) pick up overrides on these roots. */
+.brand-root,
+.band-dark,
+.surface-light {
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+}
+
+/* A light window on a dark band (the editor demo): the light tokens again. */
+.surface-light {
+  --background: oklch(0.977 0.012 75);
+  --foreground: oklch(0.27 0.035 45);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.27 0.035 45);
+  --secondary: oklch(0.95 0.022 70);
+  --muted-foreground: oklch(0.45 0.03 50);
+  --border: oklch(0.9 0.025 70);
+  color: var(--foreground);
+}
