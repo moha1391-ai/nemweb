@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { BrandLogo } from "@/components/brand-logo";
 import { useState, type ComponentType } from "react";
 import { CalendarCheck, CreditCard, ExternalLink, FlaskConical, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -56,7 +57,7 @@ function PortalLayout() {
   const menu = (
     <nav className="flex h-full flex-col gap-1 p-4" aria-label="Portal">
       <Link to="/portal" onClick={() => setOpen(false)} className="mb-5 flex items-center gap-2 px-3 font-display text-lg font-bold">
-        <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm text-accent-foreground">N</span> NemWeb
+        <BrandLogo size={32} />
       </Link>
       {main.map((i) => <NavItem key={i.label} item={i} path={path} onGo={() => setOpen(false)} />)}
       <div className="my-3 border-t border-border" />
@@ -95,7 +96,7 @@ function PortalLayout() {
           <div className="min-w-0">
             {/* Phones and tablets: a bar with the menu button. */}
             <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
-              <Link to="/portal" className="flex items-center gap-2 font-display font-bold"><span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-xs text-accent-foreground">N</span> NemWeb</Link>
+              <Link to="/portal" aria-label="NemWeb – Hjem" className="flex items-center"><BrandLogo size={28} /></Link>
               <button type="button" onClick={() => setOpen(true)} aria-label="Åbn menu" className="relative grid h-10 w-10 place-items-center rounded-full border border-border">
                 <Menu className="h-5 w-5" />
                 {info.unread > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary" aria-label={`${info.unread} nye henvendelser`} />}

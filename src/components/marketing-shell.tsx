@@ -1,4 +1,5 @@
 import { Link, useLoaderData } from "@tanstack/react-router";
+import { BrandLogo } from "@/components/brand-logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
@@ -32,9 +33,8 @@ function usePagesMenu(): Shell {
 
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link to="/" className={`flex items-center gap-2 font-display text-lg font-bold tracking-tight ${light ? "text-ink-foreground" : ""}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent font-display text-sm font-bold text-accent-foreground">N</span>
-      NemWeb
+    <Link to="/" aria-label="NemWeb – til forsiden" className="flex items-center">
+      <BrandLogo size={34} dark={light} />
     </Link>
   );
 }

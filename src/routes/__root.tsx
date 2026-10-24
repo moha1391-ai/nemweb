@@ -90,6 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "NemWeb – hjemmeside med AI" },
       { property: "og:description", content: "Professionelle hjemmesider til danske små virksomheder." },
       { property: "og:type", content: "website" },
+      { name: "theme-color", content: "#EE9A4A" },
       { name: "twitter:card", content: "summary_large_image" },
       
     ],
@@ -104,7 +105,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      // NemWeb's mark (src/components/brand-logo.tsx): SVG where supported, .ico as fallback, and app icons.
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/site.webmanifest" },
     ],
   }),
   shellComponent: RootShell,

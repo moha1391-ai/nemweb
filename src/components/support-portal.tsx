@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandMark } from "@/components/brand-logo";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, Loader2, MessageCircle, X } from "lucide-react";
 import { toast } from "sonner";
@@ -110,7 +111,7 @@ export function SupportBubble() {
       {open && (
         <div role="dialog" aria-label="Support" className="flex h-[min(560px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-border bg-background shadow-float animate-in fade-in slide-in-from-bottom-4">
           <div className="flex items-center gap-3 border-b border-border bg-card px-4 py-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-accent font-display text-sm font-bold text-accent-foreground">N</span>
+            <BrandMark size={36} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">NemWeb support</p>
               <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><OnlineDot online={status.online} /> {status.online ? "Online nu" : "Svarer på mail og her"}</p>

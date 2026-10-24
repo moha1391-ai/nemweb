@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { BrandLogo } from "@/components/brand-logo";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { MessageCircle, BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
 import { adminLogout } from "@/functions/auth";
@@ -74,9 +75,8 @@ export function AdminShell({ me, children }: { me: { name: string | null; userna
 
   const sidebar = (
     <nav className="flex h-full flex-col gap-1 p-3 text-[14px]">
-      <Link to="/admin" className="mb-4 flex items-center gap-2 px-2 pt-1 font-display text-[17px] font-bold text-sidebar-foreground">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-[13px] text-primary-foreground">N</span>
-        NemWeb <span className="rounded bg-sidebar-accent px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground">Admin</span>
+      <Link to="/admin" className="mb-4 flex items-center gap-2 px-2 pt-1">
+        <BrandLogo size={28} dark={dark} /> <span className="rounded bg-sidebar-accent px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground">Admin</span>
       </Link>
       {NAV.map(({ to, label, icon: Icon, ...rest }) => {
         const active = "exact" in rest ? path === to || path === `${to}/` : path.startsWith(to);

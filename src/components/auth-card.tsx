@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { Link } from "@tanstack/react-router";
 
 // Centered card used by every login, sign-up and password page.
@@ -6,9 +7,8 @@ export function AuthCard({ title, subtitle, children, footer, dark }: { title: s
   return (
     <div className={`grid min-h-screen place-items-center px-4 py-12 ${dark ? "bg-ink text-ink-foreground" : "bg-background"}`}>
       <div className="w-full max-w-sm">
-        <Link to="/" className={`mb-8 flex items-center justify-center gap-2 font-display text-lg font-bold ${dark ? "text-ink-foreground" : ""}`}>
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm text-accent-foreground">N</span>
-          NemWeb
+        <Link to="/" aria-label="NemWeb – til forsiden" className="mb-8 flex items-center justify-center">
+          <BrandLogo size={36} dark={dark} />
         </Link>
         <div className="rounded-[24px] border border-border bg-card p-7 text-card-foreground shadow-float">
           <h1 className="font-display text-2xl">{title}</h1>
