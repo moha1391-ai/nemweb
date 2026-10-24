@@ -544,13 +544,14 @@ function HomeEditor() {
         )}
       </nav>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 overflow-hidden bg-muted p-4">
           <Preview key={frameSrc} frame={frame} src={frameSrc} width={device === "desktop" ? 1280 : 390} />
           <p className="pointer-events-none absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-[13px] font-medium text-background shadow-lg"><Sparkles className="h-4 w-4" /> Klik på en tekst for at rette den. Klik på en sektion for flere valg.</p>
         </div>
         {panel && body && (
-          <aside className="flex w-[440px] shrink-0 flex-col border-l border-border bg-card">
+          // Over the page, as in the customers' editor, so the preview keeps its size.
+          <aside className="absolute inset-y-0 right-0 z-30 flex w-[440px] flex-col border-l border-border bg-card shadow-float animate-in slide-in-from-right-8 fade-in duration-200">
             <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Title className="h-5 w-5" /></span>
               <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{panelTitle}</h2>

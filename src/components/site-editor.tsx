@@ -478,7 +478,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-card to-transparent" />
       </div>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {/* The page, at the chosen device width. */}
         <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-6" onClick={(e) => { if (e.target === e.currentTarget) select(undefined); }}>
           {servicePage && (
@@ -503,7 +503,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
 
         {/* The open task, on the right (computer and large tablets). */}
         {panel && body && (
-          <aside className={`hidden shrink-0 flex-col border-l border-border bg-card lg:flex ${wideDesign ? "w-[min(52vw,680px)]" : "w-[440px]"}`}>
+          // Over the page rather than beside it, so the page keeps its full width while a panel is open.
+          <aside className={`absolute inset-y-0 right-0 z-30 hidden flex-col border-l border-border bg-card shadow-float animate-in slide-in-from-right-8 fade-in duration-200 lg:flex ${wideDesign ? "w-[min(52vw,680px)]" : "w-[440px]"}`}>
             <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><TitleIcon className="h-5 w-5" /></span>
               <h2 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h2>
