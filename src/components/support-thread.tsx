@@ -15,6 +15,8 @@ const time = (iso: string) => {
   return d.toLocaleString("da-DK", today ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
+const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
+
 export function SupportThread({ messages, me, names, className = "" }: { messages: ThreadMessage[]; me: "customer" | "admin"; names: { customer: string; admin: string }; className?: string }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages.length]);
@@ -24,8 +26,12 @@ export function SupportThread({ messages, me, names, className = "" }: { message
         const mine = m.author === me;
         return (
           <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-            <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border bg-card"}`}>{m.body}</div>
-            <span className="mt-1 px-1 text-[11px] text-muted-foreground">{mine ? "Dig" : names[m.author]} · {time(m.createdAt)}</span>
+            <div className={`flex max-w-[85%] items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+              {/* The other side's initial, so it is clear who wrote. */}
+              {!mine && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-[13px] font-bold text-accent-foreground">{initial(names[m.author])}</span>}
+              <div className={`whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border bg-card"}`}>{m.body}</div>
+            </div>
+            <span className={`mt-1 text-[12px] text-muted-foreground ${mine ? "px-1" : "pl-11"}`}><b className="font-semibold text-foreground">{mine ? "Dig" : names[m.author]}</b> · {time(m.createdAt)}</span>
           </div>
         );
       })}

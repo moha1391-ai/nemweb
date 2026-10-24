@@ -101,7 +101,21 @@ export async function getThread(id: string, viewer: { customer: string } | "admi
   const messages = await db.select().from(schema.supportMessages).where(eq(schema.supportMessages.ticketId, t.id)).orderBy(schema.supportMessages.createdAt);
   // Reading marks it read for that side.
   await db.update(schema.supportTickets).set(viewer === "admin" ? { adminReadAt: new Date() } : { customerReadAt: new Date() }).where(eq(schema.supportTickets.id, t.id));
-  return { ticket: toTicket(t), messages: messages.map(toMessage), customerId: viewer === "admin" ? t.userId : null };
+  return { ticket: toTicket(t), messages: messages.map(toMessage), customerId: viewer === "admin" ? t.userId : null, customer: viewer === "admin" ? await customerCard(t.userId) : null };
+}
+
+// Who wrote, for the admin: the customer's details and their latest site.
+async function customerCard(userId: string) {
+  const db = await getDb();
+  const [u] = await db.select({ name: schema.users.name, email: schema.users.email, company: schema.users.company, phone: schema.users.phone }).from(schema.users).where(eq(schema.users.id, userId));
+  const [site] = await db.select({ slug: schema.sites.slug, status: schema.sites.status, data: schema.sites.data }).from(schema.sites).where(eq(schema.sites.userId, userId)).orderBy(desc(schema.sites.updatedAt)).limit(1);
+  return {
+    name: u?.name ?? null,
+    email: u?.email ?? "",
+    company: u?.company ?? null,
+    phone: u?.phone ?? null,
+    site: site ? { name: (site.data as { business?: { name?: string } }).business?.name ?? site.slug, slug: site.slug, status: site.status } : null,
+  };
 }
 
 export async function createTicket(userId: string, subject: string, body: string) {
