@@ -1,5 +1,6 @@
 import { ImageIcon, Quote, Sparkles } from "lucide-react";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
+import { GalleryGrid, ServiceCards } from "@/components/marketing-blocks";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
 import type { MarketingPage, PageBlock } from "@/lib/marketing-pages";
@@ -27,7 +28,7 @@ function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: b
   switch (b.type) {
     case "hero":
       return (
-        <Block id={b.id} className={`relative overflow-hidden ${first ? "-mt-20 pb-20 pt-36" : "py-20"}`} style={{ background: "radial-gradient(ellipse at 15% 0%, oklch(0.88 0.11 62 / 0.5), transparent 55%), radial-gradient(ellipse at 90% 30%, oklch(0.92 0.07 70 / 0.5), transparent 50%)" }}>
+        <Block id={b.id} className={`relative overflow-hidden ${first ? "-mt-20 pb-20 pt-36" : "py-20"}`} style={{ background: "radial-gradient(ellipse at 15% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.5)), transparent 55%), radial-gradient(ellipse at 90% 30%, var(--glow-2, oklch(0.92 0.07 70 / 0.5)), transparent 50%)" }}>
           <div className="container-page max-w-4xl text-center">
             {show(b.tag) && <Tag><E path={p("tag")} value={b.tag} placeholder="Mærke" /></Tag>}
             <h1 className="display-xl mt-4"><Two title={b.title} highlight={b.highlight} path={`blocks.${i}`} /></h1>
@@ -91,6 +92,25 @@ function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: b
           </div>
         </Block>
       );
+    case "services":
+      if (!b.items.length && !editing) return null;
+      return (
+        <Block id={b.id} className="py-16">
+          <div className="container-page text-center">
+            {show(b.tag) && <Tag><E path={p("tag")} value={b.tag} placeholder="Mærke" /></Tag>}
+            {show(b.heading) && <h2 className="display-lg mt-4"><E path={p("heading")} value={b.heading} placeholder="Overskrift" /></h2>}
+          </div>
+          <div className="container-page mt-10"><ServiceCards items={b.items} base={`blocks.${i}`} editing={editing} /></div>
+        </Block>
+      );
+    case "gallery":
+      if (!b.images.length && !editing) return null;
+      return (
+        <Block id={b.id} className="py-16">
+          {show(b.heading) && <div className="container-page text-center"><h2 className="display-lg"><E path={p("heading")} value={b.heading} placeholder="Overskrift" /></h2></div>}
+          <div className="container-page mt-10"><GalleryGrid images={b.images} editing={editing} /></div>
+        </Block>
+      );
     case "quotes":
       // Real quotes only: without any, nothing on the live page.
       if (!b.items.length && !editing) return null;
@@ -132,7 +152,7 @@ function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: b
     case "cta":
       return (
         <Block id={b.id} className="container-page py-12">
-          <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, oklch(0.88 0.11 62 / 0.55), transparent 70%), var(--color-secondary)" }}>
+          <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.55)), transparent 70%), var(--color-secondary)" }}>
             <h2 className="display-xl mx-auto max-w-2xl"><Two title={b.title} highlight={b.highlight} path={`blocks.${i}`} /></h2>
             {show(b.text) && <p className="lede mx-auto mt-4 max-w-md"><E path={p("text")} value={b.text} placeholder="Tekst" /></p>}
             <CtaPill className="mt-8">{editing ? <E path={p("button")} value={b.button} /> : b.button}</CtaPill>

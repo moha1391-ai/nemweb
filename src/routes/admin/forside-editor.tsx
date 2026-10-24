@@ -1,12 +1,14 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileText, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered, Building2, Menu as MenuIcon } from "lucide-react";
+import { ChevronDown, FileText, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered, Building2, Menu as MenuIcon, Palette, Wrench, GalleryHorizontalEnd as GalleryIcon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { ImagePicker } from "@/components/image-picker";
+import { GalleryPicker, ImagePicker } from "@/components/image-picker";
+import { BRAND_PRESETS, isHex } from "@/lib/brand";
+import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
 import { CharCount, Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
 import { TaskBar, type Task } from "@/components/editor/task-bar";
 import { ICONS } from "@/components/marketing-edit";
@@ -43,19 +45,23 @@ export const Route = createFileRoute("/admin/forside-editor")({
 });
 
 type Key = "hero" | HomeSectionId | "seo" | "sections";
-const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
+const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, services: Wrench, gallery: GalleryIcon, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
 // The icon of each kind of block on an extra page.
-const BLOCK_ICON: Record<BlockType, LucideIcon> = { hero: LayoutTemplate, text: AlignLeft, imageText: ImageIcon, cards: ListChecks, quotes: MessageSquareQuote, faq: CircleHelp, cta: Megaphone };
+const BLOCK_ICON: Record<BlockType, LucideIcon> = { hero: LayoutTemplate, text: AlignLeft, imageText: ImageIcon, cards: ListChecks, services: Wrench, gallery: GalleryIcon, quotes: MessageSquareQuote, faq: CircleHelp, cta: Megaphone };
 // The editor's tasks, as in the customers' editor; the same on every page.
 const SITE_TASKS: Task[] = [
-  { id: "sections", label: "Afsnit", icon: LayoutList },
-  { id: "menu", label: "Menu", icon: MenuIcon },
+  { id: "design", label: "Design", icon: LayoutTemplate },
+  { id: "colors", label: "Farver", icon: Palette },
   { id: "company", label: "Firma", icon: Building2 },
+  { id: "gallery", label: "Galleri", icon: GalleryIcon },
+  { id: "services", label: "Ydelser", icon: Wrench },
+  { id: "menu", label: "Menu", icon: MenuIcon },
+  { id: "sections", label: "Afsnit", icon: LayoutList },
   { id: "seo", label: "Google", icon: Search },
 ];
-const SITE_PANELS = ["sections", "menu", "company", "seo", "add"];
-// The menu and footer the preview shows while they are being edited.
-const shellOf = (d: { home: HomeContent; pages: MarketingPage[] }) => ({ ...marketingMenu(d.pages), shell: d.home.shell });
+const SITE_PANELS = ["design", "colors", "sections", "menu", "company", "seo", "add", "gallery", "services"];
+// The menu, footer and look the preview shows while they are being edited.
+const shellOf = (d: { home: HomeContent; pages: MarketingPage[] }) => ({ ...marketingMenu(d.pages), shell: d.home.shell, brand: d.home.brand });
 const title = (k: Key) => (k === "sections" ? "Afsnit" : HOME_SECTION_LABELS[k]);
 
 const uploadImage = async (file: File) => {
@@ -151,7 +157,7 @@ function HomeEditor() {
   const open = (k: string | null) => {
     setPanel(k);
     send({ type: PREVIEW_SELECTED, section: k });
-    if (k && !SITE_PANELS.includes(k)) send({ type: PREVIEW_SCROLL, section: k });
+    if (k && (!SITE_PANELS.includes(k) || (!pageRef.current && (k === "gallery" || k === "services")))) send({ type: PREVIEW_SCROLL, section: k });
   };
   const goTo = (id: string | null) => {
     setPageId(id);
@@ -428,6 +434,30 @@ function HomeEditor() {
       </Group>
     ),
     seo: <SeoFields value={c.seo} onChange={(seo) => set("seo", seo)} />,
+    services: (
+      <>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.services.tag} onChange={(e) => set("services", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.services} onChange={(v) => set("services", v)} />
+          <Field label="Tekst"><Textarea rows={2} value={c.services.text} onChange={(e) => set("services", { text: e.target.value })} /></Field>
+        </Group>
+        <Group title={`Ydelser (${c.services.items.length})`} hint="Hver ydelse kan føre til en af NemWebs egne sider. Sektionen vises først, når der er mindst én.">
+          <ServiceList items={c.services.items} pages={doc.pages} onChange={(items) => set("services", { items })} />
+        </Group>
+      </>
+    ),
+    gallery: (
+      <>
+        <Group title="Toppen af sektionen">
+          <Field label="Lille mærke"><Input value={c.gallery.tag} onChange={(e) => set("gallery", { tag: e.target.value })} /></Field>
+          <TwoLineField value={c.gallery} onChange={(v) => set("gallery", v)} />
+          <Field label="Tekst"><Textarea rows={2} value={c.gallery.text} onChange={(e) => set("gallery", { text: e.target.value })} /></Field>
+        </Group>
+        <Group title={`Billeder (${c.gallery.images.length})`} hint="Galleriet vises først, når der er mindst ét billede.">
+          <GalleryPicker images={c.gallery.images} max={12} onChange={(images) => set("gallery", { images })} upload={uploadImage} />
+        </Group>
+      </>
+    ),
   };
 
   const sectionTools = (id: HomeSectionId) => {
@@ -493,6 +523,13 @@ function HomeEditor() {
       <Button variant="outline" className="w-full border-dashed" onClick={() => open("add")}><Plus className="h-4 w-4" /> Tilføj blok</Button>
     </div>
   );
+  const addBlock = (type: BlockType) => {
+    if (!page) return;
+    const b = newBlock(type);
+    // New blocks go before a closing call to action, which normally ends the page.
+    updatePage(page.id, (x) => { const at = x.blocks.at(-1)?.type === "cta" && type !== "cta" ? x.blocks.length - 1 : x.blocks.length; const a = [...x.blocks]; a.splice(at, 0, b); return { ...x, blocks: a }; });
+    open(b.id);
+  };
   const moveBlock = (i: number, d: -1 | 1) =>
     page && updatePage(page.id, (x) => { const a = [...x.blocks]; const j = i + d; if (j < 0 || j >= a.length) return x; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...x, blocks: a }; });
   // The site-wide panels: the same on the front page and on every extra page.
@@ -515,25 +552,32 @@ function HomeEditor() {
       </Group>
     ),
     seo: page ? <SeoFields value={page.seo} onChange={(seo) => updatePage(page.id, (p) => ({ ...p, seo }))} /> : fields.seo,
+    design: <DesignPanel value={c.brand.font} onChange={(font) => set("brand", { font })} />,
+    colors: <ColorsPanel value={c.brand} onChange={(v) => set("brand", v)} />,
+    // On an extra page without one: a way to add it (with one, its block opens instead).
+    ...(page
+      ? Object.fromEntries((["gallery", "services"] as const).map((type) => [type, (
+          <div key={type} className="space-y-4 text-[15px]">
+            <p className="text-muted-foreground">{type === "gallery" ? "Siden har ikke et galleri endnu." : "Siden har ingen ydelser endnu."} Tilføj en blok, så kommer den før afslutningen.</p>
+            <Button onClick={() => addBlock(type)}><Plus className="h-4 w-4" /> Tilføj {type === "gallery" ? "galleri" : "ydelser"}</Button>
+          </div>
+        )]))
+      : {}),
   };
   const homeKey = panel as Key | null;
   const block = page && panel ? page.blocks.find((b) => b.id === panel) : undefined;
   const blockIndex = page && block ? page.blocks.indexOf(block) : -1;
-  const body = panel && sitePanels[panel] ? (
+  const body = panel && sitePanels[panel] && (page || (panel !== "gallery" && panel !== "services")) ? (
     sitePanels[panel]
   ) : page ? (
     panel === "sections" ? (
       blocksList
     ) : panel === "add" ? (
-      <AddBlock onAdd={(type) => {
-        const b = newBlock(type);
-        // New blocks go before a closing call to action, which normally ends the page.
-        updatePage(page.id, (x) => { const at = x.blocks.at(-1)?.type === "cta" && type !== "cta" ? x.blocks.length - 1 : x.blocks.length; const a = [...x.blocks]; a.splice(at, 0, b); return { ...x, blocks: a }; });
-        open(b.id);
-      }} />
+      <AddBlock onAdd={addBlock} />
     ) : block ? (
       <BlockFields
         block={block}
+        pages={doc.pages}
         index={blockIndex}
         count={page.blocks.length}
         onChange={(next) => updatePage(page.id, (x) => ({ ...x, blocks: x.blocks.map((y) => (y.id === block.id ? next : y)) }))}
@@ -547,11 +591,13 @@ function HomeEditor() {
       {fields[homeKey as Exclude<Key, "sections">]}
     </div>
   ) : null;
-  const siteTask = SITE_TASKS.find((t) => t.id === panel);
+  // Galleri and Ydelser are parts of the page: their task lights up while one is open.
+  const partTask = block && (block.type === "gallery" || block.type === "services") ? block.type : !page && (panel === "gallery" || panel === "services") ? panel : null;
+  const siteTask = SITE_TASKS.find((t) => t.id === panel && (page || !partTask));
   const Title = siteTask ? siteTask.icon : page ? (panel === "add" ? Plus : block ? BLOCK_ICON[block.type] : FileText) : homeKey && KEY_ICON[homeKey] ? KEY_ICON[homeKey] : LayoutList;
   const panelTitle = siteTask ? siteTask.label : page ? (panel === "add" ? "Tilføj blok" : block ? BLOCK_INFO[block.type].label : "") : homeKey && homeKey in KEY_ICON ? title(homeKey) : "";
   // A section or block that is open belongs to Afsnit, as in the customers' editor.
-  const activeTask = !panel ? null : siteTask ? siteTask.id : "sections";
+  const activeTask = !panel ? null : partTask ?? (siteTask ? siteTask.id : "sections");
   const statusEl = (
     <span role="status" aria-live="polite" className={`flex items-center gap-1.5 text-[13px] font-medium ${status === "error" ? "text-destructive" : "text-primary"}`}>
       {status === "error" ? <><AlertTriangle className="h-4 w-4" />{problem ?? "Kunne ikke gemme"}</> : status === "saving" ? <><Loader2 className="h-4 w-4 animate-spin" />Gemmer…</> : <><CircleCheck className="h-4 w-4" />Gemmes automatisk</>}
@@ -584,7 +630,7 @@ function HomeEditor() {
         </div>
       </header>
 
-      <TaskBar groups={[SITE_TASKS]} active={activeTask} onPick={(id) => open(activeTask === id ? null : id)} />
+      <TaskBar groups={[SITE_TASKS]} active={activeTask} onPick={(id) => open(activeTask === id ? null : (id === "gallery" || id === "services") && page ? (page.blocks.find((b) => b.type === id)?.id ?? id) : id)} />
 
       <div className="relative flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 overflow-hidden bg-muted p-4">
@@ -716,7 +762,7 @@ function AddBlock({ onAdd }: { onAdd: (type: BlockType) => void }) {
 }
 
 // The fields of one block on an extra page (all of them can also be typed right on the page).
-function BlockFields({ block: b, index, count, onChange, onMove, onDelete }: { block: PageBlock; index: number; count: number; onChange: (b: PageBlock) => void; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
+function BlockFields({ block: b, index, count, pages, onChange, onMove, onDelete }: { block: PageBlock; index: number; count: number; pages: MarketingPage[]; onChange: (b: PageBlock) => void; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const set = (patch: Record<string, unknown>) => onChange({ ...b, ...patch } as PageBlock);
   const text = (k: string, label: string, rows = 0, placeholder = "") => (
     <Field label={label}>
@@ -771,6 +817,25 @@ function BlockFields({ block: b, index, count, onChange, onMove, onDelete }: { b
               summary={(it) => { const Icon = ICONS[it.icon]; return { title: it.title, text: it.text, icon: <Icon className="h-5 w-5" /> }; }}
               render={(it, up) => <CardFields item={it} update={up} />}
             />
+          </Group>
+        </>
+      )}
+      {b.type === "services" && (
+        <>
+          <Group title="Toppen af sektionen">
+            {text("tag", "Lille mærke")}
+            {text("heading", "Overskrift")}
+          </Group>
+          <Group title={`Ydelser (${b.items.length})`} hint="Hver ydelse kan føre til en af NemWebs egne sider.">
+            <ServiceList items={b.items} pages={pages} onChange={(items) => set({ items })} />
+          </Group>
+        </>
+      )}
+      {b.type === "gallery" && (
+        <>
+          <Group title="Toppen af sektionen">{text("heading", "Overskrift")}</Group>
+          <Group title={`Billeder (${b.images.length})`} hint="Galleriet vises først, når der er mindst ét billede.">
+            <GalleryPicker images={b.images} max={12} onChange={(images) => set({ images })} upload={uploadImage} />
           </Group>
         </>
       )}
@@ -889,6 +954,102 @@ function SeoFields({ value, onChange }: { value: { title: string; description: s
       <Field label="Titel"><Input value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} /><CharCount n={value.title.length} max={60} /></Field>
       <Field label="Beskrivelse"><Textarea rows={3} value={value.description} onChange={(e) => onChange({ ...value, description: e.target.value })} /><CharCount n={value.description.length} max={155} /></Field>
     </Group>
+  );
+}
+
+type ServiceItem = { icon: (typeof FACT_ICONS)[number]; title: string; text: string; image: string; link: string };
+// Ydelser, on the front page and on extra pages: the same list as the customers' services.
+function ServiceList({ items, pages, onChange }: { items: ServiceItem[]; pages: MarketingPage[]; onChange: (v: ServiceItem[]) => void }) {
+  return (
+    <ItemList
+      items={items}
+      max={9}
+      onChange={onChange}
+      fresh={() => ({ icon: "sparkles" as const, title: "", text: "", image: "", link: "" })}
+      addLabel="Tilføj ydelse"
+      empty="Ingen ydelser endnu."
+      summary={(it) => { const Icon = ICONS[it.icon]; return { title: it.title, text: it.text, image: it.image || undefined, icon: <Icon className="h-5 w-5" /> }; }}
+      render={(it, up) => (
+        <>
+          <Field label="Navn"><Input value={it.title} onChange={(e) => up({ title: e.target.value })} /></Field>
+          <Field label="Kort tekst"><Textarea rows={3} value={it.text} onChange={(e) => up({ text: e.target.value })} /></Field>
+          <Field label="Billede (valgfrit)"><ImagePicker value={it.image} photo emptyHint="Uden billede vises ikonet." onChange={(image) => up({ image })} upload={uploadImage} /></Field>
+          {!it.image && <Field label="Ikon"><IconPicker value={it.icon} icons={ICONS} onChange={(icon) => up({ icon })} /></Field>}
+          <Field label="Fører til" hint="En af NemWebs egne sider. Opret sider under Menu.">
+            <select value={it.link} onChange={(e) => up({ link: e.target.value })} className="h-10 w-full rounded-full border border-input bg-background px-4 text-[14px]">
+              <option value="">Ingen side</option>
+              {pages.map((p) => <option key={p.id} value={p.slug}>{p.title || p.slug}</option>)}
+            </select>
+          </Field>
+        </>
+      )}
+    />
+  );
+}
+
+// Design: the font pair on NemWeb's own pages, shown in its own letters.
+function DesignPanel({ value, onChange }: { value: string; onChange: (font: string) => void }) {
+  const options: { id: string; label: string; head: string; body: string }[] = [
+    { id: "", label: "NemWeb (Comfortaa / Figtree)", head: "Comfortaa", body: "Figtree" },
+    ...(Object.keys(FONTS) as FontId[]).map((id) => ({ id, label: FONTS[id].label, head: FONTS[id].head, body: FONTS[id].body })),
+  ];
+  return (
+    <Group title="Skrifttype" hint="Overskrifter og tekst på alle NemWebs egne sider. Portalen og editoren bruger altid NemWebs egen.">
+      {(Object.keys(FONTS) as FontId[]).map((id) => <link key={id} rel="stylesheet" href={googleFontsHref(id)} precedence="default" />)}
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((o) => {
+          const on = value === o.id;
+          return (
+            <button key={o.id || "nemweb"} type="button" onClick={() => onChange(o.id)} aria-pressed={on} className={`rounded-xl border p-3 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card hover:border-foreground/30"}`}>
+              <div className="text-[22px] font-bold leading-tight" style={{ fontFamily: `"${o.head}", system-ui` }}>Aa Hej</div>
+              <div className="mt-1 text-[13px]" style={{ fontFamily: `"${o.body}", system-ui` }}>Hjemmesider til alle</div>
+              <div className="mt-2 truncate text-[11px] text-muted-foreground">{o.label}</div>
+            </button>
+          );
+        })}
+      </div>
+    </Group>
+  );
+}
+
+// Farver: ready colour sets, or each colour by hand. Empty = NemWeb's own.
+function ColorsPanel({ value, onChange }: { value: HomeContent["brand"]; onChange: (v: Partial<HomeContent["brand"]>) => void }) {
+  const fields: [keyof Omit<HomeContent["brand"], "font">, string, string, string][] = [
+    ["primary", "Hovedfarve", "Knapper, links og anden linje i overskrifter", "#c2410c"],
+    ["accent", "Accentfarve", "Knappen i menuen, mærker og den bløde glød", "#f59e42"],
+    ["ink", "Mørk farve", "Bunden af siden", "#3b2418"],
+  ];
+  return (
+    <div className="space-y-4">
+      <Group title="Farvesæt" hint="Tryk på et sæt. NemWeb er de oprindelige farver.">
+        <div className="grid grid-cols-2 gap-2">
+          {BRAND_PRESETS.map((p) => {
+            const on = p.primary === value.primary && p.accent === value.accent && p.ink === value.ink;
+            return (
+              <button key={p.name} type="button" onClick={() => onChange({ primary: p.primary, accent: p.accent, ink: p.ink })} aria-pressed={on} className={`flex items-center gap-3 rounded-xl border p-3 text-left text-[14px] font-semibold ${on ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border bg-card hover:border-foreground/30"}`}>
+                <span className="flex -space-x-1.5">
+                  {[p.primary || "#c2410c", p.accent || "#f59e42", p.ink || "#3b2418"].map((c, i) => <span key={i} className="h-6 w-6 rounded-full border-2 border-card" style={{ background: c }} />)}
+                </span>
+                {p.name}
+              </button>
+            );
+          })}
+        </div>
+      </Group>
+      <Group title="Egne farver">
+        {fields.map(([k, label, hint, fallback]) => (
+          <Field key={k} label={label} hint={hint}>
+            <div className="flex items-center gap-2">
+              <label className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border" style={{ background: isHex(value[k]) ? value[k] : fallback }}>
+                <input type="color" value={isHex(value[k]) ? value[k] : fallback} onChange={(e) => onChange({ [k]: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
+              </label>
+              <Input value={value[k]} placeholder="NemWebs egen" maxLength={7} onChange={(e) => onChange({ [k]: e.target.value.trim() })} className="font-mono" />
+            </div>
+          </Field>
+        ))}
+        <Button variant="ghost" size="sm" onClick={() => onChange({ primary: "", accent: "", ink: "" })}><RotateCcw className="h-4 w-4" /> Brug NemWebs egne farver</Button>
+      </Group>
+    </div>
   );
 }
 

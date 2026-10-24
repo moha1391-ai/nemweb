@@ -2,13 +2,15 @@
 // The defaults are the page as written; admin's version is stored in the content.home setting.
 import { z } from "zod";
 
-export const HOME_SECTIONS = ["steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const;
+export const HOME_SECTIONS = ["steps", "examples", "services", "facts", "gallery", "testimonials", "pricing", "compare", "faq", "cta"] as const;
 export type HomeSectionId = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionId | "hero" | "seo", string> = {
   hero: "Topsektion",
   steps: "Sådan virker det",
   examples: "Eksempler",
+  services: "Ydelser",
+  gallery: "Galleri",
   facts: "Fakta",
   testimonials: "Udtalelser",
   pricing: "Priser",
@@ -43,6 +45,14 @@ export const homeContentSchema = z.object({
   steps: heading.extend({ tag: text(40), items: z.array(z.object({ title: text(60), text: text(200) })).max(4) }),
   examples: heading.extend({ tag: text(40), text: text(300) }),
   facts: z.object({ tag: text(40), title: text(120), items: z.array(z.object({ icon: z.enum(FACT_ICONS), title: text(60), text: text(240) })).max(9) }),
+  // What NemWeb offers, as cards; each can lead to one of NemWeb's own pages (its slug).
+  services: heading.extend({
+    tag: text(40),
+    text: text(300),
+    items: z.array(z.object({ icon: z.enum(FACT_ICONS), title: text(60), text: text(240), image: text(300), link: text(60) })).max(9),
+  }),
+  // Photos (uploaded by admin); the section shows nothing until there is one.
+  gallery: heading.extend({ tag: text(40), text: text(300), images: z.array(text(300)).max(12) }),
   // Real quotes from real customers only; the section shows nothing until there is one.
   testimonials: heading.extend({
     tag: text(40),
@@ -57,6 +67,13 @@ export const homeContentSchema = z.object({
   }),
   faq: heading.extend({ tag: text(40), text: text(300), items: z.array(z.object({ q: text(150), a: text(800) })).max(12) }),
   cta: heading.extend({ text: text(200), button: text(30) }),
+  // NemWeb's own look on its own pages: a font pair (or NemWeb's own) and colours ("" = NemWeb's own).
+  brand: z.object({
+    font: z.string().max(40),
+    primary: z.string().max(9),
+    accent: z.string().max(9),
+    ink: z.string().max(9),
+  }),
   // The menu and footer on all of NemWeb's own pages.
   shell: z.object({
     showTemplates: z.boolean(),
@@ -71,8 +88,8 @@ export type HomeContent = z.infer<typeof homeContentSchema>;
 
 export const DEFAULT_HOME: HomeContent = {
   order: [...HOME_SECTIONS],
-  // Hidden until admin has added real quotes.
-  hidden: ["testimonials"],
+  // Hidden until admin has added real quotes, photos and services.
+  hidden: ["testimonials", "gallery", "services"],
   seo: {
     title: "NemWeb – en hjemmeside, der ligner jer",
     description: "NemWeb designer en hjemmeside til din virksomhed ud fra jeres personlighed. Én gennemarbejdet side med tekster skrevet til jer. Hosting, SEO og ændringer inkluderet.",
@@ -112,6 +129,8 @@ export const DEFAULT_HOME: HomeContent = {
       { icon: "phone", title: "Mobilvenlig", text: "Siden ser skarp ud på telefon, tablet og computer." },
     ],
   },
+  services: { tag: "Ydelser", title: "Det kan NemWeb", highlight: "hjælpe med", text: "", items: [] },
+  gallery: { tag: "Galleri", title: "Udvalgte sider", highlight: "", text: "", images: [] },
   testimonials: { tag: "Udtalelser", title: "Det siger vores kunder", highlight: "", items: [] },
   pricing: { tag: "Priser", title: "Enkle priser.", highlight: "Alt er med." },
   compare: {
@@ -135,6 +154,7 @@ export const DEFAULT_HOME: HomeContent = {
     ],
   },
   cta: { title: "Klar til at komme i gang?", highlight: "Det tager kun få minutter.", text: "Gratis at prøve. Intet kreditkort. Ingen binding.", button: "Lav min hjemmeside" },
+  brand: { font: "", primary: "", accent: "", ink: "" },
   shell: {
     showTemplates: true,
     showPricing: true,
@@ -149,7 +169,7 @@ export const DEFAULT_HOME: HomeContent = {
 export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined): HomeContent {
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
-  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "shell"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "brand", "shell", "services", "gallery"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
   // Sections added since the version was saved come in their default place, hidden as by default.
   const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
   merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];

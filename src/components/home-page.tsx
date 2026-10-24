@@ -3,6 +3,7 @@ import { useContext, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ClipboardList, Eye, Layers, Sparkles } from "lucide-react";
 import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
+import { GalleryGrid, ServiceCards } from "@/components/marketing-blocks";
 import { PricingTable } from "@/components/pricing-table";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
@@ -114,6 +115,26 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
         </div>
       </Block>
     ),
+    services: c.services.items.length || editing ? (
+      <Block key="services" id="services" className="py-24">
+        <div className="container-page text-center">
+          {(c.services.tag || editing) && <Tag><E path="services.tag" value={c.services.tag} placeholder="Mærke" /></Tag>}
+          <h2 className="display-lg mx-auto mt-4 max-w-3xl"><Two {...c.services} path="services" /></h2>
+          {(c.services.text || editing) && <p className="lede mx-auto mt-4 max-w-xl"><E path="services.text" value={c.services.text} multiline placeholder="Tekst" /></p>}
+        </div>
+        <div className="container-page mt-12"><ServiceCards items={c.services.items} base="services" editing={!!editing} /></div>
+      </Block>
+    ) : null,
+    gallery: c.gallery.images.length || editing ? (
+      <Block key="gallery" id="gallery" className="py-24">
+        <div className="container-page text-center">
+          {(c.gallery.tag || editing) && <Tag><E path="gallery.tag" value={c.gallery.tag} placeholder="Mærke" /></Tag>}
+          <h2 className="display-lg mx-auto mt-4 max-w-3xl"><Two {...c.gallery} path="gallery" /></h2>
+          {(c.gallery.text || editing) && <p className="lede mx-auto mt-4 max-w-xl"><E path="gallery.text" value={c.gallery.text} multiline placeholder="Tekst" /></p>}
+        </div>
+        <div className="container-page mt-12"><GalleryGrid images={c.gallery.images} editing={!!editing} /></div>
+      </Block>
+    ) : null,
     testimonials: <Testimonials key="testimonials" c={c} />,
     pricing: (
       <Block key="pricing" id="pricing" className="py-24">
@@ -167,7 +188,7 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
     ),
     cta: (
       <Block key="cta" id="cta" className="container-page">
-        <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, oklch(0.88 0.11 62 / 0.55), transparent 70%), var(--color-secondary)" }}>
+        <div className="rounded-[32px] px-6 py-16 text-center md:py-20" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.55)), transparent 70%), var(--color-secondary)" }}>
           <h2 className="display-xl mx-auto max-w-2xl"><Two {...c.cta} path="cta" /></h2>
           {(c.cta.text || editing) && <p className="lede mx-auto mt-4 max-w-md"><E path="cta.text" value={c.cta.text} placeholder="Tekst" /></p>}
           <CtaPill className="mt-8">{editing ? <E path="cta.button" value={c.cta.button} /> : c.cta.button}</CtaPill>
@@ -180,7 +201,7 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
     <Editing.Provider value={editing}>
     <MarketingShell>
       {/* Hero: promise and checklist on the left, the start form on the right. */}
-      <Block id="hero" className="relative -mt-20 overflow-hidden pb-20 pt-36" style={{ background: "radial-gradient(ellipse at 15% 0%, oklch(0.88 0.11 62 / 0.5), transparent 55%), radial-gradient(ellipse at 90% 30%, oklch(0.92 0.07 70 / 0.5), transparent 50%)" }}>
+      <Block id="hero" className="relative -mt-20 overflow-hidden pb-20 pt-36" style={{ background: "radial-gradient(ellipse at 15% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.5)), transparent 55%), radial-gradient(ellipse at 90% 30%, var(--glow-2, oklch(0.92 0.07 70 / 0.5)), transparent 50%)" }}>
         <div className="container-page grid grid-cols-1 items-center gap-14 lg:grid-cols-[1.3fr_1fr]">
           <div className="fade-up min-w-0">
             <h1 className="display-xl"><Two {...h} path="hero" /></h1>

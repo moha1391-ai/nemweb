@@ -1,11 +1,12 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLoaderData } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
 import { openCookieSettings } from "@/lib/consent";
 import { loadSites } from "@/lib/site";
-import { useQuery } from "@tanstack/react-query";
-import { getMarketingMenu } from "@/functions/public";
+import type { getMarketingMenu } from "@/functions/public";
+import { brandCss, brandFont, brandVars } from "@/lib/brand";
+import { googleFontsHref } from "@/lib/design/fonts";
 import { DEFAULT_HOME, PREVIEW_SHELL } from "@/lib/home-content";
 
 type Shell = Awaited<ReturnType<typeof getMarketingMenu>>;
@@ -13,7 +14,7 @@ type Shell = Awaited<ReturnType<typeof getMarketingMenu>>;
 // NemWeb's own extra pages (Admin → Forside): those marked for the menu, and all in the footer;
 // and the menu's and footer's settings. In the editor's preview they come from the editor.
 function usePagesMenu(): Shell {
-  const live = useQuery({ queryKey: ["marketing-menu"], queryFn: () => getMarketingMenu(), staleTime: 5 * 60_000 }).data;
+  const live = useLoaderData({ from: "__root__" }) as Shell | null;
   const [draft, setDraft] = useState<Shell | null>(null);
   useEffect(() => {
     const framed = window.parent !== window && new URLSearchParams(window.location.search).has("preview");
@@ -26,7 +27,7 @@ function usePagesMenu(): Shell {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  return draft ?? live ?? { menu: [], all: [], shell: DEFAULT_HOME.shell };
+  return draft ?? live ?? { menu: [], all: [], shell: DEFAULT_HOME.shell, brand: DEFAULT_HOME.brand };
 }
 
 export function Logo({ light }: { light?: boolean }) {
@@ -61,8 +62,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
   const pages = usePagesMenu();
   const { shell } = pages;
   const nav = NAV.filter((n) => (n.to === "/skabeloner" ? shell.showTemplates : shell.showPricing));
+  const font = brandFont(pages.brand);
+  const css = brandCss(pages.brand, "brand-root");
   return (
-    <div className="min-h-screen bg-background">
+    <div className="brand-root min-h-screen bg-background" style={brandVars(pages.brand) as React.CSSProperties}>
+      {font && <link rel="stylesheet" href={googleFontsHref(font)} precedence="default" />}
+      {css && <style>{css}</style>}
       {/* Floating rounded bar that stays in view. */}
       <div className="sticky top-3 z-40 px-3">
         <header className="container-page flex h-16 items-center justify-between gap-3 rounded-full border border-border/70 bg-card/95 !px-5 shadow-card backdrop-blur md:!px-7">

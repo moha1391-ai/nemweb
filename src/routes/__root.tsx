@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { CookieConsent } from "@/components/cookie-consent";
-import { getPublicConfig } from "@/functions/public";
+import { getMarketingMenu, getPublicConfig } from "@/functions/public";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
@@ -78,6 +78,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // NemWeb's own pages: their menu, footer and look (Admin → Forside), loaded with the page so
+  // nothing changes after it is shown. The other areas have their own.
+  loader: ({ location }) => (/^\/(admin|portal|site|editor|book)(\/|$)/.test(location.pathname) ? null : getMarketingMenu()),
   head: () => ({
     meta: [
       { charSet: "utf-8" },

@@ -67,7 +67,8 @@ export const getMarketingPage = createServerFn({ method: "GET" })
 // Links to those pages for NemWeb's menu (the ones marked for it) and footer (all of them).
 export const getMarketingMenu = createServerFn({ method: "GET" }).handler(async () => {
   const [pages, home] = await Promise.all([getSetting("content.pages"), getSetting("content.home")]);
-  return { ...marketingMenu(pages), shell: withHomeDefaults(home).shell };
+  const h = withHomeDefaults(home);
+  return { ...marketingMenu(pages), shell: h.shell, brand: h.brand };
 });
 
 // Photos for the wizard's area and trade cards (kept once fetched; missing ones show an icon).

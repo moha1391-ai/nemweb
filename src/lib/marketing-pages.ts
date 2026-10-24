@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { FACT_ICONS } from "@/lib/home-content";
 
-export const BLOCK_TYPES = ["hero", "text", "imageText", "cards", "quotes", "faq", "cta"] as const;
+export const BLOCK_TYPES = ["hero", "text", "imageText", "cards", "services", "gallery", "quotes", "faq", "cta"] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
 export const BLOCK_INFO: Record<BlockType, { label: string; text: string }> = {
@@ -11,6 +11,8 @@ export const BLOCK_INFO: Record<BlockType, { label: string; text: string }> = {
   text: { label: "Tekst", text: "Overskrift og afsnit" },
   imageText: { label: "Billede og tekst", text: "Et billede ved siden af en tekst" },
   cards: { label: "Kort", text: "Punkter med ikon, titel og tekst" },
+  services: { label: "Ydelser", text: "Det, NemWeb tilbyder, med billede og link" },
+  gallery: { label: "Galleri", text: "Billeder i et gitter" },
   quotes: { label: "Udtalelser", text: "Citater fra rigtige kunder" },
   faq: { label: "Spørgsmål", text: "Spørgsmål og svar" },
   cta: { label: "Afslutning", text: "Opfordring med knap til at komme i gang" },
@@ -28,6 +30,8 @@ export const blockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), id, heading: t(120), body: t(4000) }),
   z.object({ type: z.literal("imageText"), id, heading: t(120), body: t(2000), image: t(300), imageRight: z.boolean() }),
   z.object({ type: z.literal("cards"), id, tag: t(40), heading: t(120), items: z.array(z.object({ icon, title: t(60), text: t(240) })).max(9) }),
+  z.object({ type: z.literal("services"), id, tag: t(40), heading: t(120), items: z.array(z.object({ icon, title: t(60), text: t(240), image: t(300), link: t(60) })).max(9) }),
+  z.object({ type: z.literal("gallery"), id, heading: t(120), images: z.array(t(300)).max(12) }),
   z.object({ type: z.literal("quotes"), id, heading: t(120), items: z.array(z.object({ quote: t(600), name: t(80), role: t(100), image: t(300) })).max(12) }),
   z.object({ type: z.literal("faq"), id, heading: t(120), items: z.array(z.object({ q: t(150), a: t(800) })).max(12) }),
   z.object({ type: z.literal("cta"), id, title: t(120), highlight: t(120), text: t(200), button: t(30) }),
@@ -72,6 +76,10 @@ export function newBlock(type: BlockType): PageBlock {
       return { ...b, type, heading: "", body: "", image: "", imageRight: false };
     case "cards":
       return { ...b, type, tag: "", heading: "", items: [{ icon: "sparkles", title: "", text: "" }] };
+    case "services":
+      return { ...b, type, tag: "", heading: "", items: [{ icon: "sparkles", title: "", text: "", image: "", link: "" }] };
+    case "gallery":
+      return { ...b, type, heading: "", images: [] };
     case "quotes":
       return { ...b, type, heading: "", items: [] };
     case "faq":
