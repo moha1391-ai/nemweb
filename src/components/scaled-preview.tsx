@@ -6,18 +6,21 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  *
  * A whole page per thumbnail is heavy: a list of them (the guide's designs) made phones run
  * out of memory and the browser give up on the page. So a preview is only drawn while it is
- * on or near the screen, and only its visible top part is kept.
+ * on or near the screen, and only its visible top part is kept (unless it scrolls on hover).
  */
 export function ScaledPreview({
   children,
   width = 1280,
   height = 1000,
   className = "",
+  scroll = false,
 }: {
   children: ReactNode;
   width?: number;
   height?: number;
   className?: string;
+  // On hover over the nearest `group`, the page glides down to its end and back (see the whole page).
+  scroll?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
@@ -48,10 +51,17 @@ export function ScaledPreview({
     >
       {near ? (
         <div
-          className="pointer-events-none absolute left-0 top-0 origin-top-left overflow-hidden"
-          style={{ width, height, transform: `scale(${scale})` }}
+          className={`pointer-events-none absolute left-0 top-0 origin-top-left ${scroll ? "" : "overflow-hidden"}`}
+          style={{ width, height: scroll ? undefined : height, transform: `scale(${scale})` }}
         >
-          {children}
+          {scroll ? (
+            // overflow-hidden: the page's sticky parts (the phone's call bar) stay inside it instead of following the window.
+            <div className="overflow-hidden transition-transform duration-[5s] ease-in-out group-hover:[transform:translateY(calc(-100%+var(--h)))]" style={{ "--h": `${height}px` } as React.CSSProperties}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
       ) : (
         <div className="absolute inset-0 animate-pulse bg-secondary" />

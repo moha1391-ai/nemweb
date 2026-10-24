@@ -137,3 +137,10 @@ export const DEMO_BUSINESS: Record<IndustryId, { name: string; location: string 
   byggeri: { name: "Tømrer Holm", location: "Silkeborg" },
   andet: { name: "Hansen & Co", location: "Vejle" },
 };
+
+// Colour pairs (main colour, accent) to try a design in, on Skabeloner and in the editor demo.
+export const TRY_COLORS: [string, string][] = [
+  ["#0f766e", "#f59e0b"],
+  ["#7c3aed", "#f472b6"],
+  ["#1d4ed8", "#38bdf8"],
+];

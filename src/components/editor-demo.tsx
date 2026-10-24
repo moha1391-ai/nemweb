@@ -6,6 +6,7 @@ import { HERO_THUMBS } from "@/components/editor/layout-thumbs";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { presetById, presetDesign } from "@/lib/design/presets";
 import { designInput, type Site } from "@/lib/site";
+import { TRY_COLORS } from "@/lib/showcase";
 
 /*
  * A small moving picture of the customers' editor for NemWeb's front page: a text is typed
@@ -17,7 +18,7 @@ const STEPS = [
   { id: "colors", label: "Skift farver", icon: Palette },
   { id: "design", label: "Nyt design", icon: LayoutTemplate },
 ] as const;
-const COLORS: [string, string][] = [["#0f766e", "#f59e0b"], ["#7c3aed", "#f472b6"], ["#1d4ed8", "#38bdf8"]];
+const COLORS = TRY_COLORS;
 // Three of the named designs customers pick from (Design in the editor); the middle one is chosen.
 const DESIGNS = ["nola", "aura", "nira"].map((id) => presetById(id)!);
 const TYPED = "Velkommen hos os";
