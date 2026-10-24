@@ -269,8 +269,11 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
           </div>
 
           {/* Phones: one preview under the start form, so the page shows what you get from the start. */}
-          <div className="order-last sm:hidden">
-            {shownName && <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="h-4 w-4" /> Sådan kunne {shownName} se ud</p>}
+          <div className="order-last -mt-6 sm:hidden">
+            {/* Always says what it is, and ties it to the form above. */}
+            <p className="mb-1 flex items-center gap-2 text-[15px] font-semibold text-primary"><Sparkles className="h-4 w-4" /> {shownName ? `Sådan kunne ${shownName} se ud` : "Eksempel på en side fra NemWeb"}</p>
+            {!shownName && <p className="mb-3 text-[13px] text-muted-foreground">Skriv jeres navn ovenfor, så ser du det på siden.</p>}
+            {shownName && <div className="mb-3" />}
             <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-float">
               <ScaledPreview height={760}><SiteRenderer site={a} /></ScaledPreview>
             </div>
