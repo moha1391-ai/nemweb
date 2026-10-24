@@ -8,6 +8,7 @@ import { audit } from "@/server/audit";
 import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
+import { customerUnread } from "@/server/support";
 import { deleteUnusedImage, listImages, saveImage } from "@/server/media";
 import { withLock } from "@/server/lock";
 import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/server/ai";
@@ -31,9 +32,10 @@ const actor = (s: Awaited<ReturnType<typeof requireCustomer>>) =>
 export const portalNavInfo = createServerFn({ method: "GET" }).handler(async () => {
   const { user } = await requireCustomer();
   const [site] = await listOwnedSites(user.id);
-  const [unread, newBookings, modules, paying] = await Promise.all([unreadCount(user.id).catch(() => 0), unseenBookings(user.id).catch(() => 0), customerModules(user.id), hasPlan(user.id)]);
+  const [unread, newBookings, modules, paying, supportUnread] = await Promise.all([unreadCount(user.id).catch(() => 0), unseenBookings(user.id).catch(() => 0), customerModules(user.id), hasPlan(user.id), customerUnread(user.id).catch(() => 0)]);
   return {
     unread,
+    supportUnread,
     paying,
     // Bookinger shows when the plan has booking (or old bookings are still there to see).
     bookings: modules.includes("booking") || newBookings > 0,

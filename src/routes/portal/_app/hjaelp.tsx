@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Mail } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { portalSupport } from "@/functions/portal";
@@ -38,9 +38,9 @@ function Help() {
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary p-6">
         <div>
           <p className="font-display text-lg">Kontakt NemWeb</p>
-          <p className="text-[15px] text-muted-foreground">Skriv til <strong className="text-foreground">{supportEmail}</strong>, så svarer vi hurtigst muligt.</p>
+          <p className="text-[15px] text-muted-foreground">Skriv til os under Support. Er vi online, svarer vi med det samme i chatten. Du kan også skrive til <strong className="text-foreground">{supportEmail}</strong>.</p>
         </div>
-        <Button asChild><a href={`mailto:${supportEmail}`}><Mail className="h-4 w-4" /> Skriv til os</a></Button>
+        <Button asChild><Link to="/portal/support"><MessageCircle className="h-4 w-4" /> Skriv til support</Link></Button>
       </div>
       <p className="mt-6 text-[14px] text-muted-foreground">Vil du se, hvad din side kan mere? <Link to="/portal/abonnement" className="font-semibold text-primary hover:underline">Se planer og tilkøb</Link>.</p>
     </div>

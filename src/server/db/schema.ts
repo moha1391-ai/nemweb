@@ -275,6 +275,46 @@ export const chatMessages = pgTable(
   (t) => [index("chat_messages_conversation_idx").on(t.conversationId, t.createdAt)],
 );
 
+/* ---------- Support between customers and NemWeb ---------- */
+
+// A conversation a customer starts with NemWeb. While an admin is online it works as a live
+// chat; otherwise it is a ticket, answered by mail and in the portal.
+export const supportStatusEnum = pgEnum("support_status", ["open", "answered", "closed"]);
+
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    subject: text("subject").notNull(),
+    // open: waiting for NemWeb; answered: NemWeb wrote last; closed: done (a new message reopens it).
+    status: supportStatusEnum("status").notNull().default("open"),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    customerReadAt: timestamp("customer_read_at", { withTimezone: true }),
+    adminReadAt: timestamp("admin_read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_tickets_user_idx").on(t.userId, t.lastMessageAt), index("support_tickets_status_idx").on(t.status, t.lastMessageAt)],
+);
+
+export const supportAuthorEnum = pgEnum("support_author", ["customer", "admin"]);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: id(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    author: supportAuthorEnum("author").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);
+
 /* ---------- Sales tools ---------- */
 
 export const siteAnalyses = pgTable(

@@ -59,3 +59,9 @@ export function portalUrl(path: string): string {
   const base = env("VITE_PUBLIC_BASE_DOMAIN");
   return env("NODE_ENV") === "production" && base ? `https://portal.${base}${path}` : `${publicBaseUrl()}/portal${path}`;
 }
+
+// Link into the admin, likewise (/admin/… locally, admin.<domain> in production).
+export function adminUrl(path: string): string {
+  const base = env("VITE_PUBLIC_BASE_DOMAIN");
+  return env("NODE_ENV") === "production" && base ? `https://admin.${base}${path}` : `${publicBaseUrl()}/admin${path}`;
+}

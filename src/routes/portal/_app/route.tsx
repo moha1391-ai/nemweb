@@ -4,6 +4,7 @@ import { CalendarCheck, CreditCard, ExternalLink, FlaskConical, Home, Images, Li
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 import { portalNavInfo } from "@/functions/portal";
+import { SupportBubble } from "@/components/support-portal";
 
 // Every portal page sits under this layout. Each portal server function also checks
 // the session itself (requireCustomer); this redirect only keeps the UI tidy.
@@ -49,6 +50,7 @@ function PortalLayout() {
     { label: "Mediebibliotek", icon: Images, to: "/portal/medier" },
     { label: "Abonnement", icon: CreditCard, to: "/portal/abonnement" },
     { label: "Profil", icon: UserRound, to: "/portal/profil" },
+    { label: "Support", icon: MessageCircle, to: "/portal/support", badge: info.supportUnread },
     { label: "Hjælp", icon: LifeBuoy, to: "/portal/hjaelp" },
   ];
   const menu = (
@@ -62,8 +64,8 @@ function PortalLayout() {
       <LogoutItem />
       <div className="mt-auto rounded-2xl bg-secondary p-4 text-[14px]">
         <p className="flex items-center gap-2 font-semibold"><MessageCircle className="h-4 w-4" /> Brug for hjælp?</p>
-        <p className="mt-1 text-muted-foreground">Skriv til os, så svarer vi på mail.</p>
-        <Link to="/portal/hjaelp" onClick={() => setOpen(false)} className="mt-2 inline-block font-semibold text-primary hover:underline">Kontakt NemWeb</Link>
+        <p className="mt-1 text-muted-foreground">Skriv til os. Er vi online, svarer vi med det samme.</p>
+        <Link to="/portal/support" onClick={() => setOpen(false)} className="mt-2 inline-block font-semibold text-primary hover:underline">Skriv til support</Link>
       </div>
     </nav>
   );
@@ -109,6 +111,8 @@ function PortalLayout() {
           </div>
         </div>
       )}
+      {/* Support in the corner, except in the editor, on the Support page itself, and for an admin acting as the customer. */}
+      {!inEditor && !path.startsWith("/portal/support") && !me.impersonatedBy && <SupportBubble />}
     </div>
   );
 }

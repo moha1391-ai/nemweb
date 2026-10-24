@@ -41,6 +41,7 @@ import { Route as AdminAppForsideRouteImport } from './routes/admin/_app/forside
 import { Route as AdminAppIndstillingerRouteImport } from './routes/admin/_app/indstillinger'
 import { Route as AdminAppKontoRouteImport } from './routes/admin/_app/konto'
 import { Route as AdminAppSkabelonerRouteImport } from './routes/admin/_app/skabeloner'
+import { Route as AdminAppSupportRouteImport } from './routes/admin/_app/support'
 import { Route as AdminAppTilkoebRouteImport } from './routes/admin/_app/tilkoeb'
 import { Route as AdminAppWebsitesRouteImport } from './routes/admin/_app/websites'
 import { Route as BookSlugAfbestilRouteImport } from './routes/book.$slug_.afbestil'
@@ -52,6 +53,7 @@ import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/
 import { Route as PortalAppHjaelpRouteImport } from './routes/portal/_app/hjaelp'
 import { Route as PortalAppMedierRouteImport } from './routes/portal/_app/medier'
 import { Route as PortalAppProfilRouteImport } from './routes/portal/_app/profil'
+import { Route as PortalAppSupportRouteImport } from './routes/portal/_app/support'
 import { Route as PortalAppTilkoebRouteImport } from './routes/portal/_app/tilkoeb'
 import { Route as SiteSlugServiceRouteImport } from './routes/site.$slug_.$service'
 import { Route as AdminAppKunderIndexRouteImport } from './routes/admin/_app/kunder/index'
@@ -219,6 +221,11 @@ const AdminAppSkabelonerRoute = AdminAppSkabelonerRouteImport.update({
   path: '/skabeloner',
   getParentRoute: () => AdminAppRouteRoute,
 } as any)
+const AdminAppSupportRoute = AdminAppSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
 const AdminAppTilkoebRoute = AdminAppTilkoebRouteImport.update({
   id: '/tilkoeb',
   path: '/tilkoeb',
@@ -272,6 +279,11 @@ const PortalAppMedierRoute = PortalAppMedierRouteImport.update({
 const PortalAppProfilRoute = PortalAppProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
+const PortalAppSupportRoute = PortalAppSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
 const PortalAppTilkoebRoute = PortalAppTilkoebRouteImport.update({
@@ -345,6 +357,7 @@ export interface FileRoutesByFullPath {
   '/admin/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/konto': typeof AdminAppKontoRoute
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/support': typeof AdminAppSupportRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/book/$slug/afbestil': typeof BookSlugAfbestilRoute
@@ -355,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
   '/portal/profil': typeof PortalAppProfilRoute
+  '/portal/support': typeof PortalAppSupportRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/': typeof AdminAppIndexRoute
@@ -396,6 +410,7 @@ export interface FileRoutesByTo {
   '/admin/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/konto': typeof AdminAppKontoRoute
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/support': typeof AdminAppSupportRoute
   '/admin/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/websites': typeof AdminAppWebsitesRoute
   '/book/$slug/afbestil': typeof BookSlugAfbestilRoute
@@ -406,6 +421,7 @@ export interface FileRoutesByTo {
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
   '/portal/profil': typeof PortalAppProfilRoute
+  '/portal/support': typeof PortalAppSupportRoute
   '/portal/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug/$service': typeof SiteSlugServiceRoute
   '/admin/kunder/$id': typeof AdminAppKunderIdRoute
@@ -448,6 +464,7 @@ export interface FileRoutesById {
   '/admin/_app/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/_app/konto': typeof AdminAppKontoRoute
   '/admin/_app/skabeloner': typeof AdminAppSkabelonerRoute
+  '/admin/_app/support': typeof AdminAppSupportRoute
   '/admin/_app/tilkoeb': typeof AdminAppTilkoebRoute
   '/admin/_app/websites': typeof AdminAppWebsitesRoute
   '/book/$slug_/afbestil': typeof BookSlugAfbestilRoute
@@ -458,6 +475,7 @@ export interface FileRoutesById {
   '/portal/_app/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/_app/medier': typeof PortalAppMedierRoute
   '/portal/_app/profil': typeof PortalAppProfilRoute
+  '/portal/_app/support': typeof PortalAppSupportRoute
   '/portal/_app/tilkoeb': typeof PortalAppTilkoebRoute
   '/site/$slug_/$service': typeof SiteSlugServiceRoute
   '/admin/_app/': typeof AdminAppIndexRoute
@@ -501,6 +519,7 @@ export interface FileRouteTypes {
     | '/admin/indstillinger'
     | '/admin/konto'
     | '/admin/skabeloner'
+    | '/admin/support'
     | '/admin/tilkoeb'
     | '/admin/websites'
     | '/book/$slug/afbestil'
@@ -511,6 +530,7 @@ export interface FileRouteTypes {
     | '/portal/hjaelp'
     | '/portal/medier'
     | '/portal/profil'
+    | '/portal/support'
     | '/portal/tilkoeb'
     | '/site/$slug/$service'
     | '/admin/'
@@ -552,6 +572,7 @@ export interface FileRouteTypes {
     | '/admin/indstillinger'
     | '/admin/konto'
     | '/admin/skabeloner'
+    | '/admin/support'
     | '/admin/tilkoeb'
     | '/admin/websites'
     | '/book/$slug/afbestil'
@@ -562,6 +583,7 @@ export interface FileRouteTypes {
     | '/portal/hjaelp'
     | '/portal/medier'
     | '/portal/profil'
+    | '/portal/support'
     | '/portal/tilkoeb'
     | '/site/$slug/$service'
     | '/admin/kunder/$id'
@@ -603,6 +625,7 @@ export interface FileRouteTypes {
     | '/admin/_app/indstillinger'
     | '/admin/_app/konto'
     | '/admin/_app/skabeloner'
+    | '/admin/_app/support'
     | '/admin/_app/tilkoeb'
     | '/admin/_app/websites'
     | '/book/$slug_/afbestil'
@@ -613,6 +636,7 @@ export interface FileRouteTypes {
     | '/portal/_app/hjaelp'
     | '/portal/_app/medier'
     | '/portal/_app/profil'
+    | '/portal/_app/support'
     | '/portal/_app/tilkoeb'
     | '/site/$slug_/$service'
     | '/admin/_app/'
@@ -870,6 +894,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppSkabelonerRouteImport
       parentRoute: typeof AdminAppRouteRoute
     }
+    '/admin/_app/support': {
+      id: '/admin/_app/support'
+      path: '/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminAppSupportRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
     '/admin/_app/tilkoeb': {
       id: '/admin/_app/tilkoeb'
       path: '/tilkoeb'
@@ -947,6 +978,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppProfilRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/support': {
+      id: '/portal/_app/support'
+      path: '/support'
+      fullPath: '/portal/support'
+      preLoaderRoute: typeof PortalAppSupportRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/portal/_app/tilkoeb': {
       id: '/portal/_app/tilkoeb'
       path: '/tilkoeb'
@@ -1014,6 +1052,7 @@ interface AdminAppRouteRouteChildren {
   AdminAppIndstillingerRoute: typeof AdminAppIndstillingerRoute
   AdminAppKontoRoute: typeof AdminAppKontoRoute
   AdminAppSkabelonerRoute: typeof AdminAppSkabelonerRoute
+  AdminAppSupportRoute: typeof AdminAppSupportRoute
   AdminAppTilkoebRoute: typeof AdminAppTilkoebRoute
   AdminAppWebsitesRoute: typeof AdminAppWebsitesRoute
   AdminAppIndexRoute: typeof AdminAppIndexRoute
@@ -1029,6 +1068,7 @@ const AdminAppRouteRouteChildren: AdminAppRouteRouteChildren = {
   AdminAppIndstillingerRoute: AdminAppIndstillingerRoute,
   AdminAppKontoRoute: AdminAppKontoRoute,
   AdminAppSkabelonerRoute: AdminAppSkabelonerRoute,
+  AdminAppSupportRoute: AdminAppSupportRoute,
   AdminAppTilkoebRoute: AdminAppTilkoebRoute,
   AdminAppWebsitesRoute: AdminAppWebsitesRoute,
   AdminAppIndexRoute: AdminAppIndexRoute,
@@ -1064,6 +1104,7 @@ interface PortalAppRouteRouteChildren {
   PortalAppHjaelpRoute: typeof PortalAppHjaelpRoute
   PortalAppMedierRoute: typeof PortalAppMedierRoute
   PortalAppProfilRoute: typeof PortalAppProfilRoute
+  PortalAppSupportRoute: typeof PortalAppSupportRoute
   PortalAppTilkoebRoute: typeof PortalAppTilkoebRoute
   PortalAppIndexRoute: typeof PortalAppIndexRoute
   PortalAppSitesSiteIdRoute: typeof PortalAppSitesSiteIdRoute
@@ -1080,6 +1121,7 @@ const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppHjaelpRoute: PortalAppHjaelpRoute,
   PortalAppMedierRoute: PortalAppMedierRoute,
   PortalAppProfilRoute: PortalAppProfilRoute,
+  PortalAppSupportRoute: PortalAppSupportRoute,
   PortalAppTilkoebRoute: PortalAppTilkoebRoute,
   PortalAppIndexRoute: PortalAppIndexRoute,
   PortalAppSitesSiteIdRoute: PortalAppSitesSiteIdRoute,

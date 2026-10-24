@@ -1,11 +1,38 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
-import { BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { MessageCircle, BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
 import { adminLogout } from "@/functions/auth";
+import { adminSupportPresence } from "@/functions/support";
+
+// While an admin has the admin open (and the tab in view), NemWeb counts as online for the
+// customers' chat. The Support page's switch can turn that off; the count is for the menu.
+export const SupportPresence = createContext<{ available: boolean; unread: number; setAvailable: (on: boolean) => void; refresh: () => void }>({ available: true, unread: 0, setAvailable: () => {}, refresh: () => {} });
+export const useSupportPresence = () => useContext(SupportPresence);
+
+function usePresence() {
+  const [state, setState] = useState({ available: true, unread: 0 });
+  const beat = useCallback((available?: boolean) => {
+    void adminSupportPresence({ data: available === undefined ? {} : { available } }).then(setState).catch(() => {});
+  }, []);
+  useEffect(() => {
+    beat();
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") beat();
+    }, 20_000);
+    const onVisible = () => document.visibilityState === "visible" && beat();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [beat]);
+  return { ...state, setAvailable: (on: boolean) => beat(on), refresh: () => beat() };
+}
 
 const NAV = [
   { to: "/admin", label: "Dashboard", icon: BarChart3, exact: true },
   { to: "/admin/kunder", label: "Kunder", icon: Users },
+  { to: "/admin/support", label: "Support", icon: MessageCircle },
   { to: "/admin/websites", label: "Websites", icon: Globe },
   { to: "/admin/forside", label: "Forside", icon: House },
   { to: "/admin/skabeloner", label: "Skabeloner", icon: LayoutTemplate },
@@ -42,6 +69,7 @@ export function AdminShell({ me, children }: { me: { name: string | null; userna
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const nav = useNavigate();
+  const presence = usePresence();
   useEffect(() => setOpen(false), [path]);
 
   const sidebar = (
@@ -56,6 +84,7 @@ export function AdminShell({ me, children }: { me: { name: string | null; userna
           <Link key={to} to={to} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}>
             <Icon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
             {label}
+            {to === "/admin/support" && presence.unread > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{presence.unread}</span>}
           </Link>
         );
       })}
@@ -78,6 +107,7 @@ export function AdminShell({ me, children }: { me: { name: string | null; userna
   );
 
   return (
+    <SupportPresence.Provider value={presence}>
     <div className={dark ? "dark" : ""}>
       <div className="min-h-screen bg-background text-foreground">
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:block">{sidebar}</aside>
@@ -102,5 +132,6 @@ export function AdminShell({ me, children }: { me: { name: string | null; userna
         </div>
       </div>
     </div>
+    </SupportPresence.Provider>
   );
 }
