@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ClipboardList, Eye, Layers, Sparkles } from "lucide-react";
 import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
 import { MarketingShell, CtaPill } from "@/components/marketing-shell";
@@ -9,7 +9,7 @@ import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { INDUSTRIES, WIZARD_KEY, type Site, type TemplateOverrides } from "@/lib/site";
-import { SHOWCASE, beauty, heroSites, withName } from "@/lib/showcase";
+import { SHOWCASE, beauty } from "@/lib/showcase";
 import { EditorDemo } from "@/components/editor-demo";
 import { HERO_LABELS } from "@/lib/design/dna";
 import { FONTS } from "@/lib/design/fonts";
@@ -57,14 +57,6 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
     }
     nav({ to: "/opret" });
   };
-  // The name typed in the start form, a moment after typing: the previews show it.
-  const [shownName, setShownName] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setShownName(name.trim().slice(0, 40)), 300);
-    return () => clearTimeout(t);
-  }, [name]);
-  const hero = useMemo(() => heroSites(templateOverrides), [templateOverrides]);
-  const [a, b, d] = useMemo(() => hero.map((x) => withName(x, shownName)), [hero, shownName]) as [Site, Site, Site];
   // Examples by trade: the visitor picks theirs.
   const [trade, setTrade] = useState<(typeof SHOWCASE)[number]["id"]>("el");
   const examples = useMemo(() => SHOWCASE.find((x) => x.id === trade)!.sites(templateOverrides), [trade, templateOverrides]);
@@ -253,19 +245,6 @@ export function HomePage({ content: c, plans, templateOverrides, preview = false
                 </li>
               )))}
             </ul>
-            {/* Real generated sites as floating cards; they take the name typed in the form. */}
-            {shownName && <p className="mt-10 hidden items-center gap-2 text-[14px] font-semibold text-primary sm:flex"><Sparkles className="h-4 w-4" /> Sådan kunne {shownName} se ud</p>}
-            <div className={`relative hidden h-[300px] sm:block ${shownName ? "mt-4" : "mt-12"}`}>
-              <div className="absolute left-0 top-6 w-[52%] -rotate-2 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
-                <ScaledPreview height={820}><SiteRenderer site={a} /></ScaledPreview>
-              </div>
-              <div className="absolute left-[38%] top-0 w-[40%] rotate-2 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
-                <ScaledPreview height={820}><SiteRenderer site={b} /></ScaledPreview>
-              </div>
-              <div className="absolute bottom-0 right-0 w-[34%] -rotate-1 overflow-hidden rounded-2xl border border-border bg-card shadow-float">
-                <ScaledPreview height={820}><SiteRenderer site={d} /></ScaledPreview>
-              </div>
-            </div>
           </div>
 
           <div className="relative min-w-0 fade-up [animation-delay:120ms]">

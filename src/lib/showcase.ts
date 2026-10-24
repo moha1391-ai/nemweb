@@ -103,17 +103,6 @@ export const SHOWCASE = [
   { id: "haandvaerk", label: "Håndværk & byg", sites: builders },
 ] as const;
 
-// A site with another business name, as the visitor types theirs on the front page.
-export function withName(site: Site, name: string): Site {
-  const n = name.trim();
-  if (!n) return site;
-  const escape = (s: string) => JSON.stringify(s).slice(1, -1);
-  const json = JSON.stringify(site).split(escape(site.business.name)).join(escape(n));
-  const out = JSON.parse(json) as Site;
-  // The name big in the top section, so it can be read even in a small preview.
-  return { ...out, sections: out.sections.map((s) => (s.type === "hero" ? { ...s, heading: n } : s)) };
-}
-
 // Real photos for the example sites: the admin's photos for an industry win, otherwise the
 // photo bank's kept for it (see showcasePhotos on the server), otherwise the sites' own graphics.
 export function withShowcasePhotos(overrides: TemplateOverrides, photos: Record<string, { url: string; credit: PhotoCredit }[]> | undefined): TemplateOverrides {
