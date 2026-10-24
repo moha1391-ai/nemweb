@@ -4,6 +4,8 @@ import { HomePage } from "@/components/home-page";
 import { usePreview } from "@/components/marketing-edit";
 import { getPublicConfig } from "@/functions/public";
 import { homeContentSchema } from "@/lib/home-content";
+import { withShowcasePhotos } from "@/lib/showcase";
+import { useMemo } from "react";
 
 export const Route = createFileRoute("/")({
   // ?preview: shown inside Admin → Forside, which sends the draft it is editing.
@@ -23,7 +25,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { plans, templateOverrides, home } = Route.useLoaderData();
+  const { plans, templateOverrides: own, home, showcasePhotos } = Route.useLoaderData();
+  const templateOverrides = useMemo(() => withShowcasePhotos(own, showcasePhotos), [own, showcasePhotos]);
   const { preview } = Route.useSearch();
   const { draft, editing } = usePreview(!!preview, homeContentSchema);
   return <HomePage content={draft ?? home} plans={plans} templateOverrides={templateOverrides} preview={!!preview} editing={editing} />;

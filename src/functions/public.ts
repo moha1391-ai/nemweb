@@ -5,7 +5,7 @@ import { getAllSettings, getSetting } from "@/server/settings";
 import { logConsent } from "@/server/consent";
 import { submitContact } from "@/server/contact";
 import { bookingOpen } from "@/server/booking";
-import { cardPhotos } from "@/server/card-photos";
+import { cardPhotos, showcasePhotos } from "@/server/card-photos";
 import { tradeById } from "@/lib/trades";
 import { withHomeDefaults } from "@/lib/home-content";
 import { marketingMenu } from "@/lib/marketing-pages";
@@ -26,6 +26,8 @@ export const getPublicConfig = createServerFn({ method: "GET" }).handler(async (
     cookiePolicyVersion: s["cookies.policyVersion"],
     stockPhotos: stockEnabled(),
     aiTexts: aiEnabled(),
+    // Photos for the example sites, where the admin has not chosen any (one new search per visit at most).
+    showcasePhotos: await showcasePhotos(Object.keys(STOCK_QUERIES), 1).catch(() => ({})),
   };
 });
 

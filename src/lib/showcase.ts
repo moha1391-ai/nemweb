@@ -1,4 +1,4 @@
-import { buildSite, designInput, recommendPages, type IndustryId, type Site, type TemplateOverrides, type WizardData } from "@/lib/site";
+import { buildSite, designInput, recommendPages, type IndustryId, type PhotoCredit, type Site, type TemplateOverrides, type WizardData } from "@/lib/site";
 import { pickDiverseDesigns, type Design } from "@/lib/design/dna";
 import type { Persona } from "@/lib/design/persona";
 
@@ -29,7 +29,13 @@ function generate(list: WizardData[], seed: string): (overrides?: TemplateOverri
     shown.push(design);
     return design;
   });
-  return (overrides = {}) => list.map((d, i) => buildSite(d, designs[i], overrides));
+  return (overrides = {}) =>
+    list.map((d, i) => {
+      // With photos for the industry, each example starts at a different one, so they don't share a top photo.
+      const pool = overrides[d.business.industry]?.photos?.map((p) => p.url) ?? [];
+      const images = pool.length ? [...pool.slice((i * 2) % pool.length), ...pool.slice(0, (i * 2) % pool.length)] : undefined;
+      return buildSite(images ? { ...d, images } : d, designs[i], overrides);
+    });
 }
 
 // Six businesses in the same trade: the point is that none of them look alike.
@@ -107,3 +113,27 @@ export function withName(site: Site, name: string): Site {
   // The name big in the top section, so it can be read even in a small preview.
   return { ...out, sections: out.sections.map((s) => (s.type === "hero" ? { ...s, heading: n } : s)) };
 }
+
+// Real photos for the example sites: the admin's photos for an industry win, otherwise the
+// photo bank's kept for it (see showcasePhotos on the server), otherwise the sites' own graphics.
+export function withShowcasePhotos(overrides: TemplateOverrides, photos: Record<string, { url: string; credit: PhotoCredit }[]> | undefined): TemplateOverrides {
+  const out = { ...overrides };
+  for (const [industry, list] of Object.entries(photos ?? {})) {
+    if (!list.length || out[industry]?.photos?.length) continue;
+    out[industry] = { enabled: out[industry]?.enabled ?? true, ...out[industry], photos: list };
+  }
+  return out;
+}
+
+// The business each industry's example sites are made for (on Skabeloner): a believable name and town.
+export const DEMO_BUSINESS: Record<IndustryId, { name: string; location: string }> = {
+  elektriker: { name: "Jensens El", location: "Aarhus" },
+  vvs: { name: "VVS-Gården", location: "Randers" },
+  restaurant: { name: "Bord & Bænk", location: "Aarhus C" },
+  rengoering: { name: "Skinnende Rent", location: "Odense" },
+  skoenhed: { name: "Salon Lyng", location: "Horsens" },
+  fitness: { name: "Puls Træning", location: "Aalborg" },
+  konsulent: { name: "Klarhed Rådgivning", location: "Odense" },
+  byggeri: { name: "Tømrer Holm", location: "Silkeborg" },
+  andet: { name: "Hansen & Co", location: "Vejle" },
+};

@@ -9,6 +9,7 @@ import { getPublicConfig } from "@/functions/public";
 import { applyOverride, isTemplateEnabled } from "@/lib/site";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 import { PRESETS, PRESET_FILTERS, presetDesign, type PresetTag } from "@/lib/design/presets";
+import { DEMO_BUSINESS, withShowcasePhotos } from "@/lib/showcase";
 
 export const Route = createFileRoute("/skabeloner")({
   head: () => ({
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/skabeloner")({
 });
 
 const demoData = (t: Template): WizardData => ({
-  business: { name: `${t.name} ${t.industry}`, industry: t.id, description: "", location: "København", phone: "12 34 56 78", email: "hej@eksempel.dk" },
+  business: { name: DEMO_BUSINESS[t.id].name, industry: t.id, description: "", location: DEMO_BUSINESS[t.id].location, phone: "12 34 56 78", email: "hej@eksempel.dk" },
   goals: ["Modtage tilbudsforespørgsler"],
   persona: NEUTRAL_PERSONA,
   mode: "any",
@@ -34,7 +35,8 @@ const demoData = (t: Template): WizardData => ({
 });
 
 function Templates() {
-  const { templateOverrides: overrides } = Route.useLoaderData();
+  const { templateOverrides, showcasePhotos } = Route.useLoaderData();
+  const overrides = useMemo(() => withShowcasePhotos(templateOverrides, showcasePhotos), [templateOverrides, showcasePhotos]);
   const industries = TEMPLATES.filter((t) => isTemplateEnabled(t.id, overrides)).map((t) => applyOverride(t, overrides[t.id]));
   const [industry, setIndustry] = useState(industries[0]?.id ?? "skoenhed");
   const [filter, setFilter] = useState<PresetTag | "alle">("alle");

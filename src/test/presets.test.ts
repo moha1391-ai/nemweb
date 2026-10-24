@@ -57,3 +57,17 @@ describe("industry stock photos", () => {
     expect(schema.safeParse({ skoenhed: { enabled: true, photos: [{ ...photo(1), credit: { name: "x", url: "javascript:alert(1)" } }] } }).success).toBe(false);
   });
 });
+
+describe("named designs are told apart at a glance", () => {
+  const MAIN = ["palette", "heroLayout", "font", "servicesLayout", "navLayout", "shape", "elevation", "reviewsLayout"] as const;
+  it("no two share their colours and their top section, and every pair differs in most main genes", () => {
+    for (let i = 0; i < PRESETS.length; i++)
+      for (let j = i + 1; j < PRESETS.length; j++) {
+        const a = PRESETS[i]!.genes as Record<string, string | undefined>;
+        const b = PRESETS[j]!.genes as Record<string, string | undefined>;
+        const pair = `${PRESETS[i]!.id}/${PRESETS[j]!.id}`;
+        expect(a["palette"] === b["palette"] && a["heroLayout"] === b["heroLayout"], pair).toBe(false);
+        expect(MAIN.filter((g) => a[g] && a[g] === b[g]).length, pair).toBeLessThanOrEqual(3);
+      }
+  });
+});
