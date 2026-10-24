@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { CircleCheck, LayoutTemplate, MousePointer2, Palette, Type } from "lucide-react";
 import { ScaledPreview } from "@/components/scaled-preview";
 import { SiteRenderer } from "@/components/site-renderer";
-import type { HeroLayout } from "@/lib/design/dna";
-import type { Site } from "@/lib/site";
+import { HERO_THUMBS } from "@/components/editor/layout-thumbs";
+import { NEUTRAL_PERSONA } from "@/lib/design/persona";
+import { presetById, presetDesign } from "@/lib/design/presets";
+import { designInput, type Site } from "@/lib/site";
 
 /*
  * A small moving picture of the customers' editor for NemWeb's front page: a text is typed
@@ -16,11 +18,14 @@ const STEPS = [
   { id: "design", label: "Nyt design", icon: LayoutTemplate },
 ] as const;
 const COLORS: [string, string][] = [["#0f766e", "#f59e0b"], ["#7c3aed", "#f472b6"], ["#1d4ed8", "#38bdf8"]];
-const LAYOUTS: HeroLayout[] = ["centered", "split", "full"];
+// Three of the named designs customers pick from (Design in the editor); the middle one is chosen.
+const DESIGNS = ["nola", "aura", "nira"].map((id) => presetById(id)!);
 const TYPED = "Velkommen hos os";
 
 export function EditorDemo({ site }: { site: Site }) {
   const [step, setStep] = useState(0);
+  // In the colour and design steps, the choice is "clicked" a moment after the panel opens.
+  const [picked, setPicked] = useState(false);
   const [typed, setTyped] = useState(TYPED.length);
   const [still, setStill] = useState(false);
   useEffect(() => {
@@ -33,6 +38,17 @@ export function EditorDemo({ site }: { site: Site }) {
     const t = setTimeout(() => setStep((s) => (s + 1) % STEPS.length), step === 0 ? 4200 : 3200);
     return () => clearTimeout(t);
   }, [step, still]);
+  useEffect(() => {
+    setPicked(still);
+    if (step === 0 || still) return;
+    const t = setTimeout(() => setPicked(true), 900);
+    return () => clearTimeout(t);
+  }, [step, still]);
+  // The designs as they would look for this business (as in the editor's Design panel).
+  const designs = useMemo(() => {
+    const input = designInput({ business: site.business, persona: NEUTRAL_PERSONA, mode: "any", primary: "" });
+    return DESIGNS.map((p) => presetDesign(p, input, site.theme.seed).design);
+  }, [site]);
   // The text is typed one letter at a time.
   useEffect(() => {
     if (step !== 0 || still) return;
@@ -43,10 +59,12 @@ export function EditorDemo({ site }: { site: Site }) {
 
   const shown = useMemo<Site>(() => {
     const heading = step === 0 ? TYPED.slice(0, typed) || " " : TYPED;
-    const [primary, accent2] = step >= 1 ? COLORS[1]! : [site.theme.primary, site.theme.accent2];
-    const heroLayout = step === 2 ? LAYOUTS.find((l) => l !== site.theme.heroLayout) ?? site.theme.heroLayout : site.theme.heroLayout;
-    return { ...site, theme: { ...site.theme, primary, accent2, heroLayout }, sections: site.sections.map((s) => (s.type === "hero" ? { ...s, heading } : s)) };
-  }, [site, step, typed]);
+    const coloured = (step === 1 && picked) || step === 2;
+    const [primary, accent2] = coloured ? COLORS[1]! : [site.theme.primary, site.theme.accent2];
+    // The new design keeps the colours just chosen, as the editor does.
+    const theme = step === 2 && picked ? { ...designs[1]!, primary, accent2 } : { ...site.theme, primary, accent2 };
+    return { ...site, theme, sections: site.sections.map((s) => (s.type === "hero" ? { ...s, heading } : s)) };
+  }, [site, step, typed, picked, designs]);
 
   const current = STEPS[step]!;
   return (
@@ -77,14 +95,27 @@ export function EditorDemo({ site }: { site: Site }) {
               {current.id === "colors" ? (
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
                   {COLORS.map(([a, b], i) => (
-                    <span key={a} className={`aspect-square rounded-full border-2 ${i === 1 ? "border-foreground" : "border-transparent"}`} style={{ background: `linear-gradient(135deg, ${a} 50%, ${b} 50%)` }} />
+                    <span key={a} className={`relative aspect-square rounded-full border-2 transition ${i === 1 && picked ? "scale-110 border-foreground" : "border-transparent"}`} style={{ background: `linear-gradient(135deg, ${a} 50%, ${b} 50%)` }}>
+                      {i === 1 && <Pointer show={!picked} />}
+                    </span>
                   ))}
                 </div>
               ) : (
-                <div className="mt-2 space-y-1.5">
-                  {LAYOUTS.map((l, i) => (
-                    <span key={l} className={`block h-8 rounded-lg border ${i === 1 ? "border-primary bg-primary/10" : "border-border bg-secondary"}`} />
-                  ))}
+                <div className="mt-2 space-y-2">
+                  {DESIGNS.map((p, i) => {
+                    const on = i === 1 && picked;
+                    const d = designs[i]!;
+                    return (
+                      <div key={p.id} className={`relative rounded-xl border p-1.5 transition ${on ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border"}`}>
+                        <div className="rounded-lg bg-secondary" style={{ color: d.primary }}>{HERO_THUMBS[d.heroLayout]}</div>
+                        <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] font-semibold">
+                          {p.name}
+                          <span className="flex -space-x-1">{[d.primary, d.accent2].map((c) => <span key={c} className="h-2.5 w-2.5 rounded-full border border-card" style={{ background: c }} />)}</span>
+                        </div>
+                        {i === 1 && <Pointer show={!picked} />}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -99,5 +130,12 @@ export function EditorDemo({ site }: { site: Site }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// The mouse about to click an option.
+function Pointer({ show }: { show: boolean }) {
+  return (
+    <MousePointer2 className={`absolute -bottom-2 -right-1 h-5 w-5 fill-foreground text-card drop-shadow transition-opacity duration-300 ${show ? "opacity-100" : "opacity-0"}`} />
   );
 }

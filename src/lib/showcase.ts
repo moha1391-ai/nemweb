@@ -89,7 +89,8 @@ export const builders = generate(
 );
 
 export const SHOWCASE = [
-  { id: "el", label: "Elektriker", sites: electricians },
+  // Three of the six electricians, like the other trades.
+  { id: "el", label: "Elektriker", sites: (o?: TemplateOverrides) => electricians(o).slice(0, 3) },
   { id: "skoenhed", label: "Frisør & skønhed", sites: beauty },
   { id: "mad", label: "Restaurant & café", sites: food },
   { id: "raad", label: "Rådgivning", sites: advisors },

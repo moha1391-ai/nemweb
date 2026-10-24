@@ -124,7 +124,7 @@ export const DEFAULT_HOME: HomeContent = {
       { title: "Ret og gå live", text: "Ret tekster, billeder og farver med klik. Når I er klar, kommer siden på nettet." },
     ],
   },
-  examples: { tag: "Eksempler", title: "Seks elektrikere.", highlight: "Seks forskellige hjemmesider.", text: "Samme branche, forskellig personlighed. Alle seks sider er designet af NemWeb, så ingen af dem ligner de andre." },
+  examples: { tag: "Eksempler", title: "Find din branche.", highlight: "Se hvad din side kan blive.", text: "Hver hjemmeside får sit eget design ud fra virksomhedens personlighed. Vælg din branche, og se eksempler lavet af NemWeb." },
   facts: {
     tag: "Derfor NemWeb",
     title: "Fakta om jeres nye hjemmeside",
@@ -187,6 +187,10 @@ export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined)
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
   for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "brand", "shell", "services", "gallery", "editor"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  // The first wording of the examples ("Seks elektrikere.") went with only electricians; with a
+  // choice of trades it gives way to the new one, unless admin has changed it.
+  if (merged.examples.title === "Seks elektrikere." && merged.examples.highlight === "Seks forskellige hjemmesider.")
+    merged.examples = { ...merged.examples, title: DEFAULT_HOME.examples.title, highlight: DEFAULT_HOME.examples.highlight, text: DEFAULT_HOME.examples.text };
   // Sections added since the version was saved come in their default place, hidden as by default.
   const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
   merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];
