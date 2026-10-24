@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronDown, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
-import { findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, isReachable, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
+import { findCustomPage, findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, isReachable, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
 import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
@@ -88,9 +88,11 @@ export function SiteRenderer({
   compact?: boolean | undefined;
 }) {
   site = fixPhotoSlots(site);
-  const service = page ? findService(site, page) : undefined;
-  // On a service page, the page's own sections; everything else (menu, footer) stays the site's.
-  const shown: Site = service ? { ...site, sections: servicePageSections(site, service) } : site;
+  // One of the customer's own pages, or else a service's page (their addresses never clash).
+  const custom = page ? findCustomPage(site, page) : undefined;
+  const service = page && !custom ? findService(site, page) : undefined;
+  // On another page, the page's own sections; everything else (menu, footer) stays the site's.
+  const shown: Site = custom ? { ...site, sections: custom.sections } : service ? { ...site, sections: servicePageSections(site, service) } : site;
   const t = site.theme;
   const font = FONTS[t.font];
   const ctx: Ctx = {
@@ -115,8 +117,8 @@ export function SiteRenderer({
   };
   const vars = siteThemeVars(t);
   const sections = shown.sections.filter((s) => ctx.editing || !isEmptyPublic(s, ctx));
-  // Menu links on a service page lead back to the front page's sections.
-  const home = service ? (basePath ?? (onOpenPage ? "" : undefined)) : undefined;
+  // Menu links on another page lead back to the front page's sections.
+  const home = service || custom ? (basePath ?? (onOpenPage ? "" : undefined)) : undefined;
   // Arms the scroll reveal: what is already in view is shown at once, the rest as it arrives.
   const root = useRef<HTMLDivElement>(null);
   const animate = !ctx.editing && !ctx.compact;
@@ -136,9 +138,18 @@ export function SiteRenderer({
     return () => io.disconnect();
   }, [animate, sections.length]);
   // Menu items that have a section to jump to (Blog has none yet).
-  const nav = site.pages
-    .filter((p) => p.enabled && PAGE_SECTION[p.title] && site.sections.some((s) => s.type === PAGE_SECTION[p.title] && (ctx.editing || !isEmptyPublic(s, ctx))))
-    .map((p) => ({ id: p.id, title: p.title, target: `s-${PAGE_SECTION[p.title]}` }));
+  // The customer's own pages link to their page instead.
+  const pageLink = (slug: string): NonNullable<NavItem["link"]> =>
+    basePath ? { href: `${basePath}/${slug}` } : onOpenPage ? { onClick: (e) => { e.preventDefault(); e.stopPropagation(); onOpenPage(slug); } } : { href: undefined };
+  const nav: NavItem[] = site.pages.flatMap((p): NavItem[] => {
+    if (!p.enabled) return [];
+    if (p.pageId) {
+      const cp = site.customPages?.find((x) => x.id === p.pageId);
+      return cp ? [{ id: p.id, title: cp.title, target: "", link: pageLink(cp.slug), active: cp.id === custom?.id }] : [];
+    }
+    const type = PAGE_SECTION[p.title];
+    return type && site.sections.some((s) => s.type === type && (ctx.editing || !isEmptyPublic(s, ctx))) ? [{ id: p.id, title: p.title, target: `s-${type}` }] : [];
+  });
 
   // Each service has its own page; the menu's "Ydelser" opens a list of them.
   const menuServices = (site.sections.find((x) => x.type === "services")?.items ?? [])
@@ -153,7 +164,14 @@ export function SiteRenderer({
       <Suspense fallback={null}>
         <link rel="stylesheet" href={googleFontsHref(t.font)} precedence="default" />
       </Suspense>
-      <SiteHeader site={site} nav={nav} links={actions(ctx)} home={home} onHome={service && onOpenPage ? () => onOpenPage(null) : undefined} services={menuServices} current={service?.title} />
+      <SiteHeader site={site} nav={nav} links={actions(ctx)} home={home} onHome={(service || custom) && onOpenPage ? () => onOpenPage(null) : undefined} services={menuServices} current={service?.title} />
+      {custom && (
+        <nav aria-label="Brødkrumme" className="px-6 pt-6 text-[14px] @3xl:px-14">
+          <a href={basePath} onClick={onOpenPage ? (e) => { e.preventDefault(); onOpenPage(null); } : undefined} className="opacity-60 hover:opacity-100">Forside</a>
+          <span className="mx-2 opacity-40">/</span>
+          <span className="font-semibold" style={{ color: "var(--s-primary)" }}>{custom.title}</span>
+        </nav>
+      )}
       {service && (
         <nav aria-label="Brødkrumme" className="px-6 pt-6 text-[14px] @3xl:px-14">
           <a href={basePath} onClick={onOpenPage ? (e) => { e.preventDefault(); onOpenPage(null); } : undefined} className="opacity-60 hover:opacity-100">Forside</a>
@@ -389,7 +407,8 @@ export function siteThemeVars(t: Site["theme"]): CSSProperties {
   } as CSSProperties;
 }
 
-type NavItem = { id: string; title: string; target: string };
+// A menu item: a section of the front page (target), or a page of its own (link).
+type NavItem = { id: string; title: string; target: string; link?: { href?: string | undefined; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined }; active?: boolean };
 
 // Scrolls inside whatever scrolls the site (the page, or the editor's preview pane).
 function jump(e: MouseEvent<HTMLAnchorElement>, target: string) {
@@ -438,7 +457,7 @@ function SiteHeader({ site, nav, links, home, onHome, services = [], current }: 
       p.target === "s-services" && services.length ? (
         <ServicesMenu key={p.id} item={p} services={services} all={go(p.target)} active={!!current} line={line} />
       ) : (
-        <a key={p.id} {...go(p.target)} className={`${linkCls} ${cls}`}>{p.title}</a>
+        <a key={p.id} {...(p.link ?? go(p.target))} aria-current={p.active ? "page" : undefined} className={`${linkCls} ${cls}`} style={p.active ? { opacity: 1, boxShadow: "inset 0 -2px 0 var(--s-primary)", paddingBottom: 4 } : undefined}>{p.title}</a>
       ),
     );
   const call = <span className="hidden @md:inline-flex"><Btn small href={b.phone ? links.phone : links.main}>{b.phone ? <><Phone className="h-3.5 w-3.5" />{b.phone}</> : "Kontakt"}</Btn></span>;
@@ -451,7 +470,7 @@ function SiteHeader({ site, nav, links, home, onHome, services = [], current }: 
     <nav className="border-t px-6 pb-5 pt-2 @2xl:hidden" style={{ borderColor: line }}>
       {nav.map((p) => (
         <div key={p.id} className="border-b" style={{ borderColor: line }}>
-          <a {...go(p.target)} onClickCapture={() => setOpen(false)} className="s-head block py-3.5 text-xl">{p.title}</a>
+          <a {...(p.link ?? go(p.target))} onClickCapture={() => setOpen(false)} className="s-head block py-3.5 text-xl" style={p.active ? { color: "var(--s-primary)" } : undefined}>{p.title}</a>
           {/* On phones the services are listed under "Ydelser", each to its own page. */}
           {p.target === "s-services" && services.length > 0 && (
             <div className="-mt-1 space-y-0.5 pb-3 pl-4">

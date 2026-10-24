@@ -1,10 +1,12 @@
 import { Suspense, useDeferredValue, useMemo, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ScaledPreview } from "@/components/scaled-preview";
-import type { Review, Site } from "@/lib/site";
+import { newCustomPage, slugify, uid, type CustomPage, type Review, type Site } from "@/lib/site";
+import { Button } from "@/components/ui/button";
+import { Field, ItemList } from "./fields";
 import { DIVIDER_LABELS, ELEVATION_LABELS, NAV_LABELS, type Divider, SHAPE_RADIUS, type NavLayout, shapeOf, type Design, type DesignInput, type Shape } from "@/lib/design/dna";
 import { PRESETS, PRESET_FILTERS, presetDesign, presetOf } from "@/lib/design/presets";
 import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
@@ -276,8 +278,23 @@ export function ColorsPanel({ site, update }: { site: Site; update: Update }) {
 
 /* ---------- Menu ---------- */
 
-export function MenuPanel({ site, update }: { site: Site; update: Update }) {
+// The customer's own pages, in the order they come in the menu (after the front page's parts).
+function syncPages(s: Site, next: CustomPage[]): Site {
+  const entries = next.map((cp) => {
+    const e = s.pages.find((p) => p.pageId === cp.id);
+    return e ? { ...e, title: cp.title } : { id: uid(), title: cp.title, enabled: true, pageId: cp.id };
+  });
+  return { ...s, customPages: next, pages: [...s.pages.filter((p) => !p.pageId), ...entries] };
+}
+
+export function MenuPanel({ site, update, onAddPage, onOpenPage, onRemovePage }: { site: Site; update: Update; onAddPage?: (title: string) => void; onOpenPage?: (id: string) => void; onRemovePage?: (id: string) => void }) {
   const t = site.theme;
+  const own = site.customPages ?? [];
+  const taken = (slug: string, id: string) => own.some((p) => p.id !== id && p.slug === slug) || !!site.sections.find((x) => x.type === "services")?.items?.some((it) => slugify(it.title) === slug);
+  const setOwn = (next: CustomPage[]) => {
+    for (const p of own) if (!next.some((x) => x.id === p.id)) onRemovePage?.(p.id);
+    update((s) => syncPages(s, next));
+  };
   // One menu item per kind of section that can have one, in page order.
   const items = site.sections.filter((s, i, all) => SECTION_PAGE[s.type] && all.findIndex((x) => x.type === s.type) === i);
   const setInMenu = (title: string, on: boolean) =>
@@ -317,6 +334,34 @@ export function MenuPanel({ site, update }: { site: Site; update: Update }) {
             );
           })}
         </ul>
+      </Group>
+      <Group title="Sider" hint="Jeres egne sider, fx Menukort eller Om os. Hver side har sine egne afsnit og kan vises i menuen.">
+        <ItemList<CustomPage>
+          items={own}
+          max={20}
+          onChange={setOwn}
+          fresh={() => newCustomPage(site, own.some((p) => p.title === "Ny side") ? `Ny side ${own.length + 1}` : "Ny side")}
+          addLabel="Opret side"
+          empty="Ingen egne sider endnu."
+          summary={(p) => ({ title: p.title, text: `/${p.slug}${site.pages.find((e) => e.pageId === p.id)?.enabled ? " · i menuen" : ""}`, icon: <FileText className="h-5 w-5" /> })}
+          render={(p, up) => {
+            const entry = site.pages.find((e) => e.pageId === p.id);
+            return (
+              <>
+                <Field label="Navn (i menuen)"><Input value={p.title} maxLength={60} onChange={(e) => up({ title: e.target.value })} /></Field>
+                <Field label="Adresse" hint={taken(p.slug, p.id) ? "Adressen bruges af en anden side. Vælg en anden." : "Små bogstaver, tal og bindestreg."}>
+                  <Input value={p.slug} maxLength={60} onChange={(e) => up({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} onBlur={(e) => { const v = slugify(e.target.value || p.title); up({ slug: taken(v, p.id) ? `${v}-${p.id.slice(0, 4)}` : v }); }} />
+                </Field>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-[14px]">
+                  <span className="font-semibold">Vis i menuen</span>
+                  <Switch checked={entry?.enabled ?? false} onCheckedChange={(on) => update((s) => ({ ...s, pages: s.pages.map((e) => (e.pageId === p.id ? { ...e, enabled: on } : e)) }))} />
+                </label>
+                {onOpenPage && <Button size="sm" variant="outline" onClick={() => onOpenPage(p.id)}>Ret siden</Button>}
+              </>
+            );
+          }}
+        />
+        {own.length === 0 && onAddPage && <p className="text-[12px] text-muted-foreground">Du kan også oprette en side under Skift side øverst.</p>}
       </Group>
     </div>
   );

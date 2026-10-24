@@ -8,6 +8,7 @@ import { bookingOpen } from "@/server/booking";
 import { cardPhotos } from "@/server/card-photos";
 import { tradeById } from "@/lib/trades";
 import { withHomeDefaults } from "@/lib/home-content";
+import { marketingMenu } from "@/lib/marketing-pages";
 import { requestInfo } from "@/server/request";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
@@ -65,8 +66,8 @@ export const getMarketingPage = createServerFn({ method: "GET" })
 
 // Links to those pages for NemWeb's menu (the ones marked for it) and footer (all of them).
 export const getMarketingMenu = createServerFn({ method: "GET" }).handler(async () => {
-  const pages = await getSetting("content.pages");
-  return { menu: pages.filter((p) => p.inMenu).map((p) => ({ slug: p.slug, title: p.title })), all: pages.map((p) => ({ slug: p.slug, title: p.title })) };
+  const [pages, home] = await Promise.all([getSetting("content.pages"), getSetting("content.home")]);
+  return { ...marketingMenu(pages), shell: withHomeDefaults(home).shell };
 });
 
 // Photos for the wizard's area and trade cards (kept once fetched; missing ones show an icon).

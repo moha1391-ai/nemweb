@@ -105,6 +105,17 @@ export interface PageEntry {
   id: string;
   title: string;
   enabled: boolean;
+  // A menu item for one of the customer's own pages (see CustomPage), by its id.
+  pageId?: string | undefined;
+}
+
+// A page the customer made themselves (e.g. "Menukort"), built from the same sections as the
+// front page and shown at /site/<slug>/<page slug>.
+export interface CustomPage {
+  id: string;
+  title: string;
+  slug: string;
+  sections: Section[];
 }
 
 export interface Business {
@@ -147,6 +158,7 @@ export interface Site {
   theme: Theme;
   pages: PageEntry[];
   sections: Section[];
+  customPages?: CustomPage[] | undefined;
   seo: { title: string; description: string; slug: string };
   // Credits for stock photos, by image URL; only photos still in use are shown.
   credits?: Record<string, PhotoCredit> | undefined;
@@ -623,6 +635,31 @@ export function fixPhotoSlots(site: Site): Site {
     return x;
   });
   return { ...site, sections, photoSlots: 1 };
+}
+
+/* ---------- The customer's own pages ---------- */
+
+export const findCustomPage = (site: Site, slug: string): CustomPage | undefined => site.customPages?.find((p) => p.slug === slug);
+
+/*
+ * A new page of the customer's own: a top with its name and a text to fill in, in the site's
+ * own look, and the contact section from the front page so it ends the same way. Its address
+ * may not be taken by another page or a service.
+ */
+export function newCustomPage(site: Site, title: string): CustomPage {
+  const name = title.trim() || "Ny side";
+  const taken = new Set([...(site.customPages ?? []).map((p) => p.slug), ...(site.sections.find((x) => x.type === "services")?.items ?? []).map((it) => serviceSlug(it.title))]);
+  const base = slugify(name) || "side";
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  const hero = site.sections.find((x) => x.type === "hero");
+  const contact = site.sections.find((x) => x.type === "contact");
+  const sections: Section[] = [
+    { id: uid(), type: "hero", heading: name, body: "", image: hero?.image ?? "", images: [], ctaLabel: hero?.ctaLabel ?? "Kontakt os" },
+    { id: uid(), type: "about", heading: name, body: "", image: "" },
+  ];
+  if (contact) sections.push({ ...structuredClone(contact), id: uid() });
+  return { id: uid(), title: name, slug, sections };
 }
 
 /* ---------- Service pages ---------- */

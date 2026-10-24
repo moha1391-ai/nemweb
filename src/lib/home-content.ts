@@ -57,6 +57,15 @@ export const homeContentSchema = z.object({
   }),
   faq: heading.extend({ tag: text(40), text: text(300), items: z.array(z.object({ q: text(150), a: text(800) })).max(12) }),
   cta: heading.extend({ text: text(200), button: text(30) }),
+  // The menu and footer on all of NemWeb's own pages.
+  shell: z.object({
+    showTemplates: z.boolean(),
+    showPricing: z.boolean(),
+    button: text(30),
+    about: text(300),
+    email: text(120),
+    hours: text(60),
+  }),
 });
 export type HomeContent = z.infer<typeof homeContentSchema>;
 
@@ -126,13 +135,21 @@ export const DEFAULT_HOME: HomeContent = {
     ],
   },
   cta: { title: "Klar til at komme i gang?", highlight: "Det tager kun få minutter.", text: "Gratis at prøve. Intet kreditkort. Ingen binding.", button: "Lav min hjemmeside" },
+  shell: {
+    showTemplates: true,
+    showPricing: true,
+    button: "Prøv gratis",
+    about: "NemWeb bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.",
+    email: "hej@nemweb.dk",
+    hours: "Hverdage 9–16",
+  },
 };
 
 // A saved version, filled up with defaults for anything added since it was saved.
 export function withHomeDefaults(saved: Partial<HomeContent> | null | undefined): HomeContent {
   if (!saved) return DEFAULT_HOME;
   const merged = { ...DEFAULT_HOME, ...saved } as HomeContent;
-  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
+  for (const k of ["seo", "hero", "steps", "examples", "facts", "testimonials", "pricing", "compare", "faq", "cta", "shell"] as const) merged[k] = { ...DEFAULT_HOME[k], ...(saved[k] ?? {}) } as never;
   // Sections added since the version was saved come in their default place, hidden as by default.
   const added = HOME_SECTIONS.filter((s) => !merged.order.includes(s));
   merged.order = [...merged.order.filter((s) => HOME_SECTIONS.includes(s))];
@@ -150,6 +167,8 @@ export const PREVIEW_SELECT = "nemweb-home-select";
 export const PREVIEW_EDIT = "nemweb-home-edit";
 // To the preview: which section is open, for its outline.
 export const PREVIEW_SELECTED = "nemweb-home-selected";
+// To the preview: the menu and footer as they are being edited (see MarketingShell).
+export const PREVIEW_SHELL = "nemweb-home-shell";
 
 // "facts.items.2.title" → a copy of the content with that one value changed.
 export function setAtPath(c: HomeContent, path: string, value: string): HomeContent {

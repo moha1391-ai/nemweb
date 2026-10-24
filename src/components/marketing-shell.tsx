@@ -6,10 +6,27 @@ import { openCookieSettings } from "@/lib/consent";
 import { loadSites } from "@/lib/site";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketingMenu } from "@/functions/public";
+import { DEFAULT_HOME, PREVIEW_SHELL } from "@/lib/home-content";
 
-// NemWeb's own extra pages (Admin → Forside): those marked for the menu, and all in the footer.
-function usePagesMenu() {
-  return useQuery({ queryKey: ["marketing-menu"], queryFn: () => getMarketingMenu(), staleTime: 5 * 60_000 }).data ?? { menu: [], all: [] };
+type Shell = Awaited<ReturnType<typeof getMarketingMenu>>;
+
+// NemWeb's own extra pages (Admin → Forside): those marked for the menu, and all in the footer;
+// and the menu's and footer's settings. In the editor's preview they come from the editor.
+function usePagesMenu(): Shell {
+  const live = useQuery({ queryKey: ["marketing-menu"], queryFn: () => getMarketingMenu(), staleTime: 5 * 60_000 }).data;
+  const [draft, setDraft] = useState<Shell | null>(null);
+  useEffect(() => {
+    const framed = window.parent !== window && new URLSearchParams(window.location.search).has("preview");
+    if (!framed) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const msg = e.data as { type?: string; shell?: Shell };
+      if (msg.type === PREVIEW_SHELL && msg.shell) setDraft(msg.shell);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  return draft ?? live ?? { menu: [], all: [], shell: DEFAULT_HOME.shell };
 }
 
 export function Logo({ light }: { light?: boolean }) {
@@ -42,6 +59,8 @@ export function MarketingShell({ children }: { children: ReactNode }) {
   useEffect(() => setHasDrafts(loadSites().length > 0), []);
   const draftsLink = (cls: string) => hasDrafts && <Link to="/mine-sider" className={cls}>Fortsæt din hjemmeside</Link>;
   const pages = usePagesMenu();
+  const { shell } = pages;
+  const nav = NAV.filter((n) => (n.to === "/skabeloner" ? shell.showTemplates : shell.showPricing));
   return (
     <div className="min-h-screen bg-background">
       {/* Floating rounded bar that stays in view. */}
@@ -49,7 +68,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <header className="container-page flex h-16 items-center justify-between gap-3 rounded-full border border-border/70 bg-card/95 !px-5 shadow-card backdrop-blur md:!px-7">
           <Logo />
           <nav className="hidden items-center gap-8 text-[15px] font-semibold text-muted-foreground md:flex">
-            {NAV.map((n) => (
+            {nav.map((n) => (
               <Link key={n.to} to={n.to} className="transition-colors hover:text-foreground" activeProps={{ className: "text-foreground" }}>
                 {n.label}
               </Link>
@@ -62,7 +81,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-4">
             {/* Plain link: the portal lives on its own subdomain in production. */}
             <a href={areaHref("portal", "/login")} className="hidden text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:block">Log ind</a>
-            <CtaPill className="hidden !px-5 !py-2.5 !text-[14px] min-[400px]:inline-flex">Prøv gratis</CtaPill>
+            <CtaPill className="hidden !px-5 !py-2.5 !text-[14px] min-[400px]:inline-flex">{shell.button}</CtaPill>
             <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-secondary md:hidden" aria-label={menu ? "Luk menu" : "Åbn menu"} aria-expanded={menu} aria-controls="mobile-menu" onClick={() => setMenu((m) => !m)}>
               {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -70,7 +89,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         </header>
         {menu && (
           <nav id="mobile-menu" className="container-page mt-2 rounded-3xl border border-border/70 bg-card p-3 shadow-card md:hidden">
-            {NAV.map((n) => (
+            {nav.map((n) => (
               <Link key={n.to} to={n.to} onClick={() => setMenu(false)} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary" activeProps={{ className: "bg-secondary" }}>
                 {n.label}
               </Link>
@@ -80,7 +99,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             ))}
             {draftsLink("block rounded-2xl px-4 py-3 text-[16px] font-semibold text-primary hover:bg-secondary")}
             <a href={areaHref("portal", "/login")} className="block rounded-2xl px-4 py-3 text-[16px] font-semibold hover:bg-secondary">Log ind</a>
-            <div className="p-2"><CtaPill className="w-full justify-center">Prøv gratis</CtaPill></div>
+            <div className="p-2"><CtaPill className="w-full justify-center">{shell.button}</CtaPill></div>
           </nav>
         )}
       </div>
@@ -89,7 +108,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <div className="container-page grid gap-10 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="space-y-4">
             <Logo light />
-            <p className="max-w-sm text-[15px] opacity-75">NemWeb bygger hjemmesider til danske små virksomheder. Hver side får sit eget design ud fra virksomhedens personlighed.</p>
+            {shell.about && <p className="max-w-sm text-[15px] opacity-75">{shell.about}</p>}
             <ul className="space-y-2 text-[15px]">
               {["Hurtigt", "Unikt design", "Ærligt indhold"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
@@ -111,8 +130,8 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </div>
           <div className="space-y-2 text-[15px]">
             <div className="font-display font-bold">Kontakt</div>
-            <p className="opacity-75">hej@nemweb.dk</p>
-            <p className="opacity-75">Hverdage 9–16</p>
+            {shell.email && <a href={`mailto:${shell.email}`} className="block opacity-75 hover:opacity-100">{shell.email}</a>}
+            {shell.hours && <p className="opacity-75">{shell.hours}</p>}
             <div className="pt-4 font-display font-bold">Juridisk</div>
             <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
             <Link to="/cookies" className="block opacity-75 hover:opacity-100">Cookiepolitik</Link>

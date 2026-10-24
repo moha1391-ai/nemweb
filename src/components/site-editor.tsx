@@ -12,6 +12,7 @@ import { ScaledCanvas } from "@/components/editor/scaled-canvas";
 import { ColorsPanel, DesignPicker, MenuPanel } from "@/components/editor/design-panel";
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
 import { ServicesPanel } from "@/components/editor/services-panel";
+import { TaskBar } from "@/components/editor/task-bar";
 import { BookingFields, BusinessFields, GoogleFields, type CheckSlug } from "@/components/editor/settings-panel";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
@@ -23,7 +24,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLANS, type Plan } from "@/lib/plans";
 import { MODULES, moduleInfo, planModules, type ModuleId } from "@/lib/modules";
-import { type Review, applyInstruction, designInput, findService, fixPhotoSlots, serviceSlug, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
+import { type Review, applyInstruction, designInput, findCustomPage, findService, newCustomPage, fixPhotoSlots, serviceSlug, generateSections, rewriteText, missingContent, recommendPages, uid, type Section, type SectionType, type Site, type WizardData } from "@/lib/site";
 import type { Design } from "@/lib/design/dna";
 import { NEUTRAL_PERSONA } from "@/lib/design/persona";
 
@@ -92,7 +93,10 @@ const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia
 
 export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0, bookingSetup }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
-  const [site, setSite] = useState<Site>(() => fixPhotoSlots(initial));
+  // The whole site as saved. `site` below is the page being edited: the front page, or one of
+  // the customer's own pages with its sections in place of the front page's.
+  const [doc, setDoc] = useState<Site>(() => fixPhotoSlots(initial));
+  const [pageId, setPageId] = useState<string | null>(null);
   const [past, setPast] = useState<Site[]>([]);
   const [future, setFuture] = useState<Site[]>([]);
   // "images" opens the gallery, or the top section's image when there is no gallery.
@@ -143,8 +147,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     if (s) store(s);
   }, [store]);
 
-  const update = useCallback((fn: (s: Site) => Site) => {
-    setSite((cur) => {
+  const updateDoc = useCallback((fn: (s: Site) => Site) => {
+    setDoc((cur) => {
       const next = { ...fn(structuredClone(cur)), updatedAt: Date.now() };
       setPast((p) => [...p.slice(-49), cur]);
       setFuture([]);
@@ -155,6 +159,20 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       return next;
     });
   }, [flush]);
+  const custom = pageId ? doc.customPages?.find((p) => p.id === pageId) : undefined;
+  const site = useMemo<Site>(() => (custom ? { ...doc, sections: custom.sections } : doc), [doc, custom]);
+  // Changes to the page being edited: on one of the customer's own pages, its sections are
+  // that page's; everything else (theme, business, menu …) is the site's either way.
+  const update = useCallback(
+    (fn: (s: Site) => Site) =>
+      updateDoc((d) => {
+        const cp = pageId ? d.customPages?.find((p) => p.id === pageId) : undefined;
+        if (!cp) return fn(d);
+        const v = fn({ ...d, sections: cp.sections });
+        return { ...v, sections: d.sections, customPages: (v.customPages ?? []).map((p) => (p.id === cp.id ? { ...p, sections: v.sections } : p)) };
+      }),
+    [updateDoc, pageId],
+  );
   const persist = (s: Site) => {
     clearTimeout(timer.current);
     pending.current = null;
@@ -172,8 +190,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [saved, flush]);
-  const undo = () => { if (!past.length) return; const prev = past[past.length - 1]!; setFuture((f) => [site, ...f]); setPast((p) => p.slice(0, -1)); setSite(prev); persist(prev); };
-  const redo = () => { if (!future.length) return; const nx = future[0]!; setPast((p) => [...p, site]); setFuture((f) => f.slice(1)); setSite(nx); persist(nx); };
+  const undo = () => { if (!past.length) return; const prev = past[past.length - 1]!; setFuture((f) => [doc, ...f]); setPast((p) => p.slice(0, -1)); setDoc(prev); persist(prev); };
+  const redo = () => { if (!future.length) return; const nx = future[0]!; setPast((p) => [...p, doc]); setFuture((f) => f.slice(1)); setDoc(nx); persist(nx); };
   // Toasts offer "Fortryd" after anything that removes or replaces content.
   const undoRef = useRef(undo);
   undoRef.current = undo;
@@ -197,7 +215,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   const input = useMemo(() => designInput({ ...asWizard([]), primary: "" }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [site.business.industry]);
-  const missing = missingContent(site, { reviews: reviews?.length, accountEmail: mode === "portal" });
+  const missing = missingContent(doc, { reviews: reviews?.length, accountEmail: mode === "portal" });
 
   const patchSection = (id: string, patch: Partial<Section>) => update((s) => ({ ...s, sections: s.sections.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
   const move = (id: string, dir: -1 | 1) => update((s) => { const i = s.sections.findIndex((x) => x.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= s.sections.length) return s; const a = [...s.sections]; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...s, sections: a }; });
@@ -230,12 +248,34 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   // A service's own page shown in the canvas, or the front page. Kept by position, not by
   // slug, so the page stays open while the service is renamed.
   const [serviceIdx, setServiceIdx] = useState<number | null>(null);
-  const serviceItems = site.sections.find((x) => x.type === "services")?.items ?? [];
+  const serviceItems = doc.sections.find((x) => x.type === "services")?.items ?? [];
   const openService = serviceIdx !== null ? serviceItems[serviceIdx] : undefined;
   const servicePage = openService ? serviceSlug(openService.title) : null;
   const setServicePage = (slug: string | null) => {
-    const found = slug ? findService(site, slug) : undefined;
+    const found = slug ? findService(doc, slug) : undefined;
     setServiceIdx(found ? serviceItems.indexOf(found) : null);
+    if (found || slug === null) setPageId(null);
+  };
+  // A link in the page: one of the customer's own pages, a service's page, or the front page.
+  const openPage = (slug: string | null) => {
+    const cp = slug ? findCustomPage(doc, slug) : undefined;
+    if (cp) goToPage(cp.id);
+    else setServicePage(slug);
+  };
+  const goToPage = (id: string | null) => {
+    setPageId(id);
+    setServiceIdx(null);
+    setSel(undefined);
+    if (panel === "section" || panel === "services") setPanel(id ? "sections" : null);
+    mainRef.current?.scrollTo({ top: 0 });
+  };
+  const addPage = (title: string) => {
+    const cp = newCustomPage(doc, title);
+    updateDoc((d) => ({ ...d, customPages: [...(d.customPages ?? []), cp], pages: [...d.pages, { id: uid(), title: cp.title, enabled: true, pageId: cp.id }] }));
+    goToPage(cp.id);
+    setPanel("sections");
+    if (!isDesktopScreen()) setSheet(true);
+    toast.success(`${cp.title} er oprettet og vises i menuen.`);
   };
   const rewrite = async (id: string) => {
     const cur = site.sections.find((x) => x.id === id);
@@ -259,10 +299,11 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   // Shows a section in the page: scrolls the canvas to it.
   const reveal = (id: string) => requestAnimationFrame(() => document.querySelector(`[data-sid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   const mainRef = useRef<HTMLElement>(null);
-  const svcSection = site.sections.find((x) => x.type === "services");
+  const svcSection = doc.sections.find((x) => x.type === "services");
   // Opens a service's own page in the preview (or the front page again with null).
   const openService_ = (i: number | null) => {
     setServiceIdx(i);
+    setPageId(null);
     if (i === null && svcSection) reveal(svcSection.id);
     else mainRef.current?.scrollTo({ top: 0 });
   };
@@ -282,9 +323,13 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   const openPanel = (id: PanelId) => {
     // Galleri and Ydelser are sections of the page: open the section itself, if the page has one.
     const type = id === "gallery" ? "gallery" : null;
-    const target = type ? site.sections.find((x) => x.type === type) : undefined;
+    // The page's own gallery, or else the front page's.
+    const here = type ? site.sections.find((x) => x.type === type) : undefined;
+    const front = type && !here ? doc.sections.find((x) => x.type === type) : undefined;
+    const target = here ?? front;
+    if (front || id === "services") setPageId(null);
     if (target) {
-      setServicePage(null);
+      setServiceIdx(null);
       setSel(target.id);
       setPanel("section");
       reveal(target.id);
@@ -313,9 +358,9 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   // Booking switched on: the main buttons say "Book tid", unless the owner already chose booking words.
   const bookingSwitchedOn = () => {
     const isBooking = (l: string | undefined) => !!l && /book|bestil tid/i.test(l);
-    const touched = site.sections.some((x) => x.ctaLabel !== undefined && !isBooking(x.ctaLabel) && (x.type === "hero" || x.type === "cta"));
+    const touched = doc.sections.some((x) => x.ctaLabel !== undefined && !isBooking(x.ctaLabel) && (x.type === "hero" || x.type === "cta"));
     if (!touched) return;
-    update((s) => ({ ...s, sections: s.sections.map((x) => ((x.type === "hero" || x.type === "cta") && x.ctaLabel !== undefined && !isBooking(x.ctaLabel) ? { ...x, ctaLabel: "Book tid" } : x)) }));
+    updateDoc((s) => ({ ...s, sections: s.sections.map((x) => ((x.type === "hero" || x.type === "cta") && x.ctaLabel !== undefined && !isBooking(x.ctaLabel) ? { ...x, ctaLabel: "Book tid" } : x)) }));
     undoable("Knapperne siger nu “Book tid”.");
   };
   const missingSection = (type: SectionType, text: string) => (
@@ -348,19 +393,19 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     ) : panel === "sections" || panel === "section" ? (
       <SectionList site={site} onOpen={(id) => { select(id); reveal(id); }} onMove={move} onAdd={(t) => { add(t); setPanel("section"); }} />
     ) : panel === "design" ? (
-      <DesignPicker site={site} update={update} input={input} reviews={reviews} />
+      <DesignPicker site={doc} update={updateDoc} input={input} reviews={reviews} />
     ) : panel === "colors" ? (
-      <ColorsPanel site={site} update={update} />
+      <ColorsPanel site={doc} update={updateDoc} />
     ) : panel === "business" ? (
-      <BusinessFields site={site} update={update} upload={uploadImage} />
+      <BusinessFields site={doc} update={updateDoc} upload={uploadImage} />
     ) : panel === "gallery" ? (
       missingSection("gallery", "Siden har ikke et galleri endnu. Et galleri viser jeres arbejde, lokaler eller produkter.")
     ) : panel === "services" ? (
       svcSection ? (
         <ServicesPanel
-          site={site}
+          site={doc}
           section={svcSection}
-          update={update}
+          update={updateDoc}
           upload={uploadImage}
           open={serviceIdx}
           onOpen={openService_}
@@ -371,23 +416,23 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         missingSection("services", "Siden har ikke en sektion med ydelser endnu.")
       )
     ) : panel === "menu" ? (
-      <MenuPanel site={site} update={update} />
+      <MenuPanel site={doc} update={updateDoc} onAddPage={addPage} onOpenPage={goToPage} onRemovePage={(id) => { if (pageId === id) goToPage(null); }} />
     ) : panel && isModule(panel) ? (
       panel === "booking" && modules.includes("booking") && bookingSetup ? (
         <div className="space-y-8">
-          {bookingSetup(site, bookingSwitchedOn)}
+          {bookingSetup(doc, bookingSwitchedOn)}
           <details className="rounded-xl border border-border p-4 text-[14px]">
             <summary className="cursor-pointer font-semibold">Bruger I et andet bookingsystem?</summary>
-            <div className="mt-4"><BookingFields site={site} update={update} /></div>
+            <div className="mt-4"><BookingFields site={doc} update={updateDoc} /></div>
           </details>
         </div>
       ) : (
         <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
-          {panel === "booking" ? <BookingFields site={site} update={update} /> : panel === "google" ? <GoogleFields site={site} update={update} checkSlug={checkSlug} /> : null}
+          {panel === "booking" ? <BookingFields site={doc} update={updateDoc} /> : panel === "google" ? <GoogleFields site={doc} update={updateDoc} checkSlug={checkSlug} /> : null}
         </ModulePanel>
       )
     ) : panel === "assistant" ? (
-      <Assistant onApply={(text) => { let res: string[] = []; update((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
+      <Assistant onApply={(text) => { let res: string[] = []; updateDoc((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
     ) : null;
   const title = panel === "section" && section ? SECTION_INFO[section.type].label : panel && panel !== "section" ? PANEL_TITLE[panel] : "";
   const TitleIcon = panel === "section" && section ? SECTION_INFO[section.type].icon : panel && isModule(panel) ? MODULE_ICON[panel] : TASKS.find((t) => t.id === panel)?.icon ?? LayoutList;
@@ -400,8 +445,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
   );
 
   const stockSettings = useMemo(
-    () => ({ enabled: stock, industry: site.business.tradeId ?? site.business.industry, onPicked: (photos: PickedPhoto[]) => update((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
-    [stock, site.business.industry, site.business.tradeId, update],
+    () => ({ enabled: stock, industry: site.business.tradeId ?? site.business.industry, onPicked: (photos: PickedPhoto[]) => updateDoc((s) => ({ ...s, credits: { ...s.credits, ...Object.fromEntries(photos.map((p) => [p.url, p.credit])) } })) }),
+    [stock, site.business.industry, site.business.tradeId, updateDoc],
   );
   const cheapest = Math.min(...plans.map((p) => p.monthly));
   const live = site.status === "published";
@@ -414,7 +459,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       {/* Top bar: which page, how it is shown, saving, undo and publishing. */}
       <header className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2 py-2 sm:gap-3 sm:px-4">
         {back}
-        <PageSwitcher site={site} current={openService?.title ?? null} onHome={() => setServicePage(null)} onService={(slug) => { setServicePage(slug); }} onSection={(id) => { setServicePage(null); select(id); reveal(id); }} />
+        <PageSwitcher site={doc} current={custom?.title ?? openService?.title ?? null} currentPage={custom?.id ?? null} onHome={() => goToPage(null)} onService={(slug) => { setServicePage(slug); }} onPage={goToPage} onAddPage={addPage} onSection={(id) => { goToPage(null); select(id); reveal(id); }} />
         <div className="hidden rounded-xl bg-secondary p-1 md:flex" role="radiogroup" aria-label="Vis siden som">
           {(["desktop", "mobile"] as const).map((k) => { const D = DEVICES[k]; return (
             <button key={k} type="button" role="radio" aria-checked={device === k} onClick={() => setDevice(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold ${device === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
@@ -447,36 +492,15 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       </header>
 
       {/* The tasks: each opens its own panel. */}
-      {/* Two groups: the page itself, then the modules of the plan. A fade at the edge shows there is more. */}
-      <div className="relative shrink-0 border-b border-border bg-card">
-      <nav aria-label="Rediger" className="flex items-center gap-1.5 no-scrollbar overflow-x-auto px-2 py-2 pr-10 sm:px-4">
-        {TASKS.map((t) => {
-          const on = activeTask === t.id;
-          return (
-            <button key={t.id} type="button" onClick={() => (on ? close() : openPanel(t.id))} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
-              <t.icon className="h-4 w-4" /> {t.label}
-            </button>
-          );
-        })}
-        <span aria-hidden className="mx-1.5 h-7 w-px shrink-0 bg-border" />
-        {MODULES.map((m) => {
-          const on = activeTask === m.id;
-          const locked = !modules.includes(m.id);
-          const Icon = MODULE_ICON[m.id];
-          return (
-            <button key={m.id} type="button" onClick={() => (on ? close() : openPanel(m.id))} aria-pressed={on} aria-label={locked ? `${m.label} (kræver en plan)` : m.label} className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 text-foreground ring-2 ring-primary/20" : locked ? "border-dashed border-border bg-secondary/40 text-muted-foreground hover:text-foreground" : "border-border bg-card text-foreground hover:border-foreground/30"}`}>
-              {locked ? <span className="grid h-5 w-5 place-items-center rounded-full bg-foreground text-background"><Lock className="h-3 w-3" /></span> : <Icon className="h-4 w-4" />}
-              {m.label}
-              {m.id === "henvendelser" && !locked && unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{unread}</span>}
-            </button>
-          );
-        })}
-        {mode === "portal" && (
+      {/* Two groups: the site itself, then the modules of the plan. The same on every page. */}
+      <TaskBar
+        groups={[TASKS, MODULES.map((m) => ({ id: m.id, label: m.label, icon: MODULE_ICON[m.id], locked: !modules.includes(m.id), badge: m.id === "henvendelser" ? unread : 0 }))]}
+        active={activeTask}
+        onPick={(id) => (activeTask === id ? close() : openPanel(id as PanelId))}
+        end={mode === "portal" && (
           <a href={areaHref("portal", "/hjaelp")} aria-label="Hjælp" title="Hjælp" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:text-foreground"><CircleHelp className="h-4 w-4" /></a>
         )}
-      </nav>
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-card to-transparent" />
-      </div>
+      />
 
       <div className="relative flex min-h-0 flex-1">
         {/* The page, at the chosen device width. */}
@@ -493,9 +517,9 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
           <ScaledCanvas width={DEVICES[device].width}>
             {servicePage ? (
               // A service page is made from the services section, so a click there opens it.
-              <SiteRenderer site={site} reviews={reviews} page={servicePage} onOpenPage={setServicePage} onSelect={() => openPanel("services")} compact={device === "mobile"} />
+              <SiteRenderer site={doc} reviews={reviews} page={servicePage} onOpenPage={openPage} onSelect={() => openPanel("services")} compact={device === "mobile"} />
             ) : (
-              <SiteRenderer site={site} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={setServicePage} onEditText={patchSection} compact={device === "mobile"} sectionTools={tools} />
+              <SiteRenderer site={doc} page={custom?.slug} reviews={reviews} selectedId={sel} onSelect={select} onOpenPage={openPage} onEditText={patchSection} compact={device === "mobile"} sectionTools={tools} />
             )}
           </ScaledCanvas>
           <EditHint />
@@ -527,7 +551,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         </SheetContent>
       </Sheet>
 
-      <PublishDialog open={publish} onOpenChange={setPublish} site={site} missing={missing} plans={plans} mode={mode} onSubmit={async () => {
+      <PublishDialog open={publish} onOpenChange={setPublish} site={doc} missing={missing} plans={plans} mode={mode} onSubmit={async () => {
         if (requestPublish) {
           // The last edits must be saved before the site is sent.
           flush();
@@ -535,7 +559,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
           const res = await requestPublish().catch(() => ({ ok: false as const, error: "Siden kunne ikke sendes. Prøv igen." }));
           if (!res.ok) return res;
         }
-        update((s) => ({ ...s, status: "published-pending" }));
+        updateDoc((s) => ({ ...s, status: "published-pending" }));
         setPublish(false);
         toast.success("Tak! Vi gennemgår siden og giver besked, når den er live.");
         return { ok: true as const };
@@ -605,12 +629,14 @@ function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: Modu
   );
 }
 
-// "Du retter: Forside · Skift side": the front page, each service's own page, and a jump to
-// any section of the front page.
-function PageSwitcher({ site, current, onHome, onService, onSection }: { site: Site; current: string | null; onHome: () => void; onService: (slug: string) => void; onSection: (id: string) => void }) {
+// "Du retter: Forside · Skift side": the front page, the customer's own pages, each service's
+// own page, a jump to any section of the front page, and a new page.
+function PageSwitcher({ site, current, currentPage, onHome, onService, onPage, onAddPage, onSection }: { site: Site; current: string | null; currentPage: string | null; onHome: () => void; onService: (slug: string) => void; onPage: (id: string) => void; onAddPage: (title: string) => void; onSection: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [name, setName] = useState("");
   const match = (t: string) => t.toLowerCase().includes(q.trim().toLowerCase());
+  const own = (site.customPages ?? []).filter((p) => match(p.title));
   const services = (site.sections.find((x) => x.type === "services")?.items ?? []).filter((it) => it.title.trim() && match(it.title));
   const sections = site.sections.filter((x) => match(x.heading || SECTION_INFO[x.type].label) || match(SECTION_INFO[x.type].label));
   const go = (fn: () => void) => { fn(); setOpen(false); setQ(""); };
@@ -640,8 +666,14 @@ function PageSwitcher({ site, current, onHome, onService, onSection }: { site: S
               <House className="h-4 w-4 text-muted-foreground" /> <span className="flex-1">Forside</span>{current === null && <Check className="h-4 w-4 text-primary" />}
             </button>
           )}
+          {own.map((p) => (
+            <button key={p.id} type="button" className={`${row} ${currentPage === p.id ? "bg-primary/10 font-semibold" : ""}`} onClick={() => go(() => onPage(p.id))}>
+              <FileText className="h-4 w-4 text-muted-foreground" /> <span className="min-w-0 flex-1 truncate">{p.title}</span>{currentPage === p.id && <Check className="h-4 w-4 text-primary" />}
+            </button>
+          ))}
+          {services.length > 0 && <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Ydelser</div>}
           {services.map((it) => (
-            <button key={it.title} type="button" className={`${row} ${current === it.title ? "bg-primary/10 font-semibold" : ""}`} onClick={() => go(() => onService(serviceSlug(it.title)))}>
+            <button key={it.title} type="button" className={`${row} ${current === it.title && !currentPage ? "bg-primary/10 font-semibold" : ""}`} onClick={() => go(() => onService(serviceSlug(it.title)))}>
               <Wrench className="h-4 w-4 text-muted-foreground" /> <span className="min-w-0 flex-1 truncate">{it.title}</span>{current === it.title && <Check className="h-4 w-4 text-primary" />}
             </button>
           ))}
@@ -656,6 +688,19 @@ function PageSwitcher({ site, current, onHome, onService, onSection }: { site: S
             );
           })}
         </div>
+        <form
+          className="mt-2 flex gap-2 border-t border-border pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            onAddPage(name);
+            setName("");
+            setOpen(false);
+          }}
+        >
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ny side, fx Menukort" aria-label="Navn på ny side" maxLength={60} />
+          <Button type="submit" disabled={!name.trim()}><Plus className="h-4 w-4" /> Opret</Button>
+        </form>
       </PopoverContent>
     </Popover>
   );

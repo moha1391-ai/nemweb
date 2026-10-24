@@ -3,22 +3,28 @@ import { CookieConsent } from "@/components/cookie-consent";
 import { SiteRenderer } from "@/components/site-renderer";
 import { getPublicSite, sendContactMessage } from "@/functions/public";
 import { openCookieSettings } from "@/lib/consent";
-import { findService } from "@/lib/site";
+import { findCustomPage, findService } from "@/lib/site";
 
-// A service's own page on a published customer site, e.g. /site/salon-lyng/klip-farve.
+// A service's own page on a published customer site, e.g. /site/salon-lyng/klip-farve, or one
+// of the customer's own pages (e.g. /site/cafe-lyng/menukort).
 export const Route = createFileRoute("/site/$slug_/$service")({
   loader: async ({ params }) => {
     const data = await getPublicSite({ data: { slug: params.slug } });
-    const service = data && findService(data.site, params.service);
-    if (!data || !service) throw notFound();
-    return { ...data, service };
+    const custom = data ? findCustomPage(data.site, params.service) : undefined;
+    const service = data && !custom ? findService(data.site, params.service) : undefined;
+    if (!data || (!service && !custom)) throw notFound();
+    // The page's title and text for Google.
+    const meta = custom
+      ? { title: custom.title, text: custom.sections.find((x) => x.body.trim())?.body ?? "" }
+      : { title: service!.title, text: service!.intro || service!.text };
+    return { ...data, meta };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const { site, service } = loaderData;
+    const { site, meta } = loaderData;
     const where = site.business.location ? ` i ${site.business.location}` : "";
-    const title = `${service.title}${where} | ${site.business.name}`;
-    const description = (service.intro || service.text || site.seo.description).slice(0, 155);
+    const title = `${meta.title}${where} | ${site.business.name}`;
+    const description = (meta.text || site.seo.description).slice(0, 155);
     return {
       meta: [
         { title },
@@ -32,7 +38,7 @@ export const Route = createFileRoute("/site/$slug_/$service")({
     <div className="grid min-h-screen place-items-center p-8 text-center">
       <div>
         <h1 className="text-2xl font-bold">Siden findes ikke</h1>
-        <p className="mt-2 text-muted-foreground">Ydelsen findes ikke, eller siden er ikke udgivet endnu.</p>
+        <p className="mt-2 text-muted-foreground">Siden findes ikke, eller den er ikke udgivet endnu.</p>
       </div>
     </div>
   ),

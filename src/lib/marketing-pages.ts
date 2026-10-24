@@ -112,3 +112,9 @@ export function setPageAtPath(page: MarketingPage, path: string, value: string):
   const parsed = pageSchema.safeParse(next);
   return parsed.success ? parsed.data : page;
 }
+
+// Links to the pages for NemWeb's menu (the ones marked for it, in order) and footer (all of them).
+export const marketingMenu = (pages: MarketingPage[]) => ({
+  menu: pages.filter((p) => p.inMenu).map((p) => ({ slug: p.slug, title: p.title })),
+  all: pages.map((p) => ({ slug: p.slug, title: p.title })),
+});

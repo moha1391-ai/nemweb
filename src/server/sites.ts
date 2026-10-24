@@ -23,7 +23,20 @@ export const siteDocSchema = z
     business: z.object({ name: z.string().min(1).max(120), industry: z.string().max(40) }).passthrough(),
     theme: z.object({}).passthrough(),
     sections: z.array(z.object({ id: z.string().max(64), type: z.string().max(40) }).passthrough()).max(40),
-    pages: z.array(z.object({}).passthrough()).max(20),
+    pages: z.array(z.object({}).passthrough()).max(40),
+    customPages: z
+      .array(
+        z
+          .object({
+            id: z.string().max(64),
+            title: z.string().max(60),
+            slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60),
+            sections: z.array(z.object({ id: z.string().max(64), type: z.string().max(40) }).passthrough()).max(40),
+          })
+          .passthrough(),
+      )
+      .max(20)
+      .optional(),
     seo: z.object({ slug: z.string().max(80) }).passthrough(),
   })
   .passthrough()

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileText, Settings2, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered } from "lucide-react";
+import { ChevronDown, FileText, Trash2, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleCheck, ExternalLink, Eye, EyeOff, LayoutList, Loader2, Monitor, Plus, Redo2, Search, Smartphone, Sparkles, Undo2, X, AlertTriangle, type LucideIcon, LayoutTemplate, Images, ListChecks, MessageSquareQuote, CreditCard, Scale, CircleHelp, Megaphone, AlignLeft, Image as ImageIcon, ListOrdered, Building2, Menu as MenuIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,13 +8,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ImagePicker } from "@/components/image-picker";
 import { CharCount, Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
+import { TaskBar, type Task } from "@/components/editor/task-bar";
 import { ICONS } from "@/components/marketing-edit";
 import { getAdminMe } from "@/functions/auth";
 import { adminGetSettings, adminPublishHome, adminUpdateSetting, adminUploadImage } from "@/functions/admin";
 import { blobToBase64, compressImage } from "@/lib/image";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { BLOCK_INFO, BLOCK_TYPES, newBlock, newPage, pagesSchema, RESERVED_SLUGS, setPageAtPath, type BlockType, type MarketingPage, type PageBlock } from "@/lib/marketing-pages";
-import { FACT_ICONS, HOME_SECTION_LABELS, PREVIEW_DRAFT, PREVIEW_EDIT, PREVIEW_READY, PREVIEW_SCROLL, PREVIEW_SELECT, PREVIEW_SELECTED, setAtPath, withHomeDefaults, type HomeContent, type HomeSectionId } from "@/lib/home-content";
+import { BLOCK_INFO, BLOCK_TYPES, marketingMenu, newBlock, newPage, pagesSchema, RESERVED_SLUGS, setPageAtPath, type BlockType, type MarketingPage, type PageBlock } from "@/lib/marketing-pages";
+import { FACT_ICONS, HOME_SECTION_LABELS, PREVIEW_DRAFT, PREVIEW_EDIT, PREVIEW_READY, PREVIEW_SCROLL, PREVIEW_SELECT, PREVIEW_SELECTED, PREVIEW_SHELL, setAtPath, withHomeDefaults, type HomeContent, type HomeSectionId } from "@/lib/home-content";
 
 /*
  * Admin → Forside, built like the customers' editor: the real front page fills the screen
@@ -45,6 +46,16 @@ type Key = "hero" | HomeSectionId | "seo" | "sections";
 const KEY_ICON: Record<Key, LucideIcon> = { hero: LayoutTemplate, steps: ListOrdered, examples: Images, facts: ListChecks, testimonials: MessageSquareQuote, pricing: CreditCard, compare: Scale, faq: CircleHelp, cta: Megaphone, seo: Search, sections: LayoutList };
 // The icon of each kind of block on an extra page.
 const BLOCK_ICON: Record<BlockType, LucideIcon> = { hero: LayoutTemplate, text: AlignLeft, imageText: ImageIcon, cards: ListChecks, quotes: MessageSquareQuote, faq: CircleHelp, cta: Megaphone };
+// The editor's tasks, as in the customers' editor; the same on every page.
+const SITE_TASKS: Task[] = [
+  { id: "sections", label: "Afsnit", icon: LayoutList },
+  { id: "menu", label: "Menu", icon: MenuIcon },
+  { id: "company", label: "Firma", icon: Building2 },
+  { id: "seo", label: "Google", icon: Search },
+];
+const SITE_PANELS = ["sections", "menu", "company", "seo", "add"];
+// The menu and footer the preview shows while they are being edited.
+const shellOf = (d: { home: HomeContent; pages: MarketingPage[] }) => ({ ...marketingMenu(d.pages), shell: d.home.shell });
 const title = (k: Key) => (k === "sections" ? "Afsnit" : HOME_SECTION_LABELS[k]);
 
 const uploadImage = async (file: File) => {
@@ -140,7 +151,7 @@ function HomeEditor() {
   const open = (k: string | null) => {
     setPanel(k);
     send({ type: PREVIEW_SELECTED, section: k });
-    if (k && !["seo", "sections", "page", "add"].includes(k)) send({ type: PREVIEW_SCROLL, section: k });
+    if (k && !SITE_PANELS.includes(k)) send({ type: PREVIEW_SCROLL, section: k });
   };
   const goTo = (id: string | null) => {
     setPageId(id);
@@ -154,6 +165,7 @@ function HomeEditor() {
       const msg = e.data as { type?: string; section?: string; path?: string; value?: string };
       if (msg.type === PREVIEW_READY) {
         send({ type: PREVIEW_DRAFT, content: current(latest.current, pageRef.current) });
+        send({ type: PREVIEW_SHELL, shell: shellOf(latest.current) });
         send({ type: PREVIEW_SELECTED, section: panel });
       }
       if (msg.type === PREVIEW_SELECT && msg.section) {
@@ -170,7 +182,10 @@ function HomeEditor() {
     return () => window.removeEventListener("message", onMessage);
   });
   useEffect(() => {
-    const t = setTimeout(() => send({ type: PREVIEW_DRAFT, content: current(doc, pageId) }), 80);
+    const t = setTimeout(() => {
+      send({ type: PREVIEW_DRAFT, content: current(doc, pageId) });
+      send({ type: PREVIEW_SHELL, shell: shellOf(doc) });
+    }, 80);
     return () => clearTimeout(t);
   }, [doc, pageId]);
   // Ctrl/Cmd+Z, as in the customers' editor (not while typing in a field).
@@ -238,12 +253,13 @@ function HomeEditor() {
     updateDoc((d) => ({ ...d, pages: [...d.pages, pg] }));
     latest.current = { ...latest.current, pages: [...latest.current.pages, pg] };
     goTo(pg.id);
-    setPanel("page");
+    setPanel("sections");
   };
-  const removePage = (id: string) => {
-    if (!confirm("Slet siden? Den forsvinder fra NemWeb, når du udgiver.")) return;
-    goTo(null);
-    updateDoc((d) => ({ ...d, pages: d.pages.filter((x) => x.id !== id) }));
+  // The pages as listed in the Menu panel (their order is the menu's); a removed page that is
+  // open sends the editor back to the front page.
+  const setPages = (next: MarketingPage[]) => {
+    if (pageId && !next.some((x) => x.id === pageId)) goTo(null);
+    updateDoc((d) => ({ ...d, pages: next }));
   };
 
   const factIcon = (k: (typeof FACT_ICONS)[number]) => {
@@ -433,7 +449,11 @@ function HomeEditor() {
   };
   const sectionsList = (
     <div className="space-y-2">
-      <p className="text-[13px] text-muted-foreground">Rækkefølgen på forsiden. Topsektionen er altid øverst.</p>
+      <p className="text-[13px] text-muted-foreground">Klik på et afsnit her eller direkte på siden for at rette det. Topsektionen er altid øverst.</p>
+      <button type="button" onClick={() => open("hero")} className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left">
+        <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
+        <span className="font-semibold">{HOME_SECTION_LABELS.hero}</span>
+      </button>
       {c.order.map((id, i) => {
         const hidden = c.hidden.includes(id);
         const Icon = KEY_ICON[id];
@@ -452,12 +472,58 @@ function HomeEditor() {
       })}
     </div>
   );
+  // An extra page's blocks, in order, with a way to add one.
+  const blocksList = page && (
+    <div className="space-y-2">
+      <p className="text-[13px] text-muted-foreground">Klik på en blok her eller direkte på siden for at rette den.</p>
+      {page.blocks.map((b, i) => {
+        const Icon = BLOCK_ICON[b.type];
+        const first = "title" in b ? b.title : "heading" in b ? b.heading : "";
+        return (
+          <div key={b.id} className="flex items-center gap-1 rounded-xl border border-border bg-card pr-1">
+            <button type="button" onClick={() => open(b.id)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
+              <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0"><span className="block font-semibold">{BLOCK_INFO[b.type].label}</span>{first && <span className="block truncate text-[12px] text-muted-foreground">{first}</span>}</span>
+            </button>
+            <IconBtn label="Flyt op" disabled={i === 0} onClick={() => moveBlock(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
+            <IconBtn label="Flyt ned" disabled={i === page.blocks.length - 1} onClick={() => moveBlock(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
+          </div>
+        );
+      })}
+      <Button variant="outline" className="w-full border-dashed" onClick={() => open("add")}><Plus className="h-4 w-4" /> Tilføj blok</Button>
+    </div>
+  );
+  const moveBlock = (i: number, d: -1 | 1) =>
+    page && updatePage(page.id, (x) => { const a = [...x.blocks]; const j = i + d; if (j < 0 || j >= a.length) return x; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...x, blocks: a }; });
+  // The site-wide panels: the same on the front page and on every extra page.
+  const sitePanels: Record<string, ReactNode> = {
+    menu: (
+      <MenuPanel
+        home={c}
+        pages={doc.pages}
+        problem={problem}
+        onShell={(v) => set("shell", v)}
+        onPages={setPages}
+        onOpenPage={(id) => { goTo(id); setPanel("sections"); }}
+      />
+    ),
+    company: (
+      <Group title="Firma og kontakt" hint="Står i bunden af alle NemWebs egne sider.">
+        <Field label="Kort om NemWeb"><Textarea rows={3} value={c.shell.about} onChange={(e) => set("shell", { about: e.target.value })} /></Field>
+        <Field label="E-mail"><Input type="email" value={c.shell.email} onChange={(e) => set("shell", { email: e.target.value })} /></Field>
+        <Field label="Åbningstider"><Input value={c.shell.hours} onChange={(e) => set("shell", { hours: e.target.value })} placeholder="Fx Hverdage 9–16" /></Field>
+      </Group>
+    ),
+    seo: page ? <SeoFields value={page.seo} onChange={(seo) => updatePage(page.id, (p) => ({ ...p, seo }))} /> : fields.seo,
+  };
   const homeKey = panel as Key | null;
   const block = page && panel ? page.blocks.find((b) => b.id === panel) : undefined;
   const blockIndex = page && block ? page.blocks.indexOf(block) : -1;
-  const body = page ? (
-    panel === "page" ? (
-      <PageSettings page={page} problem={problem} onChange={(fn) => updatePage(page.id, fn)} onDelete={() => removePage(page.id)} />
+  const body = panel && sitePanels[panel] ? (
+    sitePanels[panel]
+  ) : page ? (
+    panel === "sections" ? (
+      blocksList
     ) : panel === "add" ? (
       <AddBlock onAdd={(type) => {
         const b = newBlock(type);
@@ -481,9 +547,11 @@ function HomeEditor() {
       {fields[homeKey as Exclude<Key, "sections">]}
     </div>
   ) : null;
-  const Title = page ? (panel === "page" ? Settings2 : panel === "add" ? Plus : FileText) : homeKey && KEY_ICON[homeKey] ? KEY_ICON[homeKey] : LayoutList;
-  const panelTitle = page ? (panel === "page" ? "Sideindstillinger" : panel === "add" ? "Tilføj blok" : block ? BLOCK_INFO[block.type].label : "") : homeKey && homeKey in KEY_ICON ? title(homeKey) : "";
-  const tasks: Key[] = ["hero", ...c.order, "sections", "seo"];
+  const siteTask = SITE_TASKS.find((t) => t.id === panel);
+  const Title = siteTask ? siteTask.icon : page ? (panel === "add" ? Plus : block ? BLOCK_ICON[block.type] : FileText) : homeKey && KEY_ICON[homeKey] ? KEY_ICON[homeKey] : LayoutList;
+  const panelTitle = siteTask ? siteTask.label : page ? (panel === "add" ? "Tilføj blok" : block ? BLOCK_INFO[block.type].label : "") : homeKey && homeKey in KEY_ICON ? title(homeKey) : "";
+  // A section or block that is open belongs to Afsnit, as in the customers' editor.
+  const activeTask = !panel ? null : siteTask ? siteTask.id : "sections";
   const statusEl = (
     <span role="status" aria-live="polite" className={`flex items-center gap-1.5 text-[13px] font-medium ${status === "error" ? "text-destructive" : "text-primary"}`}>
       {status === "error" ? <><AlertTriangle className="h-4 w-4" />{problem ?? "Kunne ikke gemme"}</> : status === "saving" ? <><Loader2 className="h-4 w-4 animate-spin" />Gemmer…</> : <><CircleCheck className="h-4 w-4" />Gemmes automatisk</>}
@@ -516,33 +584,7 @@ function HomeEditor() {
         </div>
       </header>
 
-      <nav aria-label="Sektioner" className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto border-b border-border px-4 py-2">
-        {page ? (
-          <>
-            {page.blocks.map((b) => {
-              const on = panel === b.id;
-              return (
-                <button key={b.id} type="button" onClick={() => open(on ? null : b.id)} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card hover:border-foreground/30"}`}>
-                  <FileText className="h-4 w-4" /> {BLOCK_INFO[b.type].label}
-                </button>
-              );
-            })}
-            <button type="button" onClick={() => open(panel === "add" ? null : "add")} aria-pressed={panel === "add"} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-primary/50 px-3.5 py-2 text-[14px] font-semibold text-primary"><Plus className="h-4 w-4" /> Tilføj blok</button>
-            <button type="button" onClick={() => open(panel === "page" ? null : "page")} aria-pressed={panel === "page"} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold ${panel === "page" ? "border-primary bg-primary/10" : "border-border bg-card"}`}><Settings2 className="h-4 w-4" /> Sideindstillinger</button>
-          </>
-        ) : (
-          <>{tasks.map((k) => {
-          const Icon = KEY_ICON[k];
-          const on = panel === k;
-          const hidden = k !== "hero" && k !== "seo" && k !== "sections" && c.hidden.includes(k);
-          return (
-            <button key={k} type="button" onClick={() => open(on ? null : k)} aria-pressed={on} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[14px] font-semibold transition ${on ? "border-primary bg-primary/10 ring-2 ring-primary/20" : hidden ? "border-dashed border-border text-muted-foreground" : "border-border bg-card hover:border-foreground/30"}`}>
-              {hidden ? <EyeOff className="h-4 w-4" /> : <Icon className="h-4 w-4" />} {title(k)}
-            </button>
-          );
-        })}</>
-        )}
-      </nav>
+      <TaskBar groups={[SITE_TASKS]} active={activeTask} onPick={(id) => open(activeTask === id ? null : id)} />
 
       <div className="relative flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 overflow-hidden bg-muted p-4">
@@ -616,20 +658,42 @@ function PageSwitcher({ pages, current, onPick, onAdd }: { pages: MarketingPage[
   );
 }
 
-function PageSettings({ page, problem, onChange, onDelete }: { page: MarketingPage; problem: string | null; onChange: (fn: (p: MarketingPage) => MarketingPage) => void; onDelete: () => void }) {
-  const reserved = RESERVED_SLUGS.includes(page.slug);
+// Menu: what NemWeb's menu shows, the pages (their order is the menu's) and the menu's button.
+function MenuPanel({ home, pages, problem, onShell, onPages, onOpenPage }: { home: HomeContent; pages: MarketingPage[]; problem: string | null; onShell: (v: Partial<HomeContent["shell"]>) => void; onPages: (p: MarketingPage[]) => void; onOpenPage: (id: string) => void }) {
+  const sh = home.shell;
+  const clash = (p: MarketingPage) => RESERVED_SLUGS.includes(p.slug) || pages.some((x) => x.id !== p.id && x.slug === p.slug);
   return (
     <div className="space-y-4">
-      <Group title="Siden">
-        <Field label="Navn (i menuen)"><Input value={page.title} onChange={(e) => onChange((p) => ({ ...p, title: e.target.value }))} /></Field>
-        <Field label="Adresse">
-          <div className="flex items-center gap-1 text-[14px]"><span className="text-muted-foreground">nemweb.dk/</span><Input value={page.slug} onChange={(e) => onChange((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} /></div>
-          {reserved ? <p className="text-[12px] text-destructive">Den adresse bruges allerede af NemWeb. Vælg en anden.</p> : problem ? <p className="text-[12px] text-destructive">{problem}</p> : <p className="text-[12px] text-muted-foreground">Fx om-os. Små bogstaver, tal og bindestreg.</p>}
-        </Field>
-        <Toggle label="Vis i menuen" hint="Siden står altid i bunden af alle sider." checked={page.inMenu} onChange={(inMenu) => onChange((p) => ({ ...p, inMenu }))} />
+      <Group title="Faste punkter" hint="Sider, som NemWeb altid har. Siderne står altid i bunden af alle sider.">
+        <Toggle label="Skabeloner" checked={sh.showTemplates} onChange={(showTemplates) => onShell({ showTemplates })} />
+        <Toggle label="Priser" checked={sh.showPricing} onChange={(showPricing) => onShell({ showPricing })} />
       </Group>
-      <SeoFields value={page.seo} onChange={(seo) => onChange((p) => ({ ...p, seo }))} />
-      <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}><Trash2 className="h-4 w-4" /> Slet siden</Button>
+      <Group title={`Sider (${pages.length})`} hint="NemWebs egne sider, fx Om os. Rækkefølgen her er rækkefølgen i menuen.">
+        <ItemList<MarketingPage>
+          items={pages}
+          max={20}
+          onChange={onPages}
+          fresh={() => newPage("Ny side", pages.map((x) => x.slug))}
+          addLabel="Opret side"
+          empty="Ingen sider endnu."
+          summary={(p) => ({ title: p.title, text: `/${p.slug}${p.inMenu ? " · i menuen" : ""}`, icon: <FileText className="h-5 w-5" /> })}
+          render={(p, up) => (
+            <>
+              <Field label="Navn (i menuen)"><Input value={p.title} onChange={(e) => up({ title: e.target.value })} /></Field>
+              <Field label="Adresse">
+                <div className="flex items-center gap-1 text-[14px]"><span className="text-muted-foreground">nemweb.dk/</span><Input value={p.slug} onChange={(e) => up({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></div>
+                {clash(p) ? <p className="text-[12px] text-destructive">Den adresse bruges allerede. Vælg en anden.</p> : <p className="text-[12px] text-muted-foreground">Fx om-os. Små bogstaver, tal og bindestreg.</p>}
+              </Field>
+              <Toggle label="Vis i menuen" checked={p.inMenu} onChange={(inMenu) => up({ inMenu })} />
+              <Button size="sm" variant="outline" onClick={() => onOpenPage(p.id)}>Ret siden</Button>
+            </>
+          )}
+        />
+        {problem && <p className="text-[12px] text-destructive">{problem}</p>}
+      </Group>
+      <Group title="Knappen i menuen" hint="Fører til guiden, hvor kunden laver sin side.">
+        <Input value={sh.button} onChange={(e) => onShell({ button: e.target.value })} />
+      </Group>
     </div>
   );
 }
