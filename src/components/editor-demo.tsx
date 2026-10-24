@@ -21,30 +21,40 @@ const STEPS = [
 const COLORS = TRY_COLORS;
 // Three of the named designs customers pick from (Design in the editor); the middle one is chosen.
 const DESIGNS = ["nola", "aura", "nira"].map((id) => presetById(id)!);
-const TYPED = "Velkommen hos os";
+// Short words, so even the giant designs keep them whole on a phone.
+const TYPED = "Godt hår hver dag";
 
 export function EditorDemo({ site }: { site: Site }) {
   const [step, setStep] = useState(0);
+  // Bumped by a click on a step, so the step starts over even when it is already showing.
+  const [round, setRound] = useState(0);
   // In the colour and design steps, the choice is "clicked" a moment after the panel opens.
   const [picked, setPicked] = useState(false);
   const [typed, setTyped] = useState(TYPED.length);
   const [still, setStill] = useState(false);
+  // On phones the demo is shown as the editor looks on a phone: the page in its mobile layout
+  // and the panel as a sheet from the bottom.
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setStill(mq.matches);
+    setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
   // Each step for a few seconds, round and round.
   useEffect(() => {
     if (still) return;
     const t = setTimeout(() => setStep((s) => (s + 1) % STEPS.length), step === 0 ? 4200 : 3200);
     return () => clearTimeout(t);
-  }, [step, still]);
+  }, [step, still, round]);
   useEffect(() => {
     setPicked(still);
     if (step === 0 || still) return;
     const t = setTimeout(() => setPicked(true), 900);
     return () => clearTimeout(t);
-  }, [step, still]);
+  }, [step, still, round]);
   // The designs as they would look for this business (as in the editor's Design panel).
   const designs = useMemo(() => {
     const input = designInput({ business: site.business, persona: NEUTRAL_PERSONA, mode: "any", primary: "" });
@@ -56,7 +66,7 @@ export function EditorDemo({ site }: { site: Site }) {
     setTyped(0);
     const t = setInterval(() => setTyped((n) => (n >= TYPED.length ? n : n + 1)), 90);
     return () => clearInterval(t);
-  }, [step, still]);
+  }, [step, still, round]);
 
   const shown = useMemo<Site>(() => {
     const heading = step === 0 ? TYPED.slice(0, typed) || " " : TYPED;
@@ -83,18 +93,18 @@ export function EditorDemo({ site }: { site: Site }) {
           ))}
         </div>
         <div className="relative">
-          <ScaledPreview height={720}><SiteRenderer site={shown} /></ScaledPreview>
+          <ScaledPreview width={narrow ? 390 : 1280} height={narrow ? 560 : 720}><SiteRenderer site={shown} compact={narrow} /></ScaledPreview>
           {/* What is happening: a cursor on the text, or the panel with colours or designs. */}
           {current.id === "text" && (
-            <span className="absolute left-[30%] top-[38%] flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-[11px] font-semibold text-background shadow-card">
+            <span className={`absolute flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-[11px] font-semibold text-background shadow-card ${narrow ? "right-3 top-[30%]" : "left-[30%] top-[38%]"}`}>
               <MousePointer2 className="h-3.5 w-3.5" /> Klik og skriv
             </span>
           )}
           {current.id !== "text" && (
-            <div className="absolute inset-y-3 right-3 w-[34%] rounded-2xl border border-border bg-card p-3 shadow-float animate-in slide-in-from-right-4">
+            <div className={`absolute rounded-2xl border border-border bg-card p-3 shadow-float animate-in ${narrow ? "inset-x-2 bottom-2 slide-in-from-bottom-4" : "inset-y-3 right-3 w-[34%] slide-in-from-right-4"}`}>
               <p className="text-[11px] font-semibold">{current.id === "colors" ? "Farver" : "Design"}</p>
               {current.id === "colors" ? (
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                <div className={`mt-2 grid grid-cols-3 ${narrow ? "mx-auto max-w-[220px] gap-4" : "gap-1.5"}`}>
                   {COLORS.map(([a, b], i) => (
                     <span key={a} className={`relative aspect-square rounded-full border-2 transition ${i === 1 && picked ? "scale-110 border-foreground" : "border-transparent"}`} style={{ background: `linear-gradient(135deg, ${a} 50%, ${b} 50%)` }}>
                       {i === 1 && <Pointer show={!picked} />}
@@ -102,7 +112,7 @@ export function EditorDemo({ site }: { site: Site }) {
                   ))}
                 </div>
               ) : (
-                <div className="mt-2 space-y-2">
+                <div className={narrow ? "mt-2 grid grid-cols-3 gap-2" : "mt-2 space-y-2"}>
                   {DESIGNS.map((p, i) => {
                     const on = i === 1 && picked;
                     const d = designs[i]!;
@@ -125,7 +135,7 @@ export function EditorDemo({ site }: { site: Site }) {
       </div>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         {STEPS.map((s, i) => (
-          <button key={s.id} type="button" onClick={() => setStep(i)} aria-pressed={step === i} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${step === i ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}>
+          <button key={s.id} type="button" onClick={() => { setStep(i); setRound((r) => r + 1); }} aria-pressed={step === i} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${step === i ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}>
             <s.icon className="h-3.5 w-3.5" /> {i + 1}. {s.label}
           </button>
         ))}
