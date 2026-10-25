@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { MODULES, planModules } from "@/lib/modules";
+import { MODULES } from "@/lib/modules";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel } from "@/components/admin/ui";
@@ -64,23 +64,11 @@ function PlansEditor({ plans, onChange }: { plans: Plan[]; onChange: (p: Plan[])
             <label className="flex items-center gap-1.5 text-[13px]"><input type="radio" name="highlight" checked={!!p.highlight} onChange={() => onChange(plans.map((x, j) => ({ ...x, highlight: j === i })))} /> Anbefalet</label>
             <Button size="icon" variant="ghost" aria-label={`Slet ${p.name}`} onClick={() => onChange(plans.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
           </div>
-          <fieldset className="space-y-1 md:col-span-7">
-            <legend className="text-[13px] font-medium">Moduler i editoren</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-1.5 pt-1">
-              {MODULES.map((m) => {
-                const on = planModules(p).includes(m.id);
-                return (
-                  <label key={m.id} className="flex items-center gap-1.5 text-[13px]">
-                    <input type="checkbox" checked={on} onChange={() => set(i, { modules: on ? planModules(p).filter((x) => x !== m.id) : [...planModules(p), m.id] })} /> {m.label}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
+          <p className="text-[13px] text-muted-foreground md:col-span-7">Alle moduler i editoren ({MODULES.map((m) => m.label).join(", ")}) følger med alle planer.</p>
           <div className="space-y-1 md:col-span-6"><Label>Indhold (én linje pr. punkt)</Label><Textarea rows={3} value={p.features.join("\n")} onChange={(e) => set(i, { features: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></div>
         </div>
       ))}
-      <Button size="sm" variant="outline" onClick={() => onChange([...plans, { id: `plan-${plans.length + 1}`, name: "Ny plan", monthly: 0, yearlyPerMonth: 0, liveSites: 1, drafts: 1, modules: [], features: [] }])}><Plus className="h-4 w-4" /> Tilføj plan</Button>
+      <Button size="sm" variant="outline" onClick={() => onChange([...plans, { id: `plan-${plans.length + 1}`, name: "Ny plan", monthly: 0, yearlyPerMonth: 0, liveSites: 1, drafts: 1, features: [] }])}><Plus className="h-4 w-4" /> Tilføj plan</Button>
     </div>
   );
 }

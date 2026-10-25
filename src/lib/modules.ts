@@ -1,5 +1,5 @@
 // The editor's extra modules. Building the site is free; these only matter on a live,
-// paid site, so they come with a plan. Admin chooses which plan includes which module.
+// paid site, so they come with a plan (any plan).
 export type ModuleId = "henvendelser" | "booking" | "google" | "kunder" | "funktioner";
 
 export interface ModuleInfo {
@@ -19,8 +19,9 @@ export const MODULES: ModuleInfo[] = [
 
 export const moduleInfo = (id: ModuleId) => MODULES.find((m) => m.id === id)!;
 
-// Plans saved before modules existed: Business gets everything, other plans the first three.
-export function planModules(plan: { id: string; modules?: ModuleId[] | undefined } | undefined): ModuleId[] {
+// Every paying customer gets every module, whatever the plan; plans differ only in how many
+// sites they allow. (A `modules` list saved on older plans is ignored.)
+export function planModules(plan: { id: string } | undefined): ModuleId[] {
   if (!plan) return [];
-  return plan.modules ?? (plan.id === "business" ? MODULES.map((m) => m.id) : ["henvendelser", "booking", "google"]);
+  return MODULES.map((m) => m.id);
 }

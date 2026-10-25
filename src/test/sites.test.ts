@@ -127,16 +127,17 @@ describe("password change", () => {
 });
 
 describe("editor modules", () => {
-  it("come with the plan: none without one, the plan's own list, all of them on Business", async () => {
+  it("come with a plan: none without one, all of them on any plan", async () => {
     const { customerModules } = await import("@/server/sites");
     const { planModules } = await import("@/lib/modules");
     const db = await getDb();
     const [u] = await db.insert(schema.users).values({ email: "modul@eksempel.dk", passwordHash: await hashPassword("kundens-kodeord-123"), role: "customer" }).returning();
     expect(await customerModules(u!.id)).toEqual([]);
     await db.insert(schema.subscriptions).values({ userId: u!.id, planId: "pro", status: "active" });
-    expect(await customerModules(u!.id)).toEqual(["henvendelser", "booking", "google"]);
-    // A plan saved in admin before modules existed.
+    expect(await customerModules(u!.id)).toEqual(["henvendelser", "booking", "google", "kunder", "funktioner"]);
+    // Every plan has every module.
     expect(planModules({ id: "business" })).toHaveLength(5);
-    expect(planModules({ id: "pro", modules: ["google"] })).toEqual(["google"]);
+    expect(planModules({ id: "pro" })).toHaveLength(5);
+    expect(planModules(undefined)).toEqual([]);
   });
 });
