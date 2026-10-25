@@ -159,7 +159,7 @@ function Reviews() {
                 <Button variant="outline" disabled={placeId.trim().length < 10} onClick={importGoogle}>Hent anmeldelser</Button>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Import fra Google bliver snart tilgængelig.</p>
+              <p className="text-sm text-muted-foreground">Import af jeres Google-anmeldelser kommer snart (med Google-modulet). Indtil da kan du skrive dem ind her.</p>
             )}
           </div>
         </div>

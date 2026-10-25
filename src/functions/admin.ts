@@ -48,6 +48,8 @@ export const adminTestAi = createServerFn({ method: "POST" }).handler(async () =
 // Accounts on domains reserved for testing (RFC 2606), which no real customer can have.
 const TEST_DOMAINS = ["%@example.com", "%@example.org", "%@example.net", "%.test", "%.invalid"];
 const realAccount = not(or(...TEST_DOMAINS.map((d) => ilike(schema.users.email, d)))!);
+// A site of a real customer (sites joined with their owner; a site without an owner counts).
+const realSite = or(isNull(schema.users.email), realAccount)!;
 
 const siteName = sql<string>`coalesce(${schema.sites.data}->'business'->>'name', ${schema.sites.slug})`;
 
@@ -60,8 +62,8 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
   const [[customers], [newSignups], [activeSites], [allSites], [addonsActive], subs, addonRows, plans, latest] = await Promise.all([
     db.select({ n: count() }).from(schema.users).where(and(isCustomer, isNull(schema.users.disabledAt))),
     db.select({ n: count() }).from(schema.users).where(and(isCustomer, gte(schema.users.createdAt, since))),
-    db.select({ n: count() }).from(schema.sites).where(eq(schema.sites.status, "published")),
-    db.select({ n: count() }).from(schema.sites),
+    db.select({ n: count() }).from(schema.sites).leftJoin(schema.users, eq(schema.users.id, schema.sites.userId)).where(and(eq(schema.sites.status, "published"), realSite)),
+    db.select({ n: count() }).from(schema.sites).leftJoin(schema.users, eq(schema.users.id, schema.sites.userId)).where(realSite),
     db.select({ n: count() }).from(schema.userAddons).where(eq(schema.userAddons.status, "active")),
     db.select().from(schema.subscriptions).where(eq(schema.subscriptions.status, "active")),
     db
@@ -78,7 +80,7 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
       .select({ id: schema.sites.id, name: siteName, slug: schema.sites.slug, updatedAt: schema.sites.updatedAt, ownerEmail: schema.users.email })
       .from(schema.sites)
       .leftJoin(schema.users, eq(schema.users.id, schema.sites.userId))
-      .where(eq(schema.sites.status, "published-pending"))
+      .where(and(eq(schema.sites.status, "published-pending"), realSite))
       .orderBy(asc(schema.sites.updatedAt))
       .limit(8),
     db
@@ -94,7 +96,7 @@ export const adminDashboard = createServerFn({ method: "GET" }).handler(async ()
         .select({ id: schema.sites.id, name: siteName, slug: schema.sites.slug, status: schema.sites.status, ownerEmail: schema.users.email })
         .from(schema.sites)
         .leftJoin(schema.users, eq(schema.users.id, schema.sites.userId))
-        .where(inArray(schema.sites.id, changedIds))
+        .where(and(inArray(schema.sites.id, changedIds), realSite))
     : [];
   // MRR: plan price per month (yearly plans counted at their monthly equivalent) + active add-ons.
   const planMrr = subs.reduce((sum, s) => {
@@ -254,11 +256,12 @@ export const adminImpersonate = createServerFn({ method: "POST" })
 /* ---------- Websites ---------- */
 
 export const adminListSites = createServerFn({ method: "GET" })
-  .validator(z.object({ q: z.string().max(100).default(""), page, status: z.enum(["alle", "draft", "published-pending", "published"]).default("alle") }))
+  .validator(z.object({ q: z.string().max(100).default(""), page, status: z.enum(["alle", "draft", "published-pending", "published"]).default("alle"), test: z.boolean().default(false) }))
   .handler(async ({ data }) => {
     await requireAdmin();
     const db = await getDb();
     const where: SQL[] = [];
+    if (!data.test) where.push(realSite);
     if (data.q) where.push(or(ilike(schema.sites.slug, `%${data.q}%`), ilike(schema.sites.customDomain, `%${data.q}%`), ilike(schema.users.email, `%${data.q}%`))!);
     if (data.status !== "alle") where.push(eq(schema.sites.status, data.status));
     const cond = where.length ? and(...where) : undefined;

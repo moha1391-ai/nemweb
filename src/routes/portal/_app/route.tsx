@@ -63,11 +63,6 @@ function PortalLayout() {
       <div className="my-3 border-t border-border" />
       {more.map((i) => <NavItem key={i.label} item={i} path={path} onGo={() => setOpen(false)} />)}
       <LogoutItem />
-      <div className="mt-auto rounded-2xl bg-secondary p-4 text-[14px]">
-        <p className="flex items-center gap-2 font-semibold"><MessageCircle className="h-4 w-4" /> Brug for hjælp?</p>
-        <p className="mt-1 text-muted-foreground">Skriv til os. Er vi online, svarer vi med det samme.</p>
-        <Link to="/portal/support" onClick={() => setOpen(false)} className="mt-2 inline-block font-semibold text-primary hover:underline">Skriv til support</Link>
-      </div>
     </nav>
   );
   return (

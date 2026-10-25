@@ -136,9 +136,10 @@ export function SupportBubble() {
           </div>
         </div>
       )}
-      <button type="button" onClick={() => void toggle()} aria-expanded={open} className="relative flex items-center gap-2 rounded-full bg-primary py-3 pl-4 pr-5 font-semibold text-primary-foreground shadow-float transition hover:brightness-110">
+      <button type="button" onClick={() => void toggle()} aria-expanded={open} aria-label={status.online ? "Chat med os" : "Skriv til os"} className="relative flex items-center gap-2 rounded-full bg-primary p-3.5 font-semibold text-primary-foreground shadow-float transition hover:brightness-110 sm:py-3 sm:pl-4 sm:pr-5">
         <MessageCircle className="h-5 w-5" />
-        {status.online ? "Chat med os" : "Skriv til os"}
+        {/* Only the icon on phones, so it covers less of the page. */}
+        <span className="hidden sm:inline">{status.online ? "Chat med os" : "Skriv til os"}</span>
         <span className={`absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-background ${status.online ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
         {status.unread > 0 && <span className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] text-white">{status.unread}</span>}
       </button>

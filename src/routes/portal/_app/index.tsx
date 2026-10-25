@@ -100,7 +100,10 @@ function Overview() {
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {d.sites.map((s) => (
           <div key={s.id} className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-card">
-            <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+            <span className="flex flex-wrap gap-2">
+              <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+              {d.sites.length > 1 && s.id === d.primary?.id && <span className="w-fit rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] font-semibold text-primary">Vises øverst</span>}
+            </span>
             <h3 className="mt-3 font-display text-lg">{s.name}</h3>
             <p className="flex items-center gap-1.5 text-[14px] text-muted-foreground"><Globe className="h-3.5 w-3.5" />{s.customDomain ?? `${s.slug}.nemweb.dk`}</p>
             <p className="mt-1 text-[12px] text-muted-foreground">Ændret {new Date(s.updatedAt).toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" })}</p>
@@ -181,15 +184,21 @@ function Home({ d, firstName }: { d: Overview; firstName: string }) {
     status === "published"
       ? "Ret i den, når du vil. Ændringer gemmes automatisk."
       : status === "published-pending"
-        ? "Vi kontakter dig om plan og domæne, før den går live. Du kan stadig rette i den."
+        ? d.subscription
+          ? "Vi giver besked på mail, når den er live. Du kan stadig rette i den."
+          : "Vi kontakter dig om plan og domæne, før den går live. Du kan stadig rette i den."
         : "Ret den til, så den er, som du vil have den, før den kommer på nettet.";
   const preview = status === "published" ? `/site/${site.seo.slug}` : `/portal/vis/${site.id}`;
   return (
-    <div className="grid gap-8 xl:grid-cols-[1fr_420px]">
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1fr_420px]">
       <div className="min-w-0">
         <p className="font-semibold text-primary">Goddag{firstName ? ` ${firstName}` : ""}</p>
         <h1 className="mt-1 font-display text-4xl md:text-5xl">{heading}</h1>
         <p className="mt-2 text-lg text-muted-foreground">{sub}</p>
+        {/* With more than one site, say which one the buttons below open. */}
+        {d.sites.length > 1 && (
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[15px]"><Globe className="h-4 w-4 text-muted-foreground" />Du arbejder på <b>{site.business.name}</b><span className="text-muted-foreground">({site.seo.slug}.nemweb.dk, senest ændret)</span></p>
+        )}
         <div className="mt-6 flex flex-wrap gap-3">
           <Button asChild size="lg"><Link to="/portal/sites/$siteId" params={{ siteId: site.id }}><Pencil className="h-4 w-4" /> Åbn editoren</Link></Button>
           <Button asChild size="lg" variant="outline"><a href={preview} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Se siden</a></Button>
@@ -203,7 +212,7 @@ function Home({ d, firstName }: { d: Overview; firstName: string }) {
         )}
         {/* Shortcuts straight to a panel in the editor, as compact rows like the editor's own lists. */}
         <h2 className="mt-10 text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">Gå direkte til</h2>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {TASKS.map((t) => (
             <li key={t.title}>
               <Link to="/portal/sites/$siteId" params={{ siteId: site.id }} search={t.search} className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 pr-4 transition hover:border-primary/40">

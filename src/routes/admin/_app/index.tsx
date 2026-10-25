@@ -38,7 +38,7 @@ function Dashboard() {
         <Stat label="Aktive tilkøb" value={d.addonsActive} />
       </div>
       {d.pending.length > 0 && (
-        <Panel title="Afventer udgivelse" className="mt-6" actions={<Link to="/admin/websites" search={{ q: "", page: 1, status: "published-pending" }} className="text-[13px] text-primary hover:underline">Se alle</Link>}>
+        <Panel title="Venter på udgivelse" className="mt-6" actions={<Link to="/admin/websites" search={{ q: "", page: 1, status: "published-pending", test: false }} className="text-[13px] text-primary hover:underline">Se alle</Link>}>
           <Table head={["Site", "Kunde", "Sendt", ""]}>
             {d.pending.map((s) => (
               <tr key={s.id} className="hover:bg-secondary/50">
@@ -64,7 +64,7 @@ function Dashboard() {
               <Td><div className="font-medium">{s.name}</div><div className="text-[12px] text-muted-foreground">{s.slug}.nemweb.dk</div></Td>
               <Td className="text-muted-foreground">{s.ownerEmail ?? "–"}</Td>
               <Td className="text-muted-foreground">{dateTime(s.changedAt)}</Td>
-              <Td>{s.status === "published" ? <Badge tone="good">Udgivet</Badge> : <Badge>Offline</Badge>}</Td>
+              <Td>{s.status === "published" ? <Badge tone="good">Udgivet</Badge> : <Badge>{s.status === "published-pending" ? "Venter på udgivelse" : "Taget af nettet"}</Badge>}</Td>
               <Td className="text-right">
                 <div className="flex justify-end gap-2">
                   <Button asChild size="sm" variant="outline"><a href={`/site/${s.slug}`} target="_blank" rel="noreferrer">Se side</a></Button>

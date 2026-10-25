@@ -42,7 +42,7 @@ if (existing) {
 
 await db
   .insert(schema.addons)
-  .values({ id: "chat_support", name: "Chat support", description: "AI-chat på din hjemmeside, der svarer ud fra dit indhold, med overdragelse til dig.", monthlyPriceOre: 9900 })
+  .values({ id: "chat_support", name: "AI-chat på din side", description: "AI-chat på din hjemmeside, der svarer ud fra dit indhold, med overdragelse til dig.", monthlyPriceOre: 9900 })
   .onConflictDoNothing();
 console.log("Tilkøbsmoduler klar.");
 process.exit(0);

@@ -117,17 +117,24 @@ const _keysMatch: Same<(typeof SETTING_KEYS)[number], SettingKey> = true;
 void _keysMatch;
 export type SettingValue<K extends SettingKey> = Settings[K];
 
+// Saved values from before a change in the product, brought up to date when read.
+const OLD_FEATURES: Record<string, string> = { "Booking-knap til jeres bookingsystem": "Online booking med bekræftelse på mail" };
+function upgrade(key: string, value: unknown): unknown {
+  if (key === "pricing.plans" && Array.isArray(value)) return (value as Plan[]).map((p) => ({ ...p, features: p.features.map((f) => OLD_FEATURES[f] ?? f) }));
+  return value;
+}
+
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
   const db = await getDb();
   const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, key));
-  return (row?.value as SettingValue<K> | undefined) ?? DEFAULT_SETTINGS[key];
+  return row ? (upgrade(key, row.value) as SettingValue<K>) : DEFAULT_SETTINGS[key];
 }
 
 export async function getAllSettings(): Promise<Settings> {
   const db = await getDb();
   const rows = await db.select().from(schema.settings);
   const out = { ...DEFAULT_SETTINGS } as Record<string, unknown>;
-  for (const r of rows) if (r.key in out) out[r.key] = r.value;
+  for (const r of rows) if (r.key in out) out[r.key] = upgrade(r.key, r.value);
   return out as unknown as Settings;
 }
 

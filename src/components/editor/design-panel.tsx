@@ -71,7 +71,7 @@ export function DesignPicker({ site, update, input, reviews }: { site: Site; upd
     <div className="space-y-7">
       <div>
         <h2 className="font-display text-2xl font-bold">Vælg dit design</h2>
-        <p className="mt-1 text-[15px] text-muted-foreground">Tryk på et billede. Hele siden skifter med det samme. Tekster, billeder og farve bliver.</p>
+        <p className="mt-1 text-[15px] text-muted-foreground">Tryk på et billede. Hele siden skifter med det samme. Dine tekster, billeder og farver bliver.</p>
       </div>
       <div className="-mx-1 flex gap-1.5 no-scrollbar overflow-x-auto px-1 pb-1">
         {PRESET_FILTERS.map((f) => (

@@ -16,9 +16,11 @@ const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("da
 
 function Billing() {
   const d = Route.useLoaderData();
-  const [yearly, setYearly] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
   const current = d.subscriptions.find((s) => s.status !== "canceled");
+  // Start on the customer's own billing interval.
+  const [yearly, setYearly] = useState(current?.interval === "yearly");
+  const [sent, setSent] = useState<string | null>(null);
+  const currentPlan = d.plans.find((p) => p.id === current?.planId);
   const order = async (id: string) => {
     await portalRequestPurchase({ data: { kind: "plan", id, interval: yearly ? "yearly" : "monthly" } });
     setSent(id);
@@ -40,8 +42,12 @@ function Billing() {
         <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-3 py-1.5 ${yearly ? "bg-accent/30" : "text-muted-foreground"}`}>Årlig – spar 20%</button>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        {d.plans.map((p) => (
-          <div key={p.id} className={`flex flex-col rounded-2xl border bg-card p-5 shadow-card ${p.highlight ? "border-accent" : "border-border"}`}>
+        {d.plans.map((p) => {
+          // The customer's own plan stands out; the recommended one only for customers without one.
+          const marked = current ? current.planId === p.id : p.highlight;
+          const downgrade = !!currentPlan && p.monthly < currentPlan.monthly;
+          return (
+          <div key={p.id} className={`flex flex-col rounded-2xl border bg-card p-5 shadow-card ${marked ? "border-primary ring-2 ring-primary/15" : "border-border"}`}>
             <h2 className="font-display text-lg">{p.name}</h2>
             <p className="mt-1 text-2xl font-bold">{yearly ? p.yearlyPerMonth : p.monthly} kr. <span className="text-[14px] font-normal text-muted-foreground">/md. ekskl. moms</span></p>
             {yearly && <p className="text-[13px] text-muted-foreground">Faktureres årligt ({p.yearlyPerMonth * 12} kr.)</p>}
@@ -51,10 +57,14 @@ function Billing() {
             ) : sent === p.id ? (
               <span className="mt-4 text-[14px] font-semibold text-muted-foreground">Bestilling sendt</span>
             ) : (
-              <Button className="mt-4 w-fit" size="sm" variant={p.highlight ? "default" : "outline"} onClick={() => order(p.id)}>Vælg {p.name}</Button>
+              <>
+                <Button className="mt-4 w-fit" size="sm" variant={!current && p.highlight ? "default" : "outline"} onClick={() => order(p.id)}>{current ? `Skift til ${p.name}` : `Vælg ${p.name}`}</Button>
+                {downgrade && <p className="mt-2 text-[12px] text-muted-foreground">Færre hjemmesider end din nuværende plan.</p>}
+              </>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <h2 className="mt-12 font-display text-xl">Fakturaer</h2>

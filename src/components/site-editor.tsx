@@ -449,6 +449,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     [stock, site.business.industry, site.business.tradeId, updateDoc],
   );
   const cheapest = Math.min(...plans.map((p) => p.monthly));
+  // A customer with a plan has the modules; they are not asked to pay again.
+  const paying = mode === "portal" && modules.length > 0;
   const live = site.status === "published";
   const awaiting = site.status === "published-pending";
   const wideDesign = panel === "design";
@@ -483,8 +485,8 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
             </a>
           ) : (
             <button type="button" onClick={() => setPublish(true)} className="ml-1 flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-1 pl-4 pr-1 text-[14px] font-semibold transition hover:bg-primary/15">
-              <span className="hidden sm:inline">{awaiting ? "Afventer udgivelse" : <>Udgiv · fra {cheapest} kr./md.</>}</span>
-              <span className="sm:hidden">{awaiting ? "Afventer" : "Udgiv"}</span>
+              <span className="hidden sm:inline">{awaiting ? "Venter på udgivelse" : paying ? "Udgiv" : <>Udgiv · fra {cheapest} kr./md.</>}</span>
+              <span className="sm:hidden">{awaiting ? "Venter" : "Udgiv"}</span>
               <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground"><ArrowRight className="h-4 w-4" /></span>
             </button>
           )}
@@ -551,7 +553,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
         </SheetContent>
       </Sheet>
 
-      <PublishDialog open={publish} onOpenChange={setPublish} site={doc} missing={missing} plans={plans} mode={mode} onSubmit={async () => {
+      <PublishDialog open={publish} onOpenChange={setPublish} site={doc} missing={missing} plans={plans} mode={mode} paying={paying} onSubmit={async () => {
         if (requestPublish) {
           // The last edits must be saved before the site is sent.
           flush();
@@ -596,8 +598,8 @@ function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: Modu
       <div className="space-y-6">
         {intro}
         <div className="space-y-3 rounded-2xl border border-border p-5">
-          <p className="flex items-center gap-2 text-[15px] font-semibold"><Lock className="h-4 w-4" /> {plan ? `Med ${plan.name}` : "Kræver en plan"}{plan && <span className="font-normal text-muted-foreground">· fra {plan.monthly} kr./md.</span>}</p>
-          <p className="text-[14px] text-muted-foreground">{mode === "draft" ? "Opret en gratis konto, og byg siden færdig. Du vælger plan, når siden skal på nettet." : "Du kan bygge og rette hele siden uden plan. Modulet slås til, når du vælger en plan."}</p>
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><Lock className="h-4 w-4" /> {plan ? "Med et abonnement" : "Kræver et abonnement"}{plan && <span className="font-normal text-muted-foreground">· fra {plan.monthly} kr./md.</span>}</p>
+          <p className="text-[14px] text-muted-foreground">{mode === "draft" ? "Opret en gratis konto, og byg siden færdig. Du vælger plan, når siden skal på nettet." : "Du kan bygge og rette hele siden uden plan. Modulet slås til, når du vælger et abonnement. Alle abonnementer har alle moduler."}</p>
           <Button asChild className="w-full"><a href={areaHref("portal", mode === "draft" ? "/opret-konto" : "/abonnement")}>{mode === "draft" ? "Opret gratis konto" : "Vælg plan"} <ArrowRight className="h-4 w-4" /></a></Button>
         </div>
         {children && (
@@ -747,7 +749,7 @@ function ToolBtn({ label, onClick, disabled, children }: { label: string; onClic
 
 type PublishResult = { ok: true } | { ok: false; error: string; reason?: "verify" | "limit" | undefined };
 
-function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; site: Site; missing: string[]; plans: Plan[]; mode: "draft" | "portal"; onSubmit: () => Promise<PublishResult> }) {
+function PublishDialog({ open, onOpenChange, site, missing, plans, mode, paying, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; site: Site; missing: string[]; plans: Plan[]; mode: "draft" | "portal"; paying: boolean; onSubmit: () => Promise<PublishResult> }) {
   const pending = site.status === "published-pending";
   const live = site.status === "published";
   const cheapest = Math.min(...plans.map((p) => p.monthly));
@@ -790,7 +792,7 @@ function PublishDialog({ open, onOpenChange, site, missing, plans, mode, onSubmi
           <p className="rounded-xl bg-secondary p-3 text-sm">{live ? "Din side kan ses af alle. Vi får besked, når du retter i den." : "Vi gennemgår siden og giver besked på mail, når den er live. Du kan roligt fortsætte med at rette."}</p>
         ) : (
           <>
-            <p className="rounded-xl bg-secondary p-3 text-sm">Vi gennemgår siden, inden den går live, og kontakter dig om abonnement (fra {cheapest} kr./md. ekskl. moms) og eget domæne.</p>
+            <p className="rounded-xl bg-secondary p-3 text-sm">{paying ? "Siden er med i dit abonnement. Vi gennemgår den, inden den går live, og giver besked på mail. Vil du bruge dit eget domæne, så skriv til os under Support." : `Vi gennemgår siden, inden den går live, og kontakter dig om abonnement (fra ${cheapest} kr./md. ekskl. moms) og eget domæne.`}</p>
             {error && (
               <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                 {error.error}

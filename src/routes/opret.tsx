@@ -154,6 +154,8 @@ function Wizard() {
       if (!b.name.trim()) return setErr("Skriv virksomhedens navn.");
       if (visit === null) return setErr("Fortæl, om kunderne kan besøge jer.");
       if (visit && !b.address?.trim()) return setErr("Skriv adressen, så kunderne kan finde jer.");
+      // With an address the area is known, so "Hvor arbejder I?" is skipped.
+      if (visit) return go(S.style);
     }
     if (step === S.areas && !regions.length && !b.location.trim()) return setErr("Vælg mindst ét område, eller skriv hvor I arbejder.");
     // Pages follow the industry and goal until the customer changes them.
@@ -162,7 +164,7 @@ function Wizard() {
     if (step === S.photos) return go(account ? S.proposals : S.gate);
     go(step + 1);
   };
-  const back = () => go(step === S.gate && !d.pages.length ? S.choice : Math.max(0, step - 1));
+  const back = () => go(step === S.gate && !d.pages.length ? S.choice : step === S.style && visit ? S.business : Math.max(0, step - 1));
   const skippable = step === S.features || step === S.photos;
 
   // What goes into the site: goals follow the chosen call to action, and enough photos get a gallery.
@@ -574,7 +576,7 @@ function FeaturesStep({ d, setD, visit }: { d: WizardData; setD: SetD; visit: bo
         </div>
         {d.cta === "booking" && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-sm">
-            <p>Med NemWebs egen booking (fra Pro) booker kunderne direkte på siden. Ydelser, tider og medarbejdere sætter I op i editoren, og bookingerne kommer på mail og i kundeportalen. Indtil da fører knappen til kontaktformularen.</p>
+            <p>Med NemWebs egen booking booker kunderne direkte på siden. Ydelser, tider og medarbejdere sætter I op i editoren, og bookingerne kommer på mail og i kundeportalen. Indtil da fører knappen til kontaktformularen.</p>
             <details className="mt-3">
               <summary className="cursor-pointer font-semibold">Bruger I allerede et andet bookingsystem?</summary>
               <div className="mt-3">
@@ -603,6 +605,8 @@ function FeaturesStep({ d, setD, visit }: { d: WizardData; setD: SetD; visit: bo
             );
           })}
         </div>
+        {/* The modules come with a plan; say so here, so a lock in the editor is no surprise. */}
+        <p className="mt-4 text-xs text-muted-foreground">I bygger og prøver hele siden gratis. Kontaktformular og online booking virker på den udgivne side, når I vælger et abonnement. Alle abonnementer har alle funktioner.</p>
       </div>
     </div>
   );
@@ -789,7 +793,7 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
     b.address ? `Adresse og åbningstider` : b.location ? `Område: ${b.location}` : "",
     b.logo ? "Jeres logo" : "",
     d.images?.length ? `${d.images.length} egne billeder` : "",
-    d.cta === "booking" ? "Booking-knap" : d.cta === "quote" ? "Tilbudsformular" : "Kontaktformular",
+    d.cta === "booking" ? "Online booking" : d.cta === "quote" ? "Tilbudsformular" : "Kontaktformular",
   ].filter(Boolean) as string[];
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_380px] lg:items-start">

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/admin/_app/kunder/$id")({
 });
 
 const SUB_STATUS = { trial: "Prøveperiode", active: "Aktiv", past_due: "Betaling mangler", canceled: "Stoppet" } as const;
-const STATUS_LABEL = { draft: "Kladde", "published-pending": "Klar til udgivelse", published: "Udgivet" } as const;
+const STATUS_LABEL = { draft: "Kladde", "published-pending": "Venter på udgivelse", published: "Udgivet" } as const;
 
 function Customer() {
   const c = Route.useLoaderData();
