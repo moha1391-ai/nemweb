@@ -19,7 +19,10 @@ const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
 export function SupportThread({ messages, me, names, className = "" }: { messages: ThreadMessage[]; me: "customer" | "admin"; names: { customer: string; admin: string }; className?: string }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages.length]);
+  // Braces: scrollIntoView returns a promise in newer browsers, which React would take for a cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
   return (
     <div className={`space-y-3 overflow-y-auto ${className}`}>
       {messages.map((m) => {

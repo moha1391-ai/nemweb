@@ -109,7 +109,15 @@ function PortalLayout() {
         </div>
       )}
       {/* Support in the corner, except in the editor, on the Support page itself, and for an admin acting as the customer. */}
-      {!inEditor && !path.startsWith("/portal/support") && !me.impersonatedBy && <QuietBoundary name="support-bubble"><SupportBubble /></QuietBoundary>}
+      {!inEditor && !path.startsWith("/portal/support") && !me.impersonatedBy && (
+        // Should the chat ever fail, the button stays and leads to the Support page instead.
+        <QuietBoundary
+          name="support-bubble"
+          fallback={<Link to="/portal/support" aria-label="Skriv til os" className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primary p-3.5 font-semibold text-primary-foreground shadow-float sm:py-3 sm:pl-4 sm:pr-5"><MessageCircle className="h-5 w-5" /><span className="hidden sm:inline">Skriv til os</span></Link>}
+        >
+          <SupportBubble />
+        </QuietBoundary>
+      )}
     </div>
   );
 }

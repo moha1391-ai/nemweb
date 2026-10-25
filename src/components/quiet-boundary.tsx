@@ -8,10 +8,10 @@ export function logClientError(where: string, error: unknown) {
 }
 
 /*
- * For extras on a page (such as the support chat): if one of them crashes, it disappears
- * instead of taking the whole page down, and the error is logged.
+ * For extras on a page (such as the support chat): if one of them crashes, its `fallback` (or
+ * nothing) is shown instead of taking the whole page down, and the error is logged.
  */
-export class QuietBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+export class QuietBoundary extends Component<{ name: string; children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -20,6 +20,6 @@ export class QuietBoundary extends Component<{ name: string; children: ReactNode
     logClientError(this.props.name, error);
   }
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? (this.props.fallback ?? null) : this.props.children;
   }
 }
