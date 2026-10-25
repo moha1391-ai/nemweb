@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 import { portalNavInfo } from "@/functions/portal";
 import { SupportBubble } from "@/components/support-portal";
+import { QuietBoundary } from "@/components/quiet-boundary";
 
 // Every portal page sits under this layout. Each portal server function also checks
 // the session itself (requireCustomer); this redirect only keeps the UI tidy.
@@ -108,7 +109,7 @@ function PortalLayout() {
         </div>
       )}
       {/* Support in the corner, except in the editor, on the Support page itself, and for an admin acting as the customer. */}
-      {!inEditor && !path.startsWith("/portal/support") && !me.impersonatedBy && <SupportBubble />}
+      {!inEditor && !path.startsWith("/portal/support") && !me.impersonatedBy && <QuietBoundary name="support-bubble"><SupportBubble /></QuietBoundary>}
     </div>
   );
 }

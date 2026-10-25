@@ -120,3 +120,11 @@ export const sendContactMessage = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => submitContact(data, requestInfo().ip));
+
+// A crash in the browser, written to the server log so it can be found (no database, short text only).
+export const reportClientError = createServerFn({ method: "POST" })
+  .validator(z.object({ where: z.string().max(60), message: z.string().max(500), stack: z.string().max(2000).optional(), path: z.string().max(200) }))
+  .handler(async ({ data }) => {
+    console.error(`[client-error] ${data.where} ${data.path}: ${data.message}\n${data.stack ?? ""}`);
+    return { ok: true };
+  });
