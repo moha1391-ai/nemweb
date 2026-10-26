@@ -3,7 +3,8 @@ import { CookieConsent } from "@/components/cookie-consent";
 import { SiteRenderer } from "@/components/site-renderer";
 import { getPublicSite, sendContactMessage } from "@/functions/public";
 import { openCookieSettings } from "@/lib/consent";
-import { faqJsonLd, siteJsonLd } from "@/lib/structured-data";
+import { track, useSiteTracking } from "@/lib/track";
+import { faqJsonLd, shareMeta, siteJsonLd } from "@/lib/structured-data";
 
 // A published customer site. Later each site also gets <slug>.nemweb.dk and its own domain.
 export const Route = createFileRoute("/site/$slug")({
@@ -12,21 +13,18 @@ export const Route = createFileRoute("/site/$slug")({
     if (!data) throw notFound();
     return data;
   },
-  head: ({ loaderData, params }) =>
-    loaderData
-      ? {
-          meta: [
-            { title: loaderData.site.seo.title || loaderData.site.business.name },
-            { name: "description", content: loaderData.site.seo.description },
-            { property: "og:title", content: loaderData.site.seo.title || loaderData.site.business.name },
-            { property: "og:description", content: loaderData.site.seo.description },
-          ],
-          scripts: [
-            { type: "application/ld+json", children: siteJsonLd(loaderData.site, loaderData.reviews, `/site/${params.slug}`) },
-            ...(faqJsonLd(loaderData.site) ? [{ type: "application/ld+json", children: faqJsonLd(loaderData.site)! }] : []),
-          ],
-        }
-      : {},
+  head: ({ loaderData, params }) => {
+    if (!loaderData) return {};
+    const { site, reviews, baseUrl } = loaderData;
+    const share = shareMeta(site, baseUrl, `/site/${params.slug}`, site.seo.title || site.business.name, site.seo.description);
+    return {
+      ...share,
+      scripts: [
+        { type: "application/ld+json", children: siteJsonLd(site, reviews, `${baseUrl}/site/${params.slug}`) },
+        ...(faqJsonLd(site) ? [{ type: "application/ld+json", children: faqJsonLd(site)! }] : []),
+      ],
+    };
+  },
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center p-8 text-center">
       <div>
@@ -40,13 +38,18 @@ export const Route = createFileRoute("/site/$slug")({
 
 function PublicSite() {
   const { site, reviews, cookiePolicyVersion } = Route.useLoaderData();
+  useSiteTracking(site.seo.slug, undefined);
   return (
     <>
       <SiteRenderer
         site={site}
         basePath={`/site/${site.seo.slug}`}
         reviews={reviews}
-        onContact={(m) => sendContactMessage({ data: { siteId: site.id, ...m } })}
+        onContact={async (m) => {
+          const res = await sendContactMessage({ data: { siteId: site.id, ...m } });
+          if (res.ok) track(site.seo.slug, "form");
+          return res;
+        }}
         footerExtra={<button type="button" className="opacity-60 underline hover:opacity-100" onClick={openCookieSettings}>Cookieindstillinger</button>}
       />
       <CookieConsent scope={site.id} siteId={site.id} version={cookiePolicyVersion} accent={site.theme.primary} />

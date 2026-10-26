@@ -10,6 +10,8 @@ import { tradeById } from "@/lib/trades";
 import { withHomeDefaults } from "@/lib/home-content";
 import { marketingMenu } from "@/lib/marketing-pages";
 import { requestInfo } from "@/server/request";
+import { recordHit } from "@/server/analytics";
+import { publicBaseUrl } from "@/server/email";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
 import { STOCK_QUERIES, searchStock, stockEnabled, trackDownload } from "@/server/stock";
@@ -105,7 +107,7 @@ export const getPublicSite = createServerFn({ method: "GET" })
     if (!found) return null;
     const [reviews, settings, booking] = await Promise.all([listSiteReviews(found.id, { includeHidden: false }), getAllSettings(), bookingOpen(data.slug)]);
     const site = { ...found, business: { ...found.business, onlineBooking: booking } };
-    return { site, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), cookiePolicyVersion: settings["cookies.policyVersion"] };
+    return { site, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), cookiePolicyVersion: settings["cookies.policyVersion"], baseUrl: publicBaseUrl() };
   });
 
 export const sendContactMessage = createServerFn({ method: "POST" })
@@ -126,5 +128,15 @@ export const reportClientError = createServerFn({ method: "POST" })
   .validator(z.object({ where: z.string().max(60), message: z.string().max(500), stack: z.string().max(2000).optional(), path: z.string().max(200) }))
   .handler(async ({ data }) => {
     console.error(`[client-error] ${data.where} ${data.path}: ${data.message}\n${data.stack ?? ""}`);
+    return { ok: true };
+  });
+
+// A page view or contact (call, booking, form …) on a published site, for the Google module's
+// statistics. No cookies; see src/server/analytics.ts.
+export const trackHit = createServerFn({ method: "POST" })
+  .validator(z.object({ slug: z.string().min(1).max(80), kind: z.enum(["view", "call", "booking", "form", "email", "directions"]), path: z.string().max(300), referrer: z.string().max(500).optional() }))
+  .handler(async ({ data }) => {
+    const { ip, userAgent } = requestInfo();
+    await recordHit(data, ip, userAgent ?? "").catch(() => false);
     return { ok: true };
   });

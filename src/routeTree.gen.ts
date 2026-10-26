@@ -49,6 +49,7 @@ import { Route as PortalAppIndexRouteImport } from './routes/portal/_app/index'
 import { Route as PortalAppAbonnementRouteImport } from './routes/portal/_app/abonnement'
 import { Route as PortalAppAnmeldelserRouteImport } from './routes/portal/_app/anmeldelser'
 import { Route as PortalAppBookingerRouteImport } from './routes/portal/_app/bookinger'
+import { Route as PortalAppGoogleRouteImport } from './routes/portal/_app/google'
 import { Route as PortalAppHenvendelserRouteImport } from './routes/portal/_app/henvendelser'
 import { Route as PortalAppHjaelpRouteImport } from './routes/portal/_app/hjaelp'
 import { Route as PortalAppMedierRouteImport } from './routes/portal/_app/medier'
@@ -261,6 +262,11 @@ const PortalAppBookingerRoute = PortalAppBookingerRouteImport.update({
   path: '/bookinger',
   getParentRoute: () => PortalAppRouteRoute,
 } as any)
+const PortalAppGoogleRoute = PortalAppGoogleRouteImport.update({
+  id: '/google',
+  path: '/google',
+  getParentRoute: () => PortalAppRouteRoute,
+} as any)
 const PortalAppHenvendelserRoute = PortalAppHenvendelserRouteImport.update({
   id: '/henvendelser',
   path: '/henvendelser',
@@ -364,6 +370,7 @@ export interface FileRoutesByFullPath {
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/bookinger': typeof PortalAppBookingerRoute
+  '/portal/google': typeof PortalAppGoogleRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
@@ -417,6 +424,7 @@ export interface FileRoutesByTo {
   '/portal/abonnement': typeof PortalAppAbonnementRoute
   '/portal/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/bookinger': typeof PortalAppBookingerRoute
+  '/portal/google': typeof PortalAppGoogleRoute
   '/portal/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/medier': typeof PortalAppMedierRoute
@@ -471,6 +479,7 @@ export interface FileRoutesById {
   '/portal/_app/abonnement': typeof PortalAppAbonnementRoute
   '/portal/_app/anmeldelser': typeof PortalAppAnmeldelserRoute
   '/portal/_app/bookinger': typeof PortalAppBookingerRoute
+  '/portal/_app/google': typeof PortalAppGoogleRoute
   '/portal/_app/henvendelser': typeof PortalAppHenvendelserRoute
   '/portal/_app/hjaelp': typeof PortalAppHjaelpRoute
   '/portal/_app/medier': typeof PortalAppMedierRoute
@@ -526,6 +535,7 @@ export interface FileRouteTypes {
     | '/portal/abonnement'
     | '/portal/anmeldelser'
     | '/portal/bookinger'
+    | '/portal/google'
     | '/portal/henvendelser'
     | '/portal/hjaelp'
     | '/portal/medier'
@@ -579,6 +589,7 @@ export interface FileRouteTypes {
     | '/portal/abonnement'
     | '/portal/anmeldelser'
     | '/portal/bookinger'
+    | '/portal/google'
     | '/portal/henvendelser'
     | '/portal/hjaelp'
     | '/portal/medier'
@@ -632,6 +643,7 @@ export interface FileRouteTypes {
     | '/portal/_app/abonnement'
     | '/portal/_app/anmeldelser'
     | '/portal/_app/bookinger'
+    | '/portal/_app/google'
     | '/portal/_app/henvendelser'
     | '/portal/_app/hjaelp'
     | '/portal/_app/medier'
@@ -950,6 +962,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppBookingerRouteImport
       parentRoute: typeof PortalAppRouteRoute
     }
+    '/portal/_app/google': {
+      id: '/portal/_app/google'
+      path: '/google'
+      fullPath: '/portal/google'
+      preLoaderRoute: typeof PortalAppGoogleRouteImport
+      parentRoute: typeof PortalAppRouteRoute
+    }
     '/portal/_app/henvendelser': {
       id: '/portal/_app/henvendelser'
       path: '/henvendelser'
@@ -1100,6 +1119,7 @@ interface PortalAppRouteRouteChildren {
   PortalAppAbonnementRoute: typeof PortalAppAbonnementRoute
   PortalAppAnmeldelserRoute: typeof PortalAppAnmeldelserRoute
   PortalAppBookingerRoute: typeof PortalAppBookingerRoute
+  PortalAppGoogleRoute: typeof PortalAppGoogleRoute
   PortalAppHenvendelserRoute: typeof PortalAppHenvendelserRoute
   PortalAppHjaelpRoute: typeof PortalAppHjaelpRoute
   PortalAppMedierRoute: typeof PortalAppMedierRoute
@@ -1117,6 +1137,7 @@ const PortalAppRouteRouteChildren: PortalAppRouteRouteChildren = {
   PortalAppAbonnementRoute: PortalAppAbonnementRoute,
   PortalAppAnmeldelserRoute: PortalAppAnmeldelserRoute,
   PortalAppBookingerRoute: PortalAppBookingerRoute,
+  PortalAppGoogleRoute: PortalAppGoogleRoute,
   PortalAppHenvendelserRoute: PortalAppHenvendelserRoute,
   PortalAppHjaelpRoute: PortalAppHjaelpRoute,
   PortalAppMedierRoute: PortalAppMedierRoute,

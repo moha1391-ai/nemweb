@@ -11,7 +11,7 @@ import { blobToBase64, compressImage } from "@/lib/image";
 import type { Site } from "@/lib/site";
 
 // ?panel=design&section=services: the home page's task cards open the right place.
-const PANELS = ["content", "design", "settings"] as const;
+const PANELS = ["content", "design", "settings", "google"] as const;
 export const Route = createFileRoute("/portal/_app/sites/$siteId")({
   validateSearch: (s: Record<string, unknown>): { panel?: (typeof PANELS)[number] | undefined; section?: string | undefined } => ({
     panel: PANELS.find((p) => p === s["panel"]),

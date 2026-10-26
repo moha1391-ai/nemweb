@@ -13,7 +13,9 @@ import { ColorsPanel, DesignPicker, MenuPanel } from "@/components/editor/design
 import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/content-panel";
 import { ServicesPanel } from "@/components/editor/services-panel";
 import { TaskBar } from "@/components/editor/task-bar";
-import { BookingFields, BusinessFields, GoogleFields, type CheckSlug } from "@/components/editor/settings-panel";
+import { BookingFields, BusinessFields, type CheckSlug } from "@/components/editor/settings-panel";
+import { GooglePanel } from "@/components/editor/google-panel";
+import type { SeoFix } from "@/lib/seo";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
 import { Button } from "@/components/ui/button";
@@ -57,7 +59,7 @@ export interface SiteEditorProps {
   // Portal: asks the server to send the site for publishing (checks the plan first).
   requestPublish?: (() => Promise<{ ok: true } | { ok: false; error: string; reason?: "verify" | "limit" | undefined }>) | undefined;
   // Where to start: a panel, and a section (by type) to open, e.g. from the portal's home page.
-  initialPanel?: "content" | "design" | "settings" | undefined;
+  initialPanel?: "content" | "design" | "settings" | "google" | undefined;
   initialSection?: string | undefined;
   // Portal with AI on: writes a new heading and text for a section.
   aiRewrite?: ((s: Section) => Promise<{ ok: true; text: { heading: string; body: string } } | { ok: false; error: string }>) | undefined;
@@ -107,9 +109,14 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
     return types.map((t) => all.find((x) => x.type === t)?.id).find(Boolean);
   });
   // Which panel is open on the right (or in the sheet on phones); none shows the page alone.
-  const [panel, setPanel] = useState<PanelId | null>(() => (sel ? "section" : initialPanel === "design" ? "design" : initialPanel === "settings" ? "business" : initialPanel === "content" ? "sections" : null));
+  const [panel, setPanel] = useState<PanelId | null>(() => (sel ? "section" : initialPanel === "design" ? "design" : initialPanel === "settings" ? "business" : initialPanel === "content" ? "sections" : initialPanel === "google" ? "google" : null));
   const [device, setDevice] = useState<Device>("desktop");
   const [sheet, setSheet] = useState(false);
+  // A panel opened from a link (?panel=google) opens as the sheet on phones too.
+  useEffect(() => {
+    if (panel && !isDesktopScreen()) setSheet(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
   const [publish, setPublish] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -320,6 +327,35 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       if (!isDesktopScreen()) setSheet(true);
     } else if (panel === "section") setPanel(null);
   };
+  // The Google module's "Ret det nu": to the panel, section or portal page where it is fixed.
+  const fixSeo = (fix: Exclude<SeoFix, { kind: "google" }>) => {
+    if (fix.kind === "page") {
+      window.open(areaHref("portal", fix.to.replace(/^\/portal/, "")), "_blank", "noopener");
+      return;
+    }
+    goToPage(null);
+    if (fix.kind === "panel") return openPanel(fix.panel);
+    const found = doc.sections.find((x) => x.type === fix.type);
+    if (found) {
+      select(found.id);
+      reveal(found.id);
+    } else {
+      add(fix.type);
+      setPanel("section");
+    }
+  };
+  const googlePanel = (locked: boolean) => (
+    <GooglePanel
+      site={doc}
+      update={updateDoc}
+      checkSlug={checkSlug}
+      reviews={reviews?.length ?? doc.sections.find((x) => x.type === "testimonials")?.items?.length ?? 0}
+      published={doc.status === "published"}
+      locked={locked}
+      onFix={fixSeo}
+      statsHref={mode === "portal" ? areaHref("portal", `/google?site=${doc.id}`) : undefined}
+    />
+  );
   const openPanel = (id: PanelId) => {
     // Galleri and Ydelser are sections of the page: open the section itself, if the page has one.
     const type = id === "gallery" ? "gallery" : null;
@@ -427,9 +463,13 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
           </details>
         </div>
       ) : (
-        <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
-          {panel === "booking" ? <BookingFields site={doc} update={updateDoc} /> : panel === "google" ? <GoogleFields site={doc} update={updateDoc} checkSlug={checkSlug} /> : null}
-        </ModulePanel>
+        panel === "google" && modules.includes("google") ? (
+          googlePanel(false)
+        ) : (
+          <ModulePanel id={panel} unlocked={modules.includes(panel)} plans={plans} mode={mode} unread={unread}>
+            {panel === "booking" ? <BookingFields site={doc} update={updateDoc} /> : panel === "google" ? googlePanel(true) : null}
+          </ModulePanel>
+        )
       )
     ) : panel === "assistant" ? (
       <Assistant onApply={(text) => { let res: string[] = []; updateDoc((s) => { const r = applyInstruction(s, text); res = r.applied; return r.site; }); return res; }} />
@@ -580,7 +620,7 @@ function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: Modu
   const Icon = MODULE_ICON[id];
   const plan = [...plans].filter((p) => planModules(p).includes(id)).sort((a, b) => a.monthly - b.monthly)[0];
   // Modules that are planned but not built yet say so honestly, also to customers who have them.
-  const soon = id !== "henvendelser" && id !== "booking";
+  const soon = id !== "henvendelser" && id !== "booking" && id !== "google";
   const intro = (
     <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-transparent p-5">
       <div className="flex items-start justify-between gap-3">
@@ -621,7 +661,7 @@ function ModulePanel({ id, unlocked, plans, mode, unread, children }: { id: Modu
       ) : (
         intro
       )}
-      {soon && <p className="rounded-xl bg-secondary p-4 text-[14px]"><b>Vi bygger det nu.</b> Det er med i din plan, og du får besked, så snart det er klar.{id === "google" && " Titel, beskrivelse og adresse kan du rette allerede nu."}</p>}
+      {soon && <p className="rounded-xl bg-secondary p-4 text-[14px]"><b>Vi bygger det nu.</b> Det er med i din plan, og du får besked, så snart det er klar.</p>}
       {children && (
         <div className="space-y-4 border-t border-border pt-6">
           {children}

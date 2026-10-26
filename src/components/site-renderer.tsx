@@ -708,7 +708,8 @@ const rise = (ctx: Ctx, i = 0) => (ctx.editing || ctx.compact ? {} : { className
 // A photo; only when the site has none at all, generated art in its own style.
 function Visual({ ctx, s, slot, w = 800, h = 600, className = "", style, image = s.image }: { ctx: Ctx; s: Section; slot: number; w?: number; h?: number; className?: string; style?: CSSProperties | undefined; image?: string | undefined }) {
   const src = image || artDataUri(ctx.t.art, ctx.t, `${ctx.t.seed}|${s.type}|${slot}`, w, h);
-  return <img src={src} alt={image ? s.heading : ""} loading="lazy" className={`w-full object-cover ${className}`} style={{ aspectRatio: `${w}/${h}`, borderRadius: "var(--s-radius)", ...style }} />;
+  // The customer's own description of the picture (Google module), else the section's heading.
+  return <img src={src} alt={image ? ctx.site.imageAlts?.[image] || s.heading : ""} loading="lazy" className={`w-full object-cover ${className}`} style={{ aspectRatio: `${w}/${h}`, borderRadius: "var(--s-radius)", ...style }} />;
 }
 
 // The service's icon in the design's own shape: round sites get circles, sharp ones squares.
@@ -794,7 +795,7 @@ function SectionView({ s, ctx, index }: { s: Section; ctx: Ctx; index: number })
           <div className="mt-12 columns-2 gap-3 @3xl:columns-4">
             {galleryImages(s).length
               ? galleryImages(s).map((src, i) => (
-                  <img key={i} src={src} alt={`${s.heading} ${i + 1}`} loading="lazy" className={`mb-3 w-full break-inside-avoid object-cover transition duration-500 hover:scale-[1.02] ${rise(ctx, i % 4).className ?? ""}`} style={{ borderRadius: "var(--s-radius)", ...rise(ctx, i % 4).style }} />
+                  <img key={i} src={src} alt={ctx.site.imageAlts?.[src] || `${s.heading} ${i + 1}`} loading="lazy" className={`mb-3 w-full break-inside-avoid object-cover transition duration-500 hover:scale-[1.02] ${rise(ctx, i % 4).className ?? ""}`} style={{ borderRadius: "var(--s-radius)", ...rise(ctx, i % 4).style }} />
                 ))
               : null}
           </div>

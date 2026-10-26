@@ -16,6 +16,7 @@ import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/se
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
 import { unseenBookings } from "@/server/booking";
+import { scanSite, siteStats } from "@/server/analytics";
 import { createSiteWithinAllowance, deleteOwnedDraft, LIVE_FULL, siteAllowance, getOwnedSite, listOwnedSites, rowToSite, saveOwnedSite, siteDocSchema, uniqueSlug, customerModules, hasPlan } from "@/server/sites";
 import { INDUSTRIES, slugify, type Site } from "@/lib/site";
 
@@ -446,4 +447,29 @@ export const portalRequestPurchase = createServerFn({ method: "POST" })
     });
     await audit({ ...actor(session), action: "purchase.requested", targetType: data.kind, targetId: data.id, metadata: { interval: data.interval ?? null } });
     return { ok: true };
+  });
+
+/* ---------- Google module: SEO scan and statistics ---------- */
+
+// The report for one of the customer's sites: the SEO check (kept in the history) and, with the
+// module in the plan, the visitor statistics. Without it the customer sees the score as a taste.
+export const portalGoogle = createServerFn({ method: "GET" })
+  .validator(z.object({ siteId: siteId.optional(), days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
+  .handler(async ({ data }) => {
+    const { user } = await requireCustomer();
+    const owned = await listOwnedSites(user.id);
+    const row = data.siteId ? owned.find((s) => s.id === data.siteId) : owned[0];
+    if (!row) return null;
+    const site = rowToSite(row);
+    const [reviews, modules] = await Promise.all([listSiteReviews(row.id, { includeHidden: false }), customerModules(user.id)]);
+    const unlocked = modules.includes("google");
+    const { report, history } = await scanSite(site, { reviews: reviews.length, published: row.status === "published" });
+    return {
+      site: { id: site.id, name: site.business.name, slug: site.seo.slug, status: row.status },
+      sites: owned.map((s) => ({ id: s.id, name: (s.data as Site).business.name, slug: s.slug })),
+      unlocked,
+      report,
+      history: unlocked ? history : [],
+      stats: unlocked ? await siteStats(row.id, data.days) : null,
+    };
   });

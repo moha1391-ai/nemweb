@@ -315,6 +315,56 @@ export const supportMessages = pgTable(
   (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
 );
 
+/* ---------- Google module: visitor statistics and SEO scans ---------- */
+
+// What happened on a published site: a page view, or a visitor taking contact (call, booking,
+// form, mail, directions). No cookies and no IP addresses: `visitor` is a hash of IP, browser and
+// a salt that changes every day, so a visitor counts once a day and can never be traced back.
+export const siteHitKindEnum = pgEnum("site_hit_kind", ["view", "call", "booking", "form", "email", "directions"]);
+
+export const siteHits = pgTable(
+  "site_hits",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    kind: siteHitKindEnum("kind").notNull(),
+    path: text("path").notNull(),
+    // search, social, direct or other; and the referring site's host (never the full URL).
+    source: text("source").notNull(),
+    referrer: text("referrer"),
+    device: text("device").notNull(),
+    visitor: text("visitor").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_hits_site_idx").on(t.siteId, t.createdAt)],
+);
+
+// Today's random salt for the visitor hash; yesterday's is deleted, so old hashes can never be
+// matched to an IP again.
+export const analyticsSalts = pgTable("analytics_salts", {
+  day: date("day").primaryKey(),
+  salt: text("salt").notNull(),
+});
+
+// The SEO score over time, so the customer can see what got better (or worse).
+export const seoScans = pgTable(
+  "seo_scans",
+  {
+    id: id(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    score: smallint("score").notNull(),
+    keyword: text("keyword"),
+    // [{ id, status, title }] of every check at the time.
+    checks: jsonb("checks").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("seo_scans_site_idx").on(t.siteId, t.createdAt)],
+);
+
 /* ---------- Sales tools ---------- */
 
 export const siteAnalyses = pgTable(

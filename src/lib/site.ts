@@ -159,7 +159,10 @@ export interface Site {
   pages: PageEntry[];
   sections: Section[];
   customPages?: CustomPage[] | undefined;
-  seo: { title: string; description: string; slug: string };
+  // keyword: what customers search for (the Google module's SEO check uses it).
+  seo: { title: string; description: string; slug: string; keyword?: string | undefined };
+  // Short descriptions of the pictures for Google (alt text), by image URL.
+  imageAlts?: Record<string, string> | undefined;
   // Credits for stock photos, by image URL; only photos still in use are shown.
   credits?: Record<string, PhotoCredit> | undefined;
   status: "draft" | "published-pending" | "published";

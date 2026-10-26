@@ -57,3 +57,49 @@ export function faqJsonLd(site: Site): string | null {
   };
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+// Meta tags every page of a published site gets: the address Google should use (canonical),
+// and what is shown when the page is shared on Facebook, LinkedIn or in a message.
+export function shareMeta(site: Site, baseUrl: string, path: string, title: string, description: string) {
+  const url = `${baseUrl}${path}`;
+  const hero = site.sections.find((s) => s.type === "hero")?.image ?? site.business.logo;
+  const image = hero && !hero.startsWith("data:") ? (/^https?:/.test(hero) ? hero : `${baseUrl}${hero.startsWith("/") ? "" : "/"}${hero}`) : undefined;
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: url },
+      { property: "og:site_name", content: site.business.name },
+      { property: "og:locale", content: "da_DK" },
+      ...(image ? [{ property: "og:image", content: image }, { name: "twitter:card", content: "summary_large_image" }] : []),
+    ],
+    links: [{ rel: "canonical", href: url }],
+  };
+}
+
+// A service's own page: the service, offered by the business, and where it sits on the site.
+export function serviceJsonLd(site: Site, service: { title: string; text: string }, baseUrl: string, path: string) {
+  const home = `${baseUrl}/site/${site.seo.slug}`;
+  const data = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: service.title,
+      description: service.text || undefined,
+      areaServed: site.business.location || undefined,
+      provider: { "@type": "LocalBusiness", name: site.business.name, telephone: site.business.phone || undefined, url: home },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: site.business.name, item: home },
+        { "@type": "ListItem", position: 2, name: service.title, item: `${baseUrl}${path}` },
+      ],
+    },
+  ];
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}

@@ -13,7 +13,7 @@ type Update = (fn: (s: Site) => Site) => void;
 export type CheckSlug = (slug: string) => Promise<{ wanted: string; got: string; free: boolean }>;
 
 // Tells the customer straight away if the address is taken, and which one the site gets instead.
-function SlugStatus({ slug, check }: { slug: string; check: CheckSlug }) {
+export function SlugStatus({ slug, check }: { slug: string; check: CheckSlug }) {
   const [res, setRes] = useState<Awaited<ReturnType<CheckSlug>> | null>(null);
   useEffect(() => {
     if (!slug) return setRes(null);

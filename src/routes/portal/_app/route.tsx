@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { BrandLogo } from "@/components/brand-logo";
 import { useState, type ComponentType } from "react";
-import { CalendarCheck, CreditCard, ExternalLink, FlaskConical, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
+import { BarChart3, CalendarCheck, CreditCard, ExternalLink, FlaskConical, Home, Images, LifeBuoy, LogOut, Mail, Menu, MessageCircle, Pencil, ShieldAlert, Star, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { customerLogout, getCustomerMe } from "@/functions/auth";
 import { portalNavInfo } from "@/functions/portal";
@@ -49,6 +49,7 @@ function PortalLayout() {
     ...(info.bookings ? [{ label: "Bookinger", icon: CalendarCheck, to: "/portal/bookinger", badge: info.newBookings }] : []),
     { label: "Henvendelser", icon: Mail, to: "/portal/henvendelser", badge: info.unread },
     { label: "Anmeldelser", icon: Star, to: "/portal/anmeldelser" },
+    { label: "Google og statistik", icon: BarChart3, to: "/portal/google" },
     { label: "Mediebibliotek", icon: Images, to: "/portal/medier" },
     { label: "Abonnement", icon: CreditCard, to: "/portal/abonnement" },
     { label: "Profil", icon: UserRound, to: "/portal/profil" },
