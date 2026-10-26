@@ -320,15 +320,15 @@ export const supportMessages = pgTable(
 // What happened on a published site: a page view, or a visitor taking contact (call, booking,
 // form, mail, directions). No cookies and no IP addresses: `visitor` is a hash of IP, browser and
 // a salt that changes every day, so a visitor counts once a day and can never be traced back.
-export const siteHitKindEnum = pgEnum("site_hit_kind", ["view", "call", "booking", "form", "email", "directions"]);
+// On NemWeb's own pages (site_id null) also: start (the guide was opened) and signup (an account made).
+export const siteHitKindEnum = pgEnum("site_hit_kind", ["view", "call", "booking", "form", "email", "directions", "start", "signup"]);
 
 export const siteHits = pgTable(
   "site_hits",
   {
     id: id(),
-    siteId: text("site_id")
-      .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+    // null: NemWeb's own pages (nemweb.dk).
+    siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
     kind: siteHitKindEnum("kind").notNull(),
     path: text("path").notNull(),
     // search, social, direct or other; and the referring site's host (never the full URL).
@@ -353,9 +353,8 @@ export const seoScans = pgTable(
   "seo_scans",
   {
     id: id(),
-    siteId: text("site_id")
-      .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+    // null: NemWeb's own front page.
+    siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
     score: smallint("score").notNull(),
     keyword: text("keyword"),
     // [{ id, status, title }] of every check at the time.

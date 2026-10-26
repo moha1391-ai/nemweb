@@ -333,6 +333,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       window.open(areaHref("portal", fix.to.replace(/^\/portal/, "")), "_blank", "noopener");
       return;
     }
+    if (fix.kind === "admin") return;
     goToPage(null);
     if (fix.kind === "panel") return openPanel(fix.panel);
     const found = doc.sections.find((x) => x.type === fix.type);

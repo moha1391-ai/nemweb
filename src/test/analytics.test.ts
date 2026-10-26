@@ -94,3 +94,19 @@ describe("visitor statistics", () => {
     expect(after.history[0]!.keyword).toBe("frisør Horsens");
   });
 });
+
+describe("statistics for NemWeb's own pages", () => {
+  it("counts views, guide starts and signups apart from the customers' sites", async () => {
+    const { recordNemwebHit } = await import("@/server/analytics");
+    const doc = await site();
+    await recordNemwebHit({ kind: "view", path: "/", referrer: "https://www.google.dk/" }, "1.2.3.4", PHONE);
+    await recordNemwebHit({ kind: "start", path: "/opret" }, "1.2.3.4", PHONE);
+    await recordNemwebHit({ kind: "signup", path: "/opret" }, "1.2.3.4", PHONE);
+    await recordHit({ slug: "salon-lyng", kind: "view", path: "/site/salon-lyng" }, "5.6.7.8", PC);
+    const ours = await siteStats(null, 7);
+    expect(ours).toMatchObject({ visitors: 1, views: 1 });
+    expect(ours.actions).toMatchObject({ start: 1, signup: 1 });
+    expect(ours.sources.search).toBe(1);
+    expect((await siteStats(doc.id, 7)).visitors).toBe(1);
+  });
+});

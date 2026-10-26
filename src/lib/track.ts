@@ -2,7 +2,7 @@
 // browser; the server counts a visitor without cookies (see src/server/analytics.ts). Visitors
 // who ask not to be tracked (Do Not Track, Global Privacy Control) are not counted.
 import { useEffect } from "react";
-import { trackHit } from "@/functions/public";
+import { trackHit, trackNemweb as sendNemweb } from "@/functions/public";
 
 type Kind = "view" | "call" | "booking" | "form" | "email" | "directions";
 
@@ -39,4 +39,25 @@ export function useSiteTracking(slug: string, page: string | undefined) {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [slug]);
+}
+
+// NemWeb's own pages (nemweb.dk): views and mails, plus start (the guide opened) and signup (an
+// account made), sent from the guide. Not inside Admin → Forside's preview.
+export function trackNemweb(kind: "view" | "start" | "signup" | "email", path = window.location.pathname) {
+  if (typeof window === "undefined" || optedOut() || new URLSearchParams(window.location.search).has("preview")) return;
+  void sendNemweb({ data: { kind, path, referrer: kind === "view" ? document.referrer || undefined : undefined } }).catch(() => {});
+}
+
+export function useNemwebTracking(path: string) {
+  useEffect(() => {
+    trackNemweb("view", path);
+  }, [path]);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const href = (e.target as Element | null)?.closest?.("a[href]")?.getAttribute("href") ?? "";
+      if (href.startsWith("mailto:")) trackNemweb("email");
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
 }

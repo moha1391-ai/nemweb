@@ -48,7 +48,7 @@ export const pageSchema = z.object({
     .refine((s) => !RESERVED_SLUGS.includes(s), "Den adresse bruges allerede af NemWeb. Vælg en anden."),
   title: t(60),
   inMenu: z.boolean(),
-  seo: z.object({ title: t(70), description: t(170) }),
+  seo: z.object({ title: t(70), description: t(170), keyword: t(60).optional() }),
   blocks: z.array(blockSchema).max(30),
 });
 export type MarketingPage = z.infer<typeof pageSchema>;

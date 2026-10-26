@@ -33,7 +33,10 @@ export const homeContentSchema = z.object({
   hidden: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
   // Sections shown on a dark band, for rhythm down the page.
   dark: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
-  seo: z.object({ title: text(70), description: text(170) }),
+  // keyword: what people search for to find NemWeb (the Google check in the editor uses it).
+  seo: z.object({ title: text(70), description: text(170), keyword: text(60).optional() }),
+  // Short descriptions of NemWeb's own pictures for Google (alt text), by image URL; shared by all pages.
+  imageAlts: z.record(z.string().max(300), text(125)).optional(),
   hero: heading.extend({
     bullets: z.array(text(100)).max(5),
     formTag: text(60),

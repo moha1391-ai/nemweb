@@ -1,5 +1,5 @@
 import { ImageIcon, Quote, Sparkles } from "lucide-react";
-import { MarketingShell, CtaPill } from "@/components/marketing-shell";
+import { MarketingShell, CtaPill, useImageAlt } from "@/components/marketing-shell";
 import { GalleryGrid, ServiceCards } from "@/components/marketing-blocks";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Block, E, Editing, ICONS, Tag, Two, type HomeEditing } from "@/components/marketing-edit";
@@ -20,6 +20,12 @@ export function MarketingPageView({ page, editing = null }: { page: MarketingPag
       </MarketingShell>
     </Editing.Provider>
   );
+}
+
+// A picture with its description for Google (set in Admin → Forside → Google → Billeder).
+function ImageAlt({ src, className }: { src: string; className: string }) {
+  const alt = useImageAlt();
+  return <img src={src} alt={alt(src)} className={className} />;
 }
 
 function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: boolean; editing: boolean }) {
@@ -54,7 +60,7 @@ function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: b
             {(b.image || editing) && (
               <div className={b.imageRight ? "md:order-2" : ""}>
                 {b.image ? (
-                  <img src={b.image} alt="" className="aspect-[4/3] w-full rounded-[26px] object-cover shadow-card" />
+                  <ImageAlt src={b.image} className="aspect-[4/3] w-full rounded-[26px] object-cover shadow-card" />
                 ) : (
                   <div className="grid aspect-[4/3] w-full place-items-center rounded-[26px] border border-dashed border-border bg-secondary text-muted-foreground"><span className="flex items-center gap-2 text-[14px]"><ImageIcon className="h-5 w-5" /> Vælg et billede i panelet</span></div>
                 )}

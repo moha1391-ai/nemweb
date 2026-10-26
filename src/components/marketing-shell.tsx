@@ -1,6 +1,6 @@
-import { Link, useLoaderData } from "@tanstack/react-router";
+import { Link, useLoaderData, useRouterState } from "@tanstack/react-router";
 import { BrandLogo } from "@/components/brand-logo";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
 import { openCookieSettings } from "@/lib/consent";
@@ -9,6 +9,7 @@ import type { getMarketingMenu } from "@/functions/public";
 import { brandCss, brandFont, brandVars } from "@/lib/brand";
 import { googleFontsHref } from "@/lib/design/fonts";
 import { DEFAULT_HOME, PREVIEW_SHELL } from "@/lib/home-content";
+import { useNemwebTracking } from "@/lib/track";
 
 type Shell = Awaited<ReturnType<typeof getMarketingMenu>>;
 
@@ -28,8 +29,15 @@ function usePagesMenu(): Shell {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  return draft ?? live ?? { menu: [], all: [], shell: DEFAULT_HOME.shell, brand: DEFAULT_HOME.brand };
+  return draft ?? live ?? { menu: [], all: [], shell: DEFAULT_HOME.shell, brand: DEFAULT_HOME.brand, imageAlts: {} };
 }
+
+// The descriptions of NemWeb's own pictures for Google (Admin → Forside → Google → Billeder).
+const AltContext = createContext<Record<string, string>>({});
+export const useImageAlt = () => {
+  const alts = useContext(AltContext);
+  return (src: string) => alts[src] ?? "";
+};
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -55,6 +63,8 @@ export function CtaPill({ to = "/opret", children, className = "" }: { to?: "/op
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
+  // Visitor statistics for NemWeb's own pages (Admin → Google og statistik), without cookies.
+  useNemwebTracking(useRouterState({ select: (s) => s.location.pathname }));
   // Only visitors with an unsaved draft in this browser get a way back to it.
   const [hasDrafts, setHasDrafts] = useState(false);
   useEffect(() => setHasDrafts(loadSites().length > 0), []);
@@ -65,6 +75,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
   const font = brandFont(pages.brand);
   const css = brandCss(pages.brand, "brand-root");
   return (
+    <AltContext.Provider value={pages.imageAlts ?? {}}>
     <div className="brand-root min-h-screen bg-background" style={brandVars(pages.brand) as React.CSSProperties}>
       {font && <link rel="stylesheet" href={googleFontsHref(font)} precedence="default" />}
       {css && <style>{css}</style>}
@@ -149,5 +160,6 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <div className="container-page border-t border-ink-foreground/10 py-6 text-[13px] opacity-60">© {new Date().getFullYear()} NemWeb. Alle priser er ekskl. moms.</div>
       </footer>
     </div>
+    </AltContext.Provider>
   );
 }

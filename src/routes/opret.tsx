@@ -24,6 +24,7 @@ import { StockContext, StockPicker, type PickedPhoto } from "@/components/stock-
 import { getCustomerMe, wizardSignup } from "@/functions/auth";
 import { portalCreateSite, portalSiteAllowance, portalUploadImage, portalWriteSiteTexts } from "@/functions/portal";
 import { areaHref } from "@/lib/areas";
+import { trackNemweb } from "@/lib/track";
 import { remixDesign, type Candidate, type Design, type HeroLayout } from "@/lib/design/dna";
 import { hexToOklch } from "@/lib/design/color";
 
@@ -87,6 +88,8 @@ function Wizard() {
   const [owner, setOwner] = useState("");
   const [regions, setRegions] = useState<string[]>([]);
   const [visit, setVisit] = useState<boolean | null>(null);
+  // Admin → Google og statistik counts how many open the guide and how many make an account.
+  useEffect(() => trackNemweb("start"), []);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [account, setAccount] = useState(false);
@@ -780,6 +783,7 @@ function GateStep({ d, owner, onBack, onDone }: { d: WizardData; owner: string; 
     try {
       const res = await wizardSignup({ data: { name, email, phone, company: b.name } });
       if (!res.ok) return setError(res.error);
+      trackNemweb("signup");
       await onDone({ email: email.trim(), phone: phone.trim() });
     } catch {
       setError("Noget gik galt. Prøv igen.");

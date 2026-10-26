@@ -63,3 +63,21 @@ describe("the SEO check", () => {
     expect(r.checks.filter((c) => c.category === "teknisk" && c.id !== "published").every((c) => c.status === "good")).toBe(true);
   });
 });
+
+describe("the SEO check of NemWeb's own pages", () => {
+  it("reads the front page and opens Admin's panels to fix things", async () => {
+    const { DEFAULT_HOME } = await import("@/lib/home-content");
+    const { homeSeo, pageSeo, suggestNemwebMeta } = await import("@/lib/seo-nemweb");
+    const r = homeSeo(DEFAULT_HOME);
+    expect(r.score).toBeGreaterThan(0);
+    expect(r.checks.find((c) => c.id === "keyword")?.status).toBe("bad");
+    expect(r.checks.find((c) => c.id === "faq")?.fix).toEqual({ kind: "admin", panel: "faq" });
+    const withKw = { ...DEFAULT_HOME, seo: { ...DEFAULT_HOME.seo, keyword: "hjemmeside", ...suggestNemwebMeta("hjemmeside til små virksomheder", "Få en hjemmeside") } };
+    expect(homeSeo(withKw).checks.find((c) => c.id === "keyword-title")?.status).toBe("good");
+    // An extra page without a hero: the top fix opens the page's blocks.
+    const page = { id: "p1", slug: "om-os", title: "Om os", inMenu: true, seo: { title: "", description: "" }, blocks: [{ type: "text" as const, id: "b1", heading: "Om NemWeb", body: "Vi laver hjemmesider." }] };
+    const pr = pageSeo(page, DEFAULT_HOME);
+    expect(pr.checks.find((c) => c.id === "title-length")?.status).toBe("bad");
+    expect(pr.checks.find((c) => c.id === "words")?.title).toMatch(/på siden$/);
+  });
+});

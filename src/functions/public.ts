@@ -10,7 +10,7 @@ import { tradeById } from "@/lib/trades";
 import { withHomeDefaults } from "@/lib/home-content";
 import { marketingMenu } from "@/lib/marketing-pages";
 import { requestInfo } from "@/server/request";
-import { recordHit } from "@/server/analytics";
+import { recordHit, recordNemwebHit } from "@/server/analytics";
 import { publicBaseUrl } from "@/server/email";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
@@ -72,7 +72,7 @@ export const getMarketingPage = createServerFn({ method: "GET" })
 export const getMarketingMenu = createServerFn({ method: "GET" }).handler(async () => {
   const [pages, home] = await Promise.all([getSetting("content.pages"), getSetting("content.home")]);
   const h = withHomeDefaults(home);
-  return { ...marketingMenu(pages), shell: h.shell, brand: h.brand };
+  return { ...marketingMenu(pages), shell: h.shell, brand: h.brand, imageAlts: h.imageAlts ?? {} };
 });
 
 // Photos for the wizard's area and trade cards (kept once fetched; missing ones show an icon).
@@ -138,5 +138,14 @@ export const trackHit = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { ip, userAgent } = requestInfo();
     await recordHit(data, ip, userAgent ?? "").catch(() => false);
+    return { ok: true };
+  });
+
+// The same for NemWeb's own pages: a view, the guide opened (start), an account made (signup).
+export const trackNemweb = createServerFn({ method: "POST" })
+  .validator(z.object({ kind: z.enum(["view", "start", "signup", "email"]), path: z.string().max(300), referrer: z.string().max(500).optional() }))
+  .handler(async ({ data }) => {
+    const { ip, userAgent } = requestInfo();
+    await recordNemwebHit(data, ip, userAgent ?? "").catch(() => false);
     return { ok: true };
   });

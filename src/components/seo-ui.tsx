@@ -9,9 +9,9 @@ import { CATEGORY_LABEL, scoreLabel, scoreTone, words, type CheckStatus, type Se
  */
 
 const TONE = {
-  good: { ring: "#16a34a", text: "text-emerald-700", bg: "bg-emerald-500/10", icon: CheckCircle2, word: "I orden" },
-  ok: { ring: "#d97706", text: "text-amber-700", bg: "bg-amber-500/10", icon: CircleAlert, word: "Kan forbedres" },
-  bad: { ring: "#dc2626", text: "text-red-700", bg: "bg-red-500/10", icon: AlertTriangle, word: "Ret dette" },
+  good: { ring: "#16a34a", text: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-500/10", icon: CheckCircle2, word: "I orden" },
+  ok: { ring: "#d97706", text: "text-amber-700 dark:text-amber-300", bg: "bg-amber-500/10", icon: CircleAlert, word: "Kan forbedres" },
+  bad: { ring: "#dc2626", text: "text-red-700 dark:text-red-300", bg: "bg-red-500/10", icon: AlertTriangle, word: "Ret dette" },
 } as const;
 
 export function ScoreRing({ score, size = 112 }: { score: number; size?: number }) {

@@ -71,6 +71,13 @@
       "when": 1793018851707,
       "tag": "0009_google_module",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793024957016,
+      "tag": "0010_nemweb_stats",
+      "breakpoints": true
     }
   ]
 }

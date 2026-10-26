@@ -9,7 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { GalleryPicker, ImagePicker } from "@/components/image-picker";
 import { BRAND_PRESETS, isHex } from "@/lib/brand";
 import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
-import { CharCount, Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
+import { Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
+import { NemwebGooglePanel } from "@/components/editor/nemweb-google-panel";
+import { homeImages, homeSeo, pageImages, pageSeo } from "@/lib/seo-nemweb";
 import { TaskBar, type Task } from "@/components/editor/task-bar";
 import { ICONS } from "@/components/marketing-edit";
 import { getAdminMe } from "@/functions/auth";
@@ -61,7 +63,7 @@ const SITE_TASKS: Task[] = [
 ];
 const SITE_PANELS = ["design", "colors", "sections", "menu", "company", "seo", "add", "gallery", "services"];
 // The menu, footer and look the preview shows while they are being edited.
-const shellOf = (d: { home: HomeContent; pages: MarketingPage[] }) => ({ ...marketingMenu(d.pages), shell: d.home.shell, brand: d.home.brand });
+const shellOf = (d: { home: HomeContent; pages: MarketingPage[] }) => ({ ...marketingMenu(d.pages), shell: d.home.shell, brand: d.home.brand, imageAlts: d.home.imageAlts ?? {} });
 const title = (k: Key) => (k === "sections" ? "Afsnit" : HOME_SECTION_LABELS[k]);
 
 const uploadImage = async (file: File) => {
@@ -272,6 +274,23 @@ function HomeEditor() {
     const Icon = ICONS[k];
     return <Icon className="h-5 w-5" />;
   };
+  // The Google module for the front page or the extra page being edited (as in the customers' editor).
+  const googlePanel = (pg: MarketingPage | null) => {
+    const hero = pg?.blocks.find((b) => b.type === "hero");
+    return (
+      <NemwebGooglePanel
+        report={pg ? pageSeo(pg, c) : homeSeo(c)}
+        seo={pg ? pg.seo : c.seo}
+        onSeo={(seo) => (pg ? updatePage(pg.id, (x) => ({ ...x, seo })) : set("seo", seo))}
+        url={pg ? `nemweb.dk/${pg.slug}` : "nemweb.dk"}
+        lead={pg ? (hero?.type === "hero" ? hero.text : "") : c.hero.bullets.join(". ")}
+        images={pg ? pageImages(pg) : homeImages(c)}
+        alts={c.imageAlts ?? {}}
+        onAlt={(u, text) => update((x) => ({ ...x, imageAlts: { ...(x.imageAlts ?? {}), [u]: text } }))}
+        onFix={(k) => open(k)}
+      />
+    );
+  };
   const fields: Record<Exclude<Key, "sections">, ReactNode> = {
     hero: (
       <>
@@ -433,7 +452,7 @@ function HomeEditor() {
         <Field label="Knap"><Input value={c.cta.button} onChange={(e) => set("cta", { button: e.target.value })} /></Field>
       </Group>
     ),
-    seo: <SeoFields value={c.seo} onChange={(seo) => set("seo", seo)} />,
+    seo: googlePanel(null),
     editor: (
       <>
         <Group title="Toppen af sektionen">
@@ -568,7 +587,7 @@ function HomeEditor() {
         <Field label="CVR-nummer"><Input value={c.shell.cvr} inputMode="numeric" maxLength={20} onChange={(e) => set("shell", { cvr: e.target.value })} placeholder="8 cifre" /></Field>
       </Group>
     ),
-    seo: page ? <SeoFields value={page.seo} onChange={(seo) => updatePage(page.id, (p) => ({ ...p, seo }))} /> : fields.seo,
+    seo: googlePanel(page),
     design: <DesignPanel value={c.brand.font} onChange={(font) => set("brand", { font })} />,
     colors: <ColorsPanel value={c.brand} onChange={(v) => set("brand", v)} />,
     // On an extra page without one: a way to add it (with one, its block opens instead).
@@ -957,20 +976,6 @@ function FaqFields({ item, update }: { item: FaqItem; update: Up<FaqItem> }) {
       <Field label="Spørgsmål"><Input value={item.q} onChange={(e) => update({ q: e.target.value })} /></Field>
       <Field label="Svar"><Textarea rows={4} value={item.a} onChange={(e) => update({ a: e.target.value })} /></Field>
     </>
-  );
-}
-
-// How the page looks in Google's results, with a small preview like the customers' Google panel.
-function SeoFields({ value, onChange }: { value: { title: string; description: string }; onChange: (v: { title: string; description: string }) => void }) {
-  return (
-    <Group title="Google" hint="Sådan kan siden se ud i Googles søgeresultater.">
-      <div className="rounded-xl border border-border bg-card p-3">
-        <div className="truncate text-[16px] text-[#1a0dab]">{value.title || "Titel mangler"}</div>
-        <div className="line-clamp-2 text-[13px] text-muted-foreground">{value.description || "Beskrivelse mangler."}</div>
-      </div>
-      <Field label="Titel"><Input value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} /><CharCount n={value.title.length} max={60} /></Field>
-      <Field label="Beskrivelse"><Textarea rows={3} value={value.description} onChange={(e) => onChange({ ...value, description: e.target.value })} /><CharCount n={value.description.length} max={155} /></Field>
-    </Group>
   );
 }
 

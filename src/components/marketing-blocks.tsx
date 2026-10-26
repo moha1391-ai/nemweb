@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useImageAlt } from "@/components/marketing-shell";
 import { ArrowRight, ImageIcon, Sparkles } from "lucide-react";
 import { E, ICONS } from "@/components/marketing-edit";
 import type { FACT_ICONS } from "@/lib/home-content";
@@ -12,6 +13,7 @@ import type { FACT_ICONS } from "@/lib/home-content";
 type ServiceItem = { icon: (typeof FACT_ICONS)[number]; title: string; text: string; image: string; link: string };
 
 export function ServiceCards({ items, base, editing }: { items: ServiceItem[]; base: string; editing: boolean }) {
+  const alt = useImageAlt();
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((it, j) => {
@@ -22,7 +24,7 @@ export function ServiceCards({ items, base, editing }: { items: ServiceItem[]; b
         const body = (
           <>
             {it.image ? (
-              <img src={it.image} alt="" loading="lazy" className="aspect-[16/10] w-full rounded-2xl object-cover" />
+              <img src={it.image} alt={alt(it.image)} loading="lazy" className="aspect-[16/10] w-full rounded-2xl object-cover" />
             ) : (
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-accent/35 text-primary"><Icon className="h-6 w-6" /></span>
             )}
@@ -44,6 +46,7 @@ export function ServiceCards({ items, base, editing }: { items: ServiceItem[]; b
 }
 
 export function GalleryGrid({ images, editing }: { images: string[]; editing: boolean }) {
+  const alt = useImageAlt();
   if (!images.length)
     return editing ? (
       <p className="flex items-center justify-center gap-2 rounded-[26px] border border-dashed border-border p-10 text-muted-foreground"><ImageIcon className="h-5 w-5" /> Tilføj billeder i panelet. Galleriet vises først, når der er mindst ét.</p>
@@ -51,7 +54,7 @@ export function GalleryGrid({ images, editing }: { images: string[]; editing: bo
   return (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
       {images.map((src, i) => (
-        <img key={`${src}-${i}`} src={src} alt="" loading="lazy" className={`w-full rounded-[22px] object-cover shadow-card ${i % 5 === 0 ? "aspect-[4/5] md:row-span-2 md:h-full" : "aspect-[4/3]"}`} />
+        <img key={`${src}-${i}`} src={src} alt={alt(src)} loading="lazy" className={`w-full rounded-[22px] object-cover shadow-card ${i % 5 === 0 ? "aspect-[4/5] md:row-span-2 md:h-full" : "aspect-[4/3]"}`} />
       ))}
     </div>
   );

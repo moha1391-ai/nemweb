@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { BrandLogo } from "@/components/brand-logo";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { MessageCircle, BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut } from "lucide-react";
+import { MessageCircle, BarChart3, Database, FileClock, Globe, House, LayoutTemplate, Mail, Menu, Moon, Package, Settings, Sun, UserCog, Users, X, LogOut, Search } from "lucide-react";
 import { adminLogout } from "@/functions/auth";
 import { adminSupportPresence } from "@/functions/support";
 
@@ -35,6 +35,7 @@ const NAV = [
   { to: "/admin/kunder", label: "Kunder", icon: Users },
   { to: "/admin/support", label: "Support", icon: MessageCircle },
   { to: "/admin/websites", label: "Websites", icon: Globe },
+  { to: "/admin/google", label: "Google og statistik", icon: Search },
   { to: "/admin/forside", label: "Forside", icon: House },
   { to: "/admin/skabeloner", label: "Skabeloner", icon: LayoutTemplate },
   { to: "/admin/tilkoeb", label: "Abonnementer & tilkøb", icon: Package },

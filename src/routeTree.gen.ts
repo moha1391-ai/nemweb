@@ -38,6 +38,7 @@ import { Route as AdminAppAuditRouteImport } from './routes/admin/_app/audit'
 import { Route as AdminAppDatabaseRouteImport } from './routes/admin/_app/database'
 import { Route as AdminAppEmailsRouteImport } from './routes/admin/_app/emails'
 import { Route as AdminAppForsideRouteImport } from './routes/admin/_app/forside'
+import { Route as AdminAppGoogleRouteImport } from './routes/admin/_app/google'
 import { Route as AdminAppIndstillingerRouteImport } from './routes/admin/_app/indstillinger'
 import { Route as AdminAppKontoRouteImport } from './routes/admin/_app/konto'
 import { Route as AdminAppSkabelonerRouteImport } from './routes/admin/_app/skabeloner'
@@ -207,6 +208,11 @@ const AdminAppForsideRoute = AdminAppForsideRouteImport.update({
   path: '/forside',
   getParentRoute: () => AdminAppRouteRoute,
 } as any)
+const AdminAppGoogleRoute = AdminAppGoogleRouteImport.update({
+  id: '/google',
+  path: '/google',
+  getParentRoute: () => AdminAppRouteRoute,
+} as any)
 const AdminAppIndstillingerRoute = AdminAppIndstillingerRouteImport.update({
   id: '/indstillinger',
   path: '/indstillinger',
@@ -360,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/admin/database': typeof AdminAppDatabaseRoute
   '/admin/emails': typeof AdminAppEmailsRoute
   '/admin/forside': typeof AdminAppForsideRoute
+  '/admin/google': typeof AdminAppGoogleRoute
   '/admin/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/konto': typeof AdminAppKontoRoute
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
@@ -414,6 +421,7 @@ export interface FileRoutesByTo {
   '/admin/database': typeof AdminAppDatabaseRoute
   '/admin/emails': typeof AdminAppEmailsRoute
   '/admin/forside': typeof AdminAppForsideRoute
+  '/admin/google': typeof AdminAppGoogleRoute
   '/admin/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/konto': typeof AdminAppKontoRoute
   '/admin/skabeloner': typeof AdminAppSkabelonerRoute
@@ -469,6 +477,7 @@ export interface FileRoutesById {
   '/admin/_app/database': typeof AdminAppDatabaseRoute
   '/admin/_app/emails': typeof AdminAppEmailsRoute
   '/admin/_app/forside': typeof AdminAppForsideRoute
+  '/admin/_app/google': typeof AdminAppGoogleRoute
   '/admin/_app/indstillinger': typeof AdminAppIndstillingerRoute
   '/admin/_app/konto': typeof AdminAppKontoRoute
   '/admin/_app/skabeloner': typeof AdminAppSkabelonerRoute
@@ -525,6 +534,7 @@ export interface FileRouteTypes {
     | '/admin/database'
     | '/admin/emails'
     | '/admin/forside'
+    | '/admin/google'
     | '/admin/indstillinger'
     | '/admin/konto'
     | '/admin/skabeloner'
@@ -579,6 +589,7 @@ export interface FileRouteTypes {
     | '/admin/database'
     | '/admin/emails'
     | '/admin/forside'
+    | '/admin/google'
     | '/admin/indstillinger'
     | '/admin/konto'
     | '/admin/skabeloner'
@@ -633,6 +644,7 @@ export interface FileRouteTypes {
     | '/admin/_app/database'
     | '/admin/_app/emails'
     | '/admin/_app/forside'
+    | '/admin/_app/google'
     | '/admin/_app/indstillinger'
     | '/admin/_app/konto'
     | '/admin/_app/skabeloner'
@@ -885,6 +897,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppForsideRouteImport
       parentRoute: typeof AdminAppRouteRoute
     }
+    '/admin/_app/google': {
+      id: '/admin/_app/google'
+      path: '/google'
+      fullPath: '/admin/google'
+      preLoaderRoute: typeof AdminAppGoogleRouteImport
+      parentRoute: typeof AdminAppRouteRoute
+    }
     '/admin/_app/indstillinger': {
       id: '/admin/_app/indstillinger'
       path: '/indstillinger'
@@ -1068,6 +1087,7 @@ interface AdminAppRouteRouteChildren {
   AdminAppDatabaseRoute: typeof AdminAppDatabaseRoute
   AdminAppEmailsRoute: typeof AdminAppEmailsRoute
   AdminAppForsideRoute: typeof AdminAppForsideRoute
+  AdminAppGoogleRoute: typeof AdminAppGoogleRoute
   AdminAppIndstillingerRoute: typeof AdminAppIndstillingerRoute
   AdminAppKontoRoute: typeof AdminAppKontoRoute
   AdminAppSkabelonerRoute: typeof AdminAppSkabelonerRoute
@@ -1084,6 +1104,7 @@ const AdminAppRouteRouteChildren: AdminAppRouteRouteChildren = {
   AdminAppDatabaseRoute: AdminAppDatabaseRoute,
   AdminAppEmailsRoute: AdminAppEmailsRoute,
   AdminAppForsideRoute: AdminAppForsideRoute,
+  AdminAppGoogleRoute: AdminAppGoogleRoute,
   AdminAppIndstillingerRoute: AdminAppIndstillingerRoute,
   AdminAppKontoRoute: AdminAppKontoRoute,
   AdminAppSkabelonerRoute: AdminAppSkabelonerRoute,

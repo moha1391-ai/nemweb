@@ -16,6 +16,11 @@ import { warmCardPhotos } from "@/server/card-photos";
 import { saveImage } from "@/server/media";
 import { diagnoseAi } from "@/server/ai";
 import { deleteTestData } from "@/server/booking";
+import { keepScan, siteStats, visitorsPerSite } from "@/server/analytics";
+import { rowToSite } from "@/server/sites";
+import { seoReport } from "@/lib/seo";
+import { homeSeo, pageSeo } from "@/lib/seo-nemweb";
+import { withHomeDefaults } from "@/lib/home-content";
 
 const PAGE_SIZE = 25;
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -499,4 +504,42 @@ export const adminDbQuery = createServerFn({ method: "GET" })
     const result = await queryTable(data);
     await audit({ actorId: admin.id, actorRole: "superadmin", action: "database.viewed", targetType: "table", targetId: data.table, ip: requestInfo().ip });
     return result;
+  });
+
+/* ---------- Google module for NemWeb's own pages ---------- */
+
+// NemWeb's own SEO check (front page with history, and each extra page), the visitors on
+// nemweb.dk, and every real customer site's SEO score and visitors, so admin can help.
+export const adminGoogle = createServerFn({ method: "GET" })
+  .validator(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await getDb();
+    const settings = await getAllSettings();
+    const home = withHomeDefaults(settings["content.home"]);
+    const report = homeSeo(home);
+    const [history, stats, visits, siteRows, reviewRows] = await Promise.all([
+      keepScan(null, report),
+      siteStats(null, data.days),
+      visitorsPerSite(),
+      db
+        .select({ s: schema.sites, email: schema.users.email })
+        .from(schema.sites)
+        .leftJoin(schema.users, eq(schema.users.id, schema.sites.userId))
+        .where(and(ne(schema.sites.status, "draft"), realSite)),
+      db.select({ siteId: schema.reviews.siteId, n: count() }).from(schema.reviews).where(eq(schema.reviews.hidden, false)).groupBy(schema.reviews.siteId),
+    ]);
+    const customers = siteRows
+      .map(({ s, email }) => {
+        const site = rowToSite(s);
+        const r = seoReport(site, { reviews: reviewRows.find((x) => x.siteId === s.id)?.n ?? 0, published: s.status === "published" });
+        return { id: s.id, name: site.business.name, slug: s.slug, status: s.status, ownerId: s.userId, ownerEmail: email, score: r.score, todo: r.checks.filter((c) => c.status === "bad").length, visitors: visits.get(s.id) ?? 0 };
+      })
+      .sort((a, b) => a.score - b.score);
+    return {
+      home: { report, history },
+      pages: settings["content.pages"].map((p) => ({ id: p.id, title: p.title, slug: p.slug, score: pageSeo(p, home).score })),
+      stats,
+      customers,
+    };
   });
