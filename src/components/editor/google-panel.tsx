@@ -14,10 +14,10 @@ import { SlugStatus, type CheckSlug } from "./settings-panel";
 type Update = (fn: (s: Site) => Site) => void;
 type Tab = "analyse" | "soegeord" | "billeder";
 // "Skriv det for mig": the AI writes the fix on the server (src/functions/portal.ts, portalSeoAi).
-export type SeoAi = (kind: SeoJob["kind"]) => Promise<{ ok: true; result: SeoAiResult; left: number } | { ok: false; error: string }>;
+export type SeoAi = (kind: SeoJob["kind"]) => Promise<{ ok: true; result: SeoAiResult; left?: number | undefined } | { ok: false; error: string }>;
 
-// Runs one AI job and puts the answer into the site; the editor's Fortryd takes it back.
-function useSeoAi(ai: SeoAi | undefined, update: Update) {
+// Runs one AI job and hands the answer to `apply` (into the site); the editor's Fortryd takes it back.
+export function useSeoAi(ai: SeoAi | undefined, apply: (r: SeoAiResult) => void) {
   const [busy, setBusy] = useState<SeoJob["kind"] | null>(null);
   const run = async (kind: SeoJob["kind"]) => {
     if (!ai || busy) return;
@@ -25,13 +25,13 @@ function useSeoAi(ai: SeoAi | undefined, update: Update) {
     const res = await ai(kind).catch(() => ({ ok: false as const, error: "Teksten kunne ikke skrives lige nu. Prøv igen om lidt." }));
     setBusy(null);
     if (!res.ok) return void toast.error(res.error);
-    update((s) => applySeoAi(s, res.result));
-    toast.success("Skrevet. Læs det igennem, og ret det til. Fortryd tager det tilbage.", { description: `${res.left} AI-tekster tilbage de næste 30 dage.` });
+    apply(res.result);
+    toast.success("Skrevet. Læs det igennem, og ret det til. Fortryd tager det tilbage.", res.left === undefined ? undefined : { description: `${res.left} AI-tekster tilbage de næste 30 dage.` });
   };
   return { busy, run };
 }
 
-function AiButton({ kind, busy, onRun }: { kind: SeoJob["kind"]; busy: SeoJob["kind"] | null; onRun: (k: SeoJob["kind"]) => void }) {
+export function AiButton({ kind, busy, onRun }: { kind: SeoJob["kind"]; busy: SeoJob["kind"] | null; onRun: (k: SeoJob["kind"]) => void }) {
   return (
     <Button size="sm" onClick={() => onRun(kind)} disabled={!!busy}>
       {busy === kind ? <><Loader2 className="h-4 w-4 animate-spin" /> Skriver …</> : <><Sparkles className="h-4 w-4" /> {JOB_LABEL[kind]}</>}
@@ -58,7 +58,7 @@ export function GooglePanel({ site, update, checkSlug, reviews, published, locke
 }) {
   const [tab, setTab] = useState<Tab>("analyse");
   const report = useMemo(() => seoReport(site, { reviews, published }), [site, reviews, published]);
-  const { busy, run } = useSeoAi(ai, update);
+  const { busy, run } = useSeoAi(ai, (r) => update((s) => applySeoAi(s, r)));
   const fixButton = (c: SeoCheck): ReactNode => {
     const job = ai ? jobFor(c.id, c.status) : null;
     const manual = c.fix ? (

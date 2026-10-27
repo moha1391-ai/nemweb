@@ -11,11 +11,12 @@ import { BRAND_PRESETS, isHex } from "@/lib/brand";
 import { FONTS, googleFontsHref, type FontId } from "@/lib/design/fonts";
 import { Field, Group, IconBtn, IconPicker, ItemList, TwoLineField } from "@/components/editor/fields";
 import { NemwebGooglePanel } from "@/components/editor/nemweb-google-panel";
+import type { SeoAiResult } from "@/lib/seo-ai";
 import { homeImages, homeSeo, pageImages, pageSeo } from "@/lib/seo-nemweb";
 import { TaskBar, type Task } from "@/components/editor/task-bar";
 import { ICONS } from "@/components/marketing-edit";
 import { getAdminMe } from "@/functions/auth";
-import { adminGetSettings, adminPublishHome, adminUpdateSetting, adminUploadImage } from "@/functions/admin";
+import { adminGetSettings, adminPublishHome, adminSeoAi, adminUpdateSetting, adminUploadImage } from "@/functions/admin";
 import { blobToBase64, compressImage } from "@/lib/image";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BLOCK_INFO, BLOCK_TYPES, marketingMenu, newBlock, newPage, pagesSchema, RESERVED_SLUGS, setPageAtPath, type BlockType, type MarketingPage, type PageBlock } from "@/lib/marketing-pages";
@@ -274,6 +275,27 @@ function HomeEditor() {
     const Icon = ICONS[k];
     return <Icon className="h-5 w-5" />;
   };
+  // "Skriv det for mig": the AI's answer into the front page or the extra page (undoable).
+  const applyAi = (pid: string | null, r: SeoAiResult) => {
+    if (r.kind === "meta") {
+      if (pid) updatePage(pid, (x) => ({ ...x, seo: { ...x.seo, title: r.title, description: r.description } }));
+      else update((x) => ({ ...x, seo: { ...x.seo, title: r.title, description: r.description } }));
+    } else if (r.kind === "alts") {
+      update((x) => ({ ...x, imageAlts: { ...(x.imageAlts ?? {}), ...Object.fromEntries(r.alts.map((a) => [a.url, a.alt])) } }));
+    } else if (r.kind === "faq") {
+      if (!pid) return update((x) => ({ ...x, faq: { ...x.faq, items: [...x.faq.items.filter((i) => i.q.trim() && i.a.trim()), ...r.items].slice(0, 12) } }));
+      updatePage(pid, (x) => {
+        const has = x.blocks.find((b) => b.type === "faq");
+        if (has) return { ...x, blocks: x.blocks.map((b) => (b.id === has.id && b.type === "faq" ? { ...b, items: [...b.items.filter((i) => i.q.trim() && i.a.trim()), ...r.items].slice(0, 12) } : b)) };
+        // No questions on the page yet: a block before the closing call to action.
+        const block = { ...newBlock("faq"), items: r.items } as PageBlock;
+        const at = x.blocks.at(-1)?.type === "cta" ? x.blocks.length - 1 : x.blocks.length;
+        const list = [...x.blocks];
+        list.splice(at, 0, block);
+        return { ...x, blocks: list };
+      });
+    }
+  };
   // The Google module for the front page or the extra page being edited (as in the customers' editor).
   const googlePanel = (pg: MarketingPage | null) => {
     const hero = pg?.blocks.find((b) => b.type === "hero");
@@ -288,6 +310,8 @@ function HomeEditor() {
         alts={c.imageAlts ?? {}}
         onAlt={(u, text) => update((x) => ({ ...x, imageAlts: { ...(x.imageAlts ?? {}), [u]: text } }))}
         onFix={(k) => open(k)}
+        ai={(kind) => adminSeoAi({ data: { kind: kind as "meta" | "faq" | "alts", home: latest.current.home, page: pg ? latest.current.pages.find((x) => x.id === pg.id) ?? null : null } })}
+        onAi={(r) => applyAi(pg?.id ?? null, r)}
       />
     );
   };

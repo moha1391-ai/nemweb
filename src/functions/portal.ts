@@ -9,7 +9,7 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { customerUnread } from "@/server/support";
-import { deleteUnusedImage, listImages, loadImage, saveImage } from "@/server/media";
+import { deleteUnusedImage, imagesForAi, listImages, saveImage } from "@/server/media";
 import { withLock } from "@/server/lock";
 import { aiEnabled, rewriteSection, writeSeoFix, writeSiteTexts, type CopyBrief, type SeoBrief } from "@/server/ai";
 import { headingSections, thinServices, undescribedImages, type SeoAiResult } from "@/lib/seo-ai";
@@ -479,7 +479,6 @@ export const AI_SEO_PER_HOUR = 30;
 // At most this many "Skriv det for mig" per customer in 30 days, so the cost per customer has a ceiling.
 export const AI_SEO_PER_MONTH = 20;
 const MAX_ALT_IMAGES = 10;
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 
 // "Skriv det for mig" in the Google module: the AI fixes one SEO check. It reads the site as it
 // is in the editor (unsaved changes too), and the answer is put in by the editor, where it can be
@@ -503,19 +502,7 @@ export const portalSeoAi = createServerFn({ method: "POST" })
     const about = site.sections.find((x) => x.type === "about");
     const services = site.sections.find((x) => x.type === "services")?.items ?? [];
     const toDescribe = data.kind === "alts" ? undescribedImages(site).slice(0, MAX_ALT_IMAGES) : [];
-    const images = (
-      await Promise.all(
-        toDescribe.map(async (url) => {
-          const own = /^\/media\/([0-9a-f-]{36})$/.exec(url);
-          if (own) {
-            const img = await loadImage(own[1]!);
-            const mime = IMAGE_TYPES.find((t) => t === img?.mime);
-            return img && mime ? { url, source: { type: "base64" as const, media_type: mime, data: img.body.toString("base64") } } : null;
-          }
-          return /^https:\/\//.test(url) ? { url, source: { type: "url" as const, url } } : null;
-        }),
-      )
-    ).filter((x) => !!x);
+    const images = await imagesForAi(toDescribe);
     if (data.kind === "alts" && !images.length) return { ok: false, error: "Der er ingen billeder uden beskrivelse." };
     const brief: SeoBrief = {
       brief: {

@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { CheckList, LengthBar, ScoreSummary, SearchPreview } from "@/components/seo-ui";
 import { NEMWEB_KEYWORDS, suggestNemwebMeta } from "@/lib/seo-nemweb";
 import type { SeoCheck, SeoReport } from "@/lib/seo";
+import { jobFor, type SeoAiResult } from "@/lib/seo-ai";
+import { AiButton, useSeoAi, type SeoAi } from "./google-panel";
 import { Field, Group } from "./fields";
 
 type Seo = { title: string; description: string; keyword?: string | undefined };
@@ -16,7 +18,10 @@ type Tab = "analyse" | "soegeord" | "billeder";
  * Google preview and picture descriptions as in the customers' editor (src/components/editor/
  * google-panel.tsx), for the front page or the extra page being edited.
  */
-export function NemwebGooglePanel({ report, seo, onSeo, url, lead, images, alts, onAlt, onFix }: {
+// The AI jobs that fit NemWeb's own pages (the front page's two-line heading is written by hand).
+const ADMIN_JOBS = new Set(["meta", "faq", "alts"]);
+
+export function NemwebGooglePanel({ report, seo, onSeo, url, lead, images, alts, onAlt, onFix, ai, onAi }: {
   report: SeoReport;
   seo: Seo;
   onSeo: (v: Seo) => void;
@@ -26,15 +31,28 @@ export function NemwebGooglePanel({ report, seo, onSeo, url, lead, images, alts,
   alts: Record<string, string>;
   onAlt: (url: string, text: string) => void;
   onFix: (panel: string) => void;
+  // "Skriv det for mig": the AI writes, onAi puts it into the page.
+  ai?: SeoAi | undefined;
+  onAi: (r: SeoAiResult) => void;
 }) {
   const [tab, setTab] = useState<Tab>("analyse");
   const keyword = seo.keyword ?? "";
-  const fixButton = (c: SeoCheck): ReactNode =>
-    c.fix && (c.fix.kind === "google" || c.fix.kind === "admin") ? (
+  const { busy, run } = useSeoAi(ai, onAi);
+  const fixButton = (c: SeoCheck): ReactNode => {
+    const found = ai ? jobFor(c.id, c.status) : null;
+    const job = found && ADMIN_JOBS.has(found.kind) ? found : null;
+    const manual = c.fix && (c.fix.kind === "google" || c.fix.kind === "admin") ? (
       <Button size="sm" variant="outline" onClick={() => (c.fix!.kind === "google" ? setTab(c.fix!.tab) : c.fix!.kind === "admin" && onFix(c.fix!.panel))}>
-        Ret det nu <ArrowRight className="h-4 w-4" />
+        {job ? "Ret selv" : "Ret det nu"} <ArrowRight className="h-4 w-4" />
       </Button>
     ) : null;
+    return job || manual ? (
+      <div className="flex flex-wrap gap-2">
+        {job && <AiButton kind={job.kind} busy={busy} onRun={run} />}
+        {manual}
+      </div>
+    ) : null;
+  };
   return (
     <div className="space-y-6">
       <div className="flex rounded-xl bg-secondary p-1" role="tablist" aria-label="Google">
@@ -79,9 +97,12 @@ export function NemwebGooglePanel({ report, seo, onSeo, url, lead, images, alts,
               <Textarea rows={3} value={seo.description} onChange={(e) => onSeo({ ...seo, description: e.target.value })} />
               <LengthBar n={seo.description.length} min={120} max={155} />
             </Field>
-            <Button size="sm" variant="outline" onClick={() => onSeo({ ...seo, ...suggestNemwebMeta(keyword, lead) })}>
-              <Wand2 className="h-4 w-4" /> {keyword ? "Skriv forslag med søgeordet" : "Skriv et forslag"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {ai && <AiButton kind="meta" busy={busy} onRun={run} />}
+              <Button size="sm" variant="outline" onClick={() => onSeo({ ...seo, ...suggestNemwebMeta(keyword, lead) })}>
+                <Wand2 className="h-4 w-4" /> {ai ? "Hurtigt forslag" : keyword ? "Skriv forslag med søgeordet" : "Skriv et forslag"}
+              </Button>
+            </div>
           </Group>
         </div>
       )}
@@ -89,6 +110,7 @@ export function NemwebGooglePanel({ report, seo, onSeo, url, lead, images, alts,
         images.length ? (
           <div className="space-y-3">
             <p className="text-[14px] text-muted-foreground">Google kan ikke se billeder. Skriv kort, hvad hvert billede viser. Beskrivelsen følger billedet på alle NemWebs sider.</p>
+            {ai && images.some((u) => !alts[u]?.trim()) && <AiButton kind="alts" busy={busy} onRun={run} />}
             <ul className="space-y-3">
               {images.map((u) => (
                 <li key={u} className="flex gap-3 rounded-2xl border border-border p-2.5">

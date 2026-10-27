@@ -98,3 +98,23 @@ export async function serveMedia(request: Request): Promise<Response | null> {
     },
   });
 }
+
+const AI_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+type AiImageSource = { type: "url"; url: string } | { type: "base64"; media_type: (typeof AI_IMAGE_TYPES)[number]; data: string };
+
+// Pictures for the AI to look at (descriptions for Google): uploaded ones by their bytes, public
+// https ones by their URL. Others (and unsupported formats) are left out.
+export async function imagesForAi(urls: string[]): Promise<{ url: string; source: AiImageSource }[]> {
+  const out = await Promise.all(
+    urls.map(async (url) => {
+      const own = /^\/media\/([0-9a-f-]{36})$/.exec(url);
+      if (own) {
+        const img = await loadImage(own[1]!);
+        const mime = AI_IMAGE_TYPES.find((t) => t === img?.mime);
+        return img && mime ? { url, source: { type: "base64" as const, media_type: mime, data: img.body.toString("base64") } } : null;
+      }
+      return /^https:\/\//.test(url) ? { url, source: { type: "url" as const, url } } : null;
+    }),
+  );
+  return out.filter((x) => !!x);
+}

@@ -13,14 +13,16 @@ import { SETTING_KEYS, TABLE_NAMES } from "@/lib/admin-shared";
 import { portalUrl } from "@/server/email";
 import { diagnoseStock } from "@/server/stock";
 import { warmCardPhotos } from "@/server/card-photos";
-import { saveImage } from "@/server/media";
-import { diagnoseAi } from "@/server/ai";
 import { deleteTestData } from "@/server/booking";
 import { keepScan, siteStats, visitorsPerSite } from "@/server/analytics";
 import { rowToSite } from "@/server/sites";
 import { seoReport } from "@/lib/seo";
-import { homeSeo, pageSeo } from "@/lib/seo-nemweb";
-import { withHomeDefaults } from "@/lib/home-content";
+import { homeImages, homeSeo, pageImages, pageSeo } from "@/lib/seo-nemweb";
+import type { SeoAiResult } from "@/lib/seo-ai";
+import { aiEnabled, diagnoseAi, writeSeoFix, type SeoBrief } from "@/server/ai";
+import { imagesForAi, saveImage } from "@/server/media";
+import { pageSchema } from "@/lib/marketing-pages";
+import { homeContentSchema, withHomeDefaults } from "@/lib/home-content";
 
 const PAGE_SIZE = 25;
 const page = z.number().int().min(1).max(10_000).default(1);
@@ -542,4 +544,62 @@ export const adminGoogle = createServerFn({ method: "GET" })
       stats,
       customers,
     };
+  });
+
+// "Skriv det for mig" for NemWeb's own pages (Admin → Forside → Google): title and description,
+// questions and answers, and descriptions of the pictures. Reads the page as it is in the
+// editor (the draft); the editor puts the answer in, where Fortryd takes it back.
+const ADMIN_AI_PER_HOUR = 30;
+export const adminSeoAi = createServerFn({ method: "POST" })
+  .validator(z.object({ kind: z.enum(["meta", "faq", "alts"]), home: homeContentSchema, page: pageSchema.nullable() }))
+  .handler(async ({ data }): Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }> => {
+    const { user } = await requireAdmin();
+    if (!aiEnabled()) return { ok: false, error: "AI er ikke slået til. Sæt ANTHROPIC_API_KEY på Render." };
+    const db = await getDb();
+    const [used] = await db.select({ n: count() }).from(schema.auditLog).where(and(eq(schema.auditLog.action, "ai.seo_admin"), gte(schema.auditLog.createdAt, new Date(Date.now() - 3600_000))));
+    if ((used?.n ?? 0) >= ADMIN_AI_PER_HOUR) return { ok: false, error: "Mange AI-tekster den seneste time. Prøv igen lidt senere." };
+    await audit({ actorId: user.id, actorRole: "superadmin", action: "ai.seo_admin", metadata: { kind: data.kind, page: data.page?.slug ?? "/" } });
+    const { home, page } = data;
+    const seo = page ? page.seo : home.seo;
+    const faqs = page ? page.blocks.flatMap((b) => (b.type === "faq" ? b.items : [])) : home.faq.items;
+    const undescribed = (page ? pageImages(page) : homeImages(home)).filter((u) => !home.imageAlts?.[u]?.trim()).slice(0, 10);
+    const images = data.kind === "alts" ? await imagesForAi(undescribed) : [];
+    if (data.kind === "alts" && !images.length) return { ok: false, error: "Der er ingen billeder uden beskrivelse." };
+    const brief: SeoBrief = {
+      brief: {
+        name: "NemWeb",
+        trade: "hjemmesider til små virksomheder",
+        location: "Danmark",
+        description: home.shell.about,
+        difference: home.hero.bullets.join(". "),
+        audience: "små danske virksomheder og selvstændige",
+        services: home.steps.items.map((i) => ({ title: i.title, text: i.text })),
+        visit: "comes-out", address: "", hours: "", cta: "contact", ownerFirstName: "",
+      },
+      keyword: seo.keyword ?? "",
+      title: seo.title,
+      description: seo.description,
+      hero: { heading: page ? page.title : `${home.hero.title} ${home.hero.highlight}`, body: "" },
+      sections: [],
+      about: null,
+      faq: faqs.map((i) => ({ q: i.q, a: i.a })),
+      services: [],
+      images,
+    };
+    const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s.trim());
+    try {
+      if (data.kind === "meta") {
+        const r = await writeSeoFix("meta", brief);
+        return { ok: true, result: { kind: "meta", title: clip(r.title, 60), description: clip(r.description, 155) } };
+      }
+      if (data.kind === "faq") {
+        const r = await writeSeoFix("faq", brief);
+        return { ok: true, result: { kind: "faq", items: r.items.filter((i) => i.q.trim() && i.a.trim()).slice(0, 5).map((i) => ({ q: clip(i.q, 150), a: clip(i.a, 800) })) } };
+      }
+      const r = await writeSeoFix("alts", brief);
+      return { ok: true, result: { kind: "alts", alts: r.alts.flatMap((a) => { const img = images[a.index]; return img && a.alt.trim() ? [{ url: img.url, alt: clip(a.alt, 125) }] : []; }) } };
+    } catch (e) {
+      console.error("[ai] SEO-tekst (admin) kunne ikke skrives:", e instanceof Error ? e.message : e);
+      return { ok: false, error: "Teksten kunne ikke skrives lige nu. Prøv igen om lidt." };
+    }
   });
