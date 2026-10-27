@@ -486,13 +486,16 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as co
 // undone. Only the owner, with the module in their plan, within the hourly limit.
 export const portalSeoAi = createServerFn({ method: "POST" })
   .validator(z.object({ site: siteDocSchema, kind: z.enum(["meta", "top", "headings", "about", "faq", "services", "alts"]) }))
-  .handler(async ({ data }): Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }> => {
+  .handler(async ({ data }): Promise<{ ok: true; result: SeoAiResult; left: number } | { ok: false; error: string }> => {
     const session = await requireCustomer();
     if (!aiEnabled()) return { ok: false, error: "AI er ikke slået til." };
     const site = data.site as unknown as Site;
     if (!(await getOwnedSite(session.user.id, site.id))) throw new HttpError(404, "Hjemmesiden findes ikke.");
     if (!(await customerModules(session.user.id)).includes("google")) return { ok: false, error: "Google-modulet er ikke med i din plan." };
-    if ((await countAudit("ai.seo", 30 * 24 * 3600_000, session.user.id)) >= AI_SEO_PER_MONTH) return { ok: false, error: `Du har brugt dine ${AI_SEO_PER_MONTH} AI-tekster for denne måned. Du kan stadig rette alt selv.` };
+    const used = await countAudit("ai.seo", 30 * 24 * 3600_000, session.user.id);
+    // Left after this one, shown to the customer.
+    const left = Math.max(0, AI_SEO_PER_MONTH - used - 1);
+    if (used >= AI_SEO_PER_MONTH) return { ok: false, error: `Du har brugt dine ${AI_SEO_PER_MONTH} AI-tekster for denne måned. Du kan stadig rette alt selv.` };
     const allowed = await reserveAiCall(session.user.id, "ai.seo", AI_SEO_PER_HOUR);
     if (!allowed.ok) return allowed;
     const b = site.business;
@@ -535,24 +538,24 @@ export const portalSeoAi = createServerFn({ method: "POST" })
       switch (data.kind) {
         case "meta": {
           const r = await writeSeoFix("meta", brief);
-          return { ok: true, result: { kind: "meta", title: clip(r.title, 60), description: clip(r.description, 155) } };
+          return { ok: true, left, result: { kind: "meta", title: clip(r.title, 60), description: clip(r.description, 155) } };
         }
         case "top": {
           const r = await writeSeoFix("top", brief);
-          return { ok: true, result: { kind: "top", heading: clip(r.heading, 120), body: clip(r.body, 400) } };
+          return { ok: true, left, result: { kind: "top", heading: clip(r.heading, 120), body: clip(r.body, 400) } };
         }
         case "headings": {
           const r = await writeSeoFix("headings", brief);
           const ids = new Set(brief.sections.map((x) => x.id));
-          return { ok: true, result: { kind: "headings", headings: r.headings.filter((h) => ids.has(h.id) && h.heading.trim()).map((h) => ({ id: h.id, heading: clip(h.heading, 120) })) } };
+          return { ok: true, left, result: { kind: "headings", headings: r.headings.filter((h) => ids.has(h.id) && h.heading.trim()).map((h) => ({ id: h.id, heading: clip(h.heading, 120) })) } };
         }
         case "about": {
           const r = await writeSeoFix("about", brief);
-          return { ok: true, result: { kind: "about", heading: clip(r.heading, 120), body: clip(r.body, 2000) } };
+          return { ok: true, left, result: { kind: "about", heading: clip(r.heading, 120), body: clip(r.body, 2000) } };
         }
         case "faq": {
           const r = await writeSeoFix("faq", brief);
-          return { ok: true, result: { kind: "faq", items: r.items.filter((i) => i.q.trim() && i.a.trim()).slice(0, 5).map((i) => ({ q: clip(i.q, 200), a: clip(i.a, 800) })) } };
+          return { ok: true, left, result: { kind: "faq", items: r.items.filter((i) => i.q.trim() && i.a.trim()).slice(0, 5).map((i) => ({ q: clip(i.q, 200), a: clip(i.a, 800) })) } };
         }
         case "services": {
           if (!brief.services.length) return { ok: false, error: "Alle ydelser har allerede tekst nok." };
@@ -560,6 +563,7 @@ export const portalSeoAi = createServerFn({ method: "POST" })
           const titles = new Set(brief.services.map((x) => x.title));
           return {
             ok: true,
+            left,
             result: {
               kind: "services",
               services: r.services.filter((x) => titles.has(x.title)).map((x) => ({ title: x.title, intro: clip(x.intro, 400), points: x.points.slice(0, 4).map((p) => clip(p, 80)), details: clip(x.details, 2000), faq: x.faq.slice(0, 3).map((q) => ({ q: clip(q.q, 200), a: clip(q.a, 800) })) })),
@@ -568,7 +572,7 @@ export const portalSeoAi = createServerFn({ method: "POST" })
         }
         case "alts": {
           const r = await writeSeoFix("alts", brief);
-          return { ok: true, result: { kind: "alts", alts: r.alts.flatMap((a) => { const img = images[a.index]; return img && a.alt.trim() ? [{ url: img.url, alt: clip(a.alt, 125) }] : []; }) } };
+          return { ok: true, left, result: { kind: "alts", alts: r.alts.flatMap((a) => { const img = images[a.index]; return img && a.alt.trim() ? [{ url: img.url, alt: clip(a.alt, 125) }] : []; }) } };
         }
       }
     } catch (e) {

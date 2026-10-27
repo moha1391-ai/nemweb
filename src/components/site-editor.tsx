@@ -83,7 +83,7 @@ export interface SiteEditorProps {
   // Portal: the modules the customer's plan includes, and unread messages.
   modules?: ModuleId[] | undefined;
   // Google module: the AI writes a fix for an SEO check from the site as it is in the editor.
-  seoAi?: ((kind: SeoJob["kind"], site: Site) => Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }>) | undefined;
+  seoAi?: ((kind: SeoJob["kind"], site: Site) => Promise<{ ok: true; result: SeoAiResult; left: number } | { ok: false; error: string }>) | undefined;
   unread?: number | undefined;
   // Portal: the booking set-up (it talks to the server itself). `onEnabled` runs when booking is switched on.
   bookingSetup?: ((site: Site, onEnabled: () => void) => ReactNode) | undefined;

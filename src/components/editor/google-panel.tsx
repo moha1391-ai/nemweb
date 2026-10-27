@@ -14,7 +14,7 @@ import { SlugStatus, type CheckSlug } from "./settings-panel";
 type Update = (fn: (s: Site) => Site) => void;
 type Tab = "analyse" | "soegeord" | "billeder";
 // "Skriv det for mig": the AI writes the fix on the server (src/functions/portal.ts, portalSeoAi).
-export type SeoAi = (kind: SeoJob["kind"]) => Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }>;
+export type SeoAi = (kind: SeoJob["kind"]) => Promise<{ ok: true; result: SeoAiResult; left: number } | { ok: false; error: string }>;
 
 // Runs one AI job and puts the answer into the site; the editor's Fortryd takes it back.
 function useSeoAi(ai: SeoAi | undefined, update: Update) {
@@ -26,7 +26,7 @@ function useSeoAi(ai: SeoAi | undefined, update: Update) {
     setBusy(null);
     if (!res.ok) return void toast.error(res.error);
     update((s) => applySeoAi(s, res.result));
-    toast.success("Skrevet. Læs det igennem, og ret det til. Fortryd tager det tilbage.");
+    toast.success("Skrevet. Læs det igennem, og ret det til. Fortryd tager det tilbage.", { description: `${res.left} AI-tekster tilbage de næste 30 dage.` });
   };
   return { busy, run };
 }
