@@ -15,6 +15,7 @@ import { TEMPLATES, type TemplateOverrides } from "@/lib/site";
 import { GENES, HERO_LABELS, SERVICES_LABELS } from "@/lib/design/dna";
 
 export const Route = createFileRoute("/admin/_app/skabeloner")({
+  head: () => ({ meta: [{ title: "Skabeloner – NemWeb admin" }] }),
   loader: async () => {
     const [settings, config] = await Promise.all([adminGetSettings(), getPublicConfig()]);
     return { overrides: settings.values["templates.overrides"], stock: config.stockPhotos };
@@ -80,7 +81,7 @@ function TemplatesAdmin() {
           return (
             <Panel key={t.id} title={`${t.name} · ${t.industry}`} actions={enabled ? <Badge tone="good">Synlig</Badge> : <Badge>Skjult</Badge>}>
               <div className="space-y-3 p-4">
-                <label className="flex items-center justify-between gap-3 text-[14px]">Vis på skabelonsiden <Switch checked={enabled} onCheckedChange={(v) => edit(t.id, { enabled: v })} /></label>
+                <label className="flex items-center justify-between gap-3 text-[14px]">Vis på skabelonsiden <Switch aria-label={`Vis ${t.name} på skabelonsiden`} checked={enabled} onCheckedChange={(v) => edit(t.id, { enabled: v })} /></label>
                 <div className="space-y-1">
                   <Label htmlFor={`tl-${t.id}`}>Overskrifter til topsektionen (én pr. linje)</Label>
                   <Textarea id={`tl-${t.id}`} rows={3} value={(o?.taglines ?? t.taglines).join("\n")} onChange={(e) => edit(t.id, { taglines: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />

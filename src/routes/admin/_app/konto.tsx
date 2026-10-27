@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { adminConfirmTotp, adminDisableTotp, adminStartTotp } from "@/functions/auth";
 
 export const Route = createFileRoute("/admin/_app/konto")({
+  head: () => ({ meta: [{ title: "Superadmin – NemWeb admin" }] }),
   component: Account,
 });
 

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { adminListAddons, adminSetCustomerAddon, adminUpdateAddon } from "@/functions/admin";
 
 export const Route = createFileRoute("/admin/_app/tilkoeb")({
+  head: () => ({ meta: [{ title: "Abonnementer og tilkøb – NemWeb admin" }] }),
   loader: () => adminListAddons(),
   component: Addons,
 });
@@ -40,7 +41,7 @@ function AddonForm({ addon }: { addon: Addon }) {
       <div className="space-y-1.5"><Label htmlFor={`p-${a.id}`}>Pris pr. måned (kr. ekskl. moms)</Label><Input id={`p-${a.id}`} inputMode="decimal" value={a.price} onChange={(e) => setA({ ...a, price: e.target.value })} /></div>
       <div className="space-y-1.5 md:col-span-2"><Label htmlFor={`d-${a.id}`}>Beskrivelse</Label><Textarea id={`d-${a.id}`} rows={2} value={a.description} onChange={(e) => setA({ ...a, description: e.target.value })} /></div>
       <div className="space-y-1.5"><Label htmlFor={`s-${a.id}`}>Stripe price-id (valgfri)</Label><Input id={`s-${a.id}`} placeholder="price_…" value={a.stripePriceId ?? ""} onChange={(e) => setA({ ...a, stripePriceId: e.target.value })} /></div>
-      <label className="flex items-center gap-2 self-end text-[14px]"><Switch checked={a.active} onCheckedChange={(v) => setA({ ...a, active: v })} /> Kan købes af kunder</label>
+      <label className="flex items-center gap-2 self-end text-[14px]"><Switch aria-label="Kan købes af kunder" checked={a.active} onCheckedChange={(v) => setA({ ...a, active: v })} /> Kan købes af kunder</label>
       {error && <div className="md:col-span-2"><FormError>{error}</FormError></div>}
       <div className="md:col-span-2"><Button type="submit" size="sm">Gem</Button></div>
     </form>

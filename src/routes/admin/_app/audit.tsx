@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { adminListAudit } from "@/functions/admin";
 
 export const Route = createFileRoute("/admin/_app/audit")({
+  head: () => ({ meta: [{ title: "Audit log – NemWeb admin" }] }),
   validateSearch: z.object({ q: z.string().catch(""), page: z.number().int().min(1).catch(1) }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => adminListAudit({ data: deps }),

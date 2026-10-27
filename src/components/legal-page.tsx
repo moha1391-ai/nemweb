@@ -4,7 +4,7 @@ export function LegalPage({ title, sections }: { title: string; sections: [strin
   return (
     <MarketingShell>
       <article className="container-page max-w-3xl py-20">
-        <h1 className="text-5xl font-bold">{title}</h1>
+        <h1 className="break-words text-[2rem] font-bold leading-tight sm:text-5xl">{title}</h1>
         <p className="mt-3 text-sm text-muted-foreground">Udkast – skal gennemgås juridisk før lancering.</p>
         {sections.map(([h, b]) => (
           <section key={h} className="mt-10">

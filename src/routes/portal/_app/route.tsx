@@ -105,7 +105,10 @@ function PortalLayout() {
                 {menu}
               </SheetContent>
             </Sheet>
-            <Outlet />
+            {/* Room at the bottom, so the support button never covers the last of the page. */}
+            <div className="pb-24">
+              <Outlet />
+            </div>
           </div>
         </div>
       )}

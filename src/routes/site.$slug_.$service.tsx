@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CookieConsent } from "@/components/cookie-consent";
 import { SiteRenderer } from "@/components/site-renderer";
 import { getPublicSite, sendContactMessage } from "@/functions/public";
-import { openCookieSettings } from "@/lib/consent";
+import { OPTIONAL_COOKIES, openCookieSettings } from "@/lib/consent";
 import { track, useSiteTracking } from "@/lib/track";
 import { findCustomPage, findService } from "@/lib/site";
 import { serviceJsonLd, shareMeta } from "@/lib/structured-data";
@@ -60,7 +60,7 @@ function ServicePage() {
           if (res.ok) track(site.seo.slug, "form");
           return res;
         }}
-        footerExtra={<button type="button" className="opacity-60 underline hover:opacity-100" onClick={openCookieSettings}>Cookieindstillinger</button>}
+        footerExtra={OPTIONAL_COOKIES ? <button type="button" className="opacity-60 underline hover:opacity-100" onClick={openCookieSettings}>Cookieindstillinger</button> : undefined}
       />
       <CookieConsent scope={site.id} siteId={site.id} version={cookiePolicyVersion} accent={site.theme.primary} />
     </>

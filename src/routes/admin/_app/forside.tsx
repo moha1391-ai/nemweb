@@ -6,6 +6,7 @@ import { adminGetSettings } from "@/functions/admin";
 
 // The way into the front page editor, which has its own full-screen page.
 export const Route = createFileRoute("/admin/_app/forside")({
+  head: () => ({ meta: [{ title: "Forside – NemWeb admin" }] }),
   loader: async () => {
     const { values } = await adminGetSettings();
     return { hasDraft: !!values["content.homeDraft"] || !!values["content.pagesDraft"], pages: values["content.pages"].map((p) => ({ slug: p.slug, title: p.title })) };

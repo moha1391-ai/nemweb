@@ -13,6 +13,12 @@ export const CONSENT_CATEGORIES: { id: ConsentCategory; label: string; text: str
   { id: "marketing", label: "Markedsføring", text: "Bruges til at vise relevante annoncer på andre sider." },
 ];
 
+// Whether any optional (statistics or marketing) cookies are in use. None are: the visitor
+// statistics are counted without cookies (src/server/analytics.ts). While this is false no
+// banner is shown, since necessary cookies need no consent. Set it to true when an optional
+// cookie (e.g. an ad pixel) is added, and the banner and "Cookieindstillinger" come back.
+export const OPTIONAL_COOKIES = false;
+
 const key = (scope: string) => `nemweb.consent.${scope}`;
 export const OPEN_SETTINGS_EVENT = "nemweb:cookie-settings";
 

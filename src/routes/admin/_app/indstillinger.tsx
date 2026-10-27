@@ -14,6 +14,7 @@ import { adminGetSettings, adminUpdateSetting } from "@/functions/admin";
 import type { Plan } from "@/lib/plans";
 
 export const Route = createFileRoute("/admin/_app/indstillinger")({
+  head: () => ({ meta: [{ title: "Indstillinger – NemWeb admin" }] }),
   loader: () => adminGetSettings(),
   component: SettingsPage,
 });
@@ -85,10 +86,10 @@ function SettingsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Funktioner" k="features.signup" initial={values["features.signup"]}>
-          {(v, set) => <label className="flex items-center justify-between gap-3 text-[14px]">Kunder kan oprette konto selv <Switch checked={v} onCheckedChange={set} /></label>}
+          {(v, set) => <label className="flex items-center justify-between gap-3 text-[14px]">Kunder kan oprette konto selv <Switch checked={v} onCheckedChange={set} aria-label="Kunder kan oprette konto selv" /></label>}
         </Section>
         <Section title="Anmeldelser" k="features.reviews" initial={values["features.reviews"]}>
-          {(v, set) => <label className="flex items-center justify-between gap-3 text-[14px]">Anmeldelsessektionen er tilgængelig for kunder <Switch checked={v} onCheckedChange={set} /></label>}
+          {(v, set) => <label className="flex items-center justify-between gap-3 text-[14px]">Anmeldelsessektionen er tilgængelig for kunder <Switch aria-label="Anmeldelsessektionen er tilgængelig for kunder" checked={v} onCheckedChange={set} /></label>}
         </Section>
       </div>
 

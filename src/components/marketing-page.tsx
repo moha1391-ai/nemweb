@@ -34,7 +34,7 @@ function BlockView({ b, i, first, editing }: { b: PageBlock; i: number; first: b
   switch (b.type) {
     case "hero":
       return (
-        <Block id={b.id} className={`relative overflow-hidden ${first ? "-mt-20 pb-20 pt-36" : "py-20"}`} style={{ background: "radial-gradient(ellipse at 15% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.5)), transparent 55%), radial-gradient(ellipse at 90% 30%, var(--glow-2, oklch(0.92 0.07 70 / 0.5)), transparent 50%)" }}>
+        <Block id={b.id} className={`relative overflow-hidden ${first ? `-mt-20 pt-36 ${show(b.text) ? "pb-20" : "pb-6"}` : "py-20"}`} style={{ background: "radial-gradient(ellipse at 15% 0%, var(--glow-1, oklch(0.88 0.11 62 / 0.5)), transparent 55%), radial-gradient(ellipse at 90% 30%, var(--glow-2, oklch(0.92 0.07 70 / 0.5)), transparent 50%)" }}>
           <div className="container-page max-w-4xl text-center">
             {show(b.tag) && <Tag><E path={p("tag")} value={b.tag} placeholder="Mærke" /></Tag>}
             <h1 className="display-xl mt-4"><Two title={b.title} highlight={b.highlight} path={`blocks.${i}`} /></h1>

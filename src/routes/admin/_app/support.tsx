@@ -16,6 +16,7 @@ const SITE_STATUS = { draft: "kladde", "published-pending": "venter på udgivels
 const FILTERS = { aabne: "Venter på svar", besvarede: "Besvarede", lukkede: "Afsluttede", alle: "Alle" } as const;
 
 export const Route = createFileRoute("/admin/_app/support")({
+  head: () => ({ meta: [{ title: "Support – NemWeb admin" }] }),
   validateSearch: z.object({ filter: z.enum(["aabne", "besvarede", "lukkede", "alle"]).catch("aabne"), id: z.string().uuid().optional().catch(undefined) }),
   loaderDeps: ({ search }) => ({ filter: search.filter }),
   loader: ({ deps }) => adminSupportList({ data: deps }),

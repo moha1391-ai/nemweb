@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
+
+// True inside a preview: the page drawn there is a picture, so its top heading is not the h1 of
+// the page around it (one h1 per page for Google), and nothing in it can be reached by keyboard.
+export const InPreview = createContext(false);
 
 /*
  * Shows a full desktop-width page (1280px) shrunk to fit its container, so thumbnails
@@ -51,9 +55,11 @@ export function ScaledPreview({
     >
       {near ? (
         <div
+          inert
           className={`pointer-events-none absolute left-0 top-0 origin-top-left ${scroll ? "" : "overflow-hidden"}`}
           style={{ width, height: scroll ? undefined : height, transform: `scale(${scale})` }}
         >
+          <InPreview.Provider value={true}>
           {scroll ? (
             // overflow-hidden: the page's sticky parts (the phone's call bar) stay inside it instead of following the window.
             <div className="overflow-hidden transition-transform duration-[5s] ease-in-out group-hover:[transform:translateY(calc(-100%+var(--h)))]" style={{ "--h": `${height}px` } as React.CSSProperties}>
@@ -62,6 +68,7 @@ export function ScaledPreview({
           ) : (
             children
           )}
+          </InPreview.Provider>
         </div>
       ) : (
         <div className="absolute inset-0 animate-pulse bg-secondary" />

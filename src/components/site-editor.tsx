@@ -771,6 +771,9 @@ function EditHint() {
     } catch {
       setShow(true);
     }
+    // It goes by itself after a while, so it does not cover the page (on a phone above all).
+    const t = setTimeout(() => setShow(false), 9000);
+    return () => clearTimeout(t);
   }, []);
   if (!show) return null;
   return (

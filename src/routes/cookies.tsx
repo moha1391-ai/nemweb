@@ -7,10 +7,10 @@ export const Route = createFileRoute("/cookies")({
     <LegalPage
       title="Cookiepolitik"
       sections={[
-        ["Nødvendige", "Vi gemmer dit udkast og dit cookievalg lokalt i din browser, og når du er logget ind, bruger vi en sikker login-cookie. De kræver ikke samtykke."],
-        ["Statistik", "Statistikcookies bruges kun, hvis du siger ja. Vi bruger dem ikke i øjeblikket."],
-        ["Markedsføring", "Markedsføringscookies bruges kun, hvis du siger ja. Vi bruger dem ikke i øjeblikket."],
-        ["Dit samtykke", "Vi gemmer, hvad du har valgt, hvornår og under hvilken version af politikken, så vi kan dokumentere det. Din IP-adresse gemmes kun forkortet og krypteret. Du kan altid ændre eller trække dit samtykke tilbage via \"Cookieindstillinger\" nederst på siden."],
+        ["Nødvendige", "Vi gemmer dit udkast lokalt i din browser, og når du er logget ind, bruger vi en sikker login-cookie. De kræver ikke samtykke."],
+        ["Statistik uden cookies", "Vi tæller besøg uden cookies og uden at gemme din IP-adresse. Et besøg genkendes kun samme dag ud fra en tilfældig nøgle, som slettes dagen efter. Har du slået \"Do Not Track\" til i din browser, tæller vi dig slet ikke med."],
+        ["Markedsføring", "Vi bruger ingen cookies til markedsføring. Bliver det aktuelt, spørger vi dig først."],
+        ["Derfor ingen cookiebanner", "Da vi kun bruger nødvendige cookies, skal vi ikke bede om samtykke. Derfor ser du ikke et cookiebanner hos os."],
       ]}
     />
   ),

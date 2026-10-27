@@ -15,6 +15,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/admin/_app/database")({
+  head: () => ({ meta: [{ title: "Database – NemWeb admin" }] }),
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {

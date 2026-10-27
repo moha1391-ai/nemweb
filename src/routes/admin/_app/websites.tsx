@@ -12,6 +12,7 @@ const STATUS = { draft: "Kladde", "published-pending": "Venter på udgivelse", p
 type Status = keyof typeof STATUS;
 
 export const Route = createFileRoute("/admin/_app/websites")({
+  head: () => ({ meta: [{ title: "Websites – NemWeb admin" }] }),
   validateSearch: z.object({ q: z.string().catch(""), page: z.number().int().min(1).catch(1), status: z.enum(["alle", "draft", "published-pending", "published"]).catch("alle"), test: z.boolean().catch(false) }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => adminListSites({ data: deps }),
@@ -37,7 +38,7 @@ function Websites() {
       <PageHeader title="Websites" description="Alle kundesites med status, skabelon og domæne." />
       <Panel>
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
-          <form className="relative min-w-0 flex-1" onSubmit={(e) => { e.preventDefault(); nav({ search: { ...search, q, page: 1 } }); }}>
+          <form className="relative min-w-0 flex-1 basis-full sm:basis-auto" onSubmit={(e) => { e.preventDefault(); nav({ search: { ...search, q, page: 1 } }); }}>
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Søg på adresse, domæne eller kundens e-mail" className="pl-9" aria-label="Søg websites" />
           </form>
@@ -46,7 +47,7 @@ function Websites() {
             {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
           </select>
           <label className="flex items-center gap-2 text-[14px] text-muted-foreground">
-            <Switch checked={search.test} onCheckedChange={(test) => nav({ search: { ...search, test, page: 1 } })} /> Vis testkonti
+            <Switch aria-label="Vis testkonti" checked={search.test} onCheckedChange={(test) => nav({ search: { ...search, test, page: 1 } })} /> Vis testkonti
           </label>
         </div>
         <Table head={["Site", "Kunde", "Skabelon", "Domæne", "Opdateret", "Status"]} empty={!data.rows.length && "Ingen sites endnu. Sites gemmes i databasen, når kunderne har oprettet konto."}>

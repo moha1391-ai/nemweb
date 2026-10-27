@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Fragment, Suspense, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, Clock, Phone, Mail, MapPin, Menu, MessageCircle, MessageSquareQuote, ChevronDown, ChevronLeft, ChevronRight, ImageIcon, Plus, Star, X } from "lucide-react";
 import { findCustomPage, findService, fixPhotoSlots, hoursSummary, serviceSlug, servicePageSections, imagesInUse, isReachable, reviewsFromItems, safeUrl, type Review, type Section, type Site } from "@/lib/site";
 import { artDataUri } from "@/lib/design/art";
@@ -6,6 +6,7 @@ import { iconFor } from "@/lib/design/icons";
 import { readableOn } from "@/lib/design/color";
 import { FONTS, googleFontsHref } from "@/lib/design/fonts";
 import type { Design } from "@/lib/design/dna";
+import { InPreview } from "@/components/scaled-preview";
 
 /*
  * Renders structured site data with a fixed set of components.
@@ -1080,7 +1081,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgb(0 0 0 / .45), rgb(0 0 0 / .62))" }} />
           <div className={`${pad} mx-auto max-w-4xl text-center`} style={{ color: "#fff" }}>
             <Eyebrow light rule>{eyebrow}</Eyebrow>
-            <h1 className={title}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <HeroTitle className={title}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
             <p className="mx-auto mt-6 max-w-xl text-lg opacity-90 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} light center />
           </div>
@@ -1090,7 +1091,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
       return (
         <section className={`${pad} text-center`}>
           <Eyebrow rule>{eyebrow}</Eyebrow>
-          <h1 className={`${title} mx-auto max-w-5xl`}><Ed ctx={ctx} s={s} field="heading" /></h1>
+          <HeroTitle className={`${title} mx-auto max-w-5xl`}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
           <p className="mx-auto mt-6 max-w-2xl text-lg opacity-70 @3xl:text-2xl"><Ed ctx={ctx} s={s} field="body" /></p>
           <HeroActions s={s} ctx={ctx} center />
           <Visual ctx={ctx} s={s} slot={0} image={heroImg} w={1400} h={640} className="mx-auto mt-16 max-w-6xl shadow-2xl" />
@@ -1103,7 +1104,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
       return (
         <section className={ctx.compact ? "px-6 pt-12" : "px-6 pt-16 @3xl:px-12 @3xl:pt-24"}>
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="s-head leading-[0.9]" style={{ fontSize: `min(${ctx.compact ? 3.2 : 9}rem, ${(92 / (longest * perLetter)).toFixed(2)}cqi, ${(430 / s.heading.length).toFixed(2)}cqi)` }}><Ed ctx={ctx} s={s} field="heading" /></h1>
+          <HeroTitle className="s-head leading-[0.9]" style={{ fontSize: `min(${ctx.compact ? 3.2 : 9}rem, ${(92 / (longest * perLetter)).toFixed(2)}cqi, ${(430 / s.heading.length).toFixed(2)}cqi)` }}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
           <div className="mt-10 grid gap-6 border-t-2 border-current pt-6 @3xl:grid-cols-[1.3fr_auto] @3xl:items-end">
             <p className="max-w-2xl text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
@@ -1119,7 +1120,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
             <span>{site.business.name}</span>
             <span>{site.business.location}</span>
           </div>
-          <h1 className={`${title} mt-10 max-w-5xl`} style={{ fontStyle: FONTS[t.font].serif ? "italic" : "normal" }}><Ed ctx={ctx} s={s} field="heading" /></h1>
+          <HeroTitle className={`${title} mt-10 max-w-5xl`} style={{ fontStyle: FONTS[t.font].serif ? "italic" : "normal" }}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
           <div className="mt-10 grid gap-12 @3xl:grid-cols-[1fr_1.5fr]">
             <div>
               <p className="text-lg leading-relaxed opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
@@ -1138,7 +1139,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-2`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <HeroTitle className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
@@ -1159,7 +1160,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className={`${pad} grid items-center gap-12 @3xl:grid-cols-[1.1fr_1fr]`}>
             <div style={{ color: "#fff" }}>
               <Eyebrow light>{eyebrow}</Eyebrow>
-              <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+              <HeroTitle className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
               <p className="mt-6 text-lg opacity-90 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
               <HeroActions s={s} ctx={ctx} light />
             </div>
@@ -1176,7 +1177,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <HeroTitle className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
@@ -1195,7 +1196,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="grid gap-8 @3xl:grid-cols-[1.4fr_1fr] @3xl:items-end">
             <div>
               <Eyebrow>{eyebrow}</Eyebrow>
-              <h1 className={title}><Ed ctx={ctx} s={s} field="heading" /></h1>
+              <HeroTitle className={title}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
             </div>
             <div>
               <p className="text-lg opacity-75"><Ed ctx={ctx} s={s} field="body" /></p>
@@ -1216,7 +1217,7 @@ function Hero({ s, ctx }: { s: Section; ctx: Ctx }) {
         <section className={`${pad} grid items-center gap-14 @3xl:grid-cols-[1.05fr_1fr]`}>
           <div>
             <Eyebrow>{eyebrow}</Eyebrow>
-            <h1 className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></h1>
+            <HeroTitle className={HALF_TITLE} style={fitHalf(s.heading, t)}><Ed ctx={ctx} s={s} field="heading" /></HeroTitle>
             <p className="mt-6 text-lg opacity-75 @3xl:text-xl"><Ed ctx={ctx} s={s} field="body" /></p>
             <HeroActions s={s} ctx={ctx} />
           </div>
@@ -1342,4 +1343,9 @@ function Services({ s, ctx }: { s: Section; ctx: Ctx }) {
       {body}
     </section>
   );
+}
+
+// The top heading: the page's h1, except in a preview (a picture of a page on another page).
+function HeroTitle(props: React.HTMLAttributes<HTMLHeadingElement>) {
+  return useContext(InPreview) ? <p {...props} /> : <h1 {...props} />;
 }

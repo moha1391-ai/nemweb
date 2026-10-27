@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { Cookie } from "lucide-react";
 import { recordConsent } from "@/functions/public";
-import { CONSENT_CATEGORIES, OPEN_SETTINGS_EVENT, readConsent, writeConsent, type ConsentCategory } from "@/lib/consent";
+import { CONSENT_CATEGORIES, OPEN_SETTINGS_EVENT, OPTIONAL_COOKIES, readConsent, writeConsent, type ConsentCategory } from "@/lib/consent";
 
 // GDPR banner: "Afvis alle" is exactly as prominent as "Accepter alle", nothing optional is
 // pre-ticked, and the choice can be changed any time from the footer link.
-export function CookieConsent({ scope, siteId, version, policyHref, accent }: { scope: string; siteId?: string | undefined; version: string; policyHref?: string | undefined; accent?: string | undefined }) {
+type Props = { scope: string; siteId?: string | undefined; version: string; policyHref?: string | undefined; accent?: string | undefined };
+
+// Only when optional cookies are in use (see OPTIONAL_COOKIES); necessary cookies need no banner.
+export function CookieConsent(props: Props) {
+  return OPTIONAL_COOKIES ? <ConsentBanner {...props} /> : null;
+}
+
+function ConsentBanner({ scope, siteId, version, policyHref, accent }: Props) {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState(false);
   const [picked, setPicked] = useState<Record<ConsentCategory, boolean>>({ statistics: false, marketing: false });

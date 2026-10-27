@@ -3,6 +3,7 @@ import { Badge, PageHeader, Panel, Table, Td, dateTime } from "@/components/admi
 import { adminListEmails } from "@/functions/admin";
 
 export const Route = createFileRoute("/admin/_app/emails")({
+  head: () => ({ meta: [{ title: "Udbakke – NemWeb admin" }] }),
   loader: () => adminListEmails({ data: { page: 1 } }),
   component: Emails,
 });

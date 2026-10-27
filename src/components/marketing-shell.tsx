@@ -3,7 +3,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Menu, X } from "lucide-react";
 import { areaHref } from "@/lib/areas";
-import { openCookieSettings } from "@/lib/consent";
+import { OPTIONAL_COOKIES, openCookieSettings } from "@/lib/consent";
 import { loadSites } from "@/lib/site";
 import type { getMarketingMenu } from "@/functions/public";
 import { brandCss, brandFont, brandVars } from "@/lib/brand";
@@ -134,27 +134,27 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </div>
-          <div className="space-y-2 text-[15px]">
+          <div className="space-y-0 text-[15px] md:space-y-2">
             <div className="font-display font-bold">Produkt</div>
-            <Link to="/opret" className="block opacity-75 hover:opacity-100">Opret hjemmeside</Link>
-            <Link to="/skabeloner" className="block opacity-75 hover:opacity-100">Skabeloner</Link>
-            <Link to="/priser" className="block opacity-75 hover:opacity-100">Priser</Link>
+            <Link to="/opret" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Opret hjemmeside</Link>
+            <Link to="/skabeloner" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Skabeloner</Link>
+            <Link to="/priser" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Priser</Link>
             {pages.all.length > 0 && <div className="pt-4 font-display font-bold">NemWeb</div>}
             {pages.all.map((pg) => (
-              <Link key={pg.slug} to="/$page" params={{ page: pg.slug }} className="block opacity-75 hover:opacity-100">{pg.title}</Link>
+              <Link key={pg.slug} to="/$page" params={{ page: pg.slug }} className="block py-2 opacity-75 hover:opacity-100 md:py-0">{pg.title}</Link>
             ))}
           </div>
-          <div className="space-y-2 text-[15px]">
+          <div className="space-y-0 text-[15px] md:space-y-2">
             <div className="font-display font-bold">Kontakt</div>
-            {shell.email && <a href={`mailto:${shell.email}`} className="block opacity-75 hover:opacity-100">{shell.email}</a>}
+            {shell.email && <a href={`mailto:${shell.email}`} className="block py-2 opacity-75 hover:opacity-100 md:py-0">{shell.email}</a>}
             {shell.hours && <p className="opacity-75">{shell.hours}</p>}
             {shell.address && <p className="opacity-75">{shell.address}</p>}
             {shell.cvr && <p className="opacity-75">CVR {shell.cvr}</p>}
             <div className="pt-4 font-display font-bold">Juridisk</div>
-            <Link to="/privatliv" className="block opacity-75 hover:opacity-100">Privatlivspolitik</Link>
-            <Link to="/cookies" className="block opacity-75 hover:opacity-100">Cookiepolitik</Link>
-            <button type="button" onClick={openCookieSettings} className="block text-left opacity-75 hover:opacity-100">Cookieindstillinger</button>
-            <Link to="/vilkaar" className="block opacity-75 hover:opacity-100">Handelsbetingelser</Link>
+            <Link to="/privatliv" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Privatlivspolitik</Link>
+            <Link to="/cookies" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Cookiepolitik</Link>
+            {OPTIONAL_COOKIES && <button type="button" onClick={openCookieSettings} className="block py-2 text-left opacity-75 hover:opacity-100 md:py-0">Cookieindstillinger</button>}
+            <Link to="/vilkaar" className="block py-2 opacity-75 hover:opacity-100 md:py-0">Handelsbetingelser</Link>
           </div>
         </div>
         <div className="container-page border-t border-ink-foreground/10 py-6 text-[13px] opacity-60">© {new Date().getFullYear()} NemWeb. Alle priser er ekskl. moms.</div>

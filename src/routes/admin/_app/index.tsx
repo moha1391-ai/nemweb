@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { adminDashboard, adminSetSiteStatus } from "@/functions/admin";
 
 export const Route = createFileRoute("/admin/_app/")({
+  head: () => ({ meta: [{ title: "Dashboard – NemWeb admin" }] }),
   loader: () => adminDashboard(),
   component: Dashboard,
 });

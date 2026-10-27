@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { adminGetCustomer, adminImpersonate, adminSendPasswordReset, adminSetCustomerDisabled, adminSetSubscription } from "@/functions/admin";
 
 export const Route = createFileRoute("/admin/_app/kunder/$id")({
+  head: () => ({ meta: [{ title: "Kunde – NemWeb admin" }] }),
   loader: ({ params }) => adminGetCustomer({ data: { id: params.id } }),
   component: Customer,
 });
