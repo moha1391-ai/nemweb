@@ -7,6 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Static files (JS, CSS …) are compressed once at build time (gzip and brotli); Nitro serves
+  // the smallest one the browser accepts. Not in the typed option list, but passed through.
+  nitro: { compressPublicAssets: { gzip: true, brotli: true } } as never,
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

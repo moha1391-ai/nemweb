@@ -5,6 +5,7 @@ import { getDb, schema } from "./db";
 import { getOwnedSite } from "./sites";
 import { env } from "./env";
 import type { Review } from "@/lib/site";
+import { forgetSites } from "./site-cache";
 
 type Row = typeof schema.reviews.$inferSelect;
 
@@ -47,6 +48,7 @@ export interface ReviewInput {
 }
 
 export async function saveReview(userId: string, siteId: string, input: ReviewInput) {
+  forgetSites();
   if (!(await getOwnedSite(userId, siteId))) return null;
   const db = await getDb();
   const values = { author: input.author, text: input.text, rating: input.rating, reviewDate: input.date || null, hidden: input.hidden, updatedAt: new Date() };
@@ -59,6 +61,7 @@ export async function saveReview(userId: string, siteId: string, input: ReviewIn
 }
 
 export async function deleteReview(userId: string, siteId: string, id: string) {
+  forgetSites();
   if (!(await getOwnedSite(userId, siteId))) return false;
   const db = await getDb();
   const rows = await db.delete(schema.reviews).where(and(eq(schema.reviews.id, id), eq(schema.reviews.siteId, siteId))).returning({ id: schema.reviews.id });
@@ -67,6 +70,7 @@ export async function deleteReview(userId: string, siteId: string, id: string) {
 
 // Moves one review up or down by swapping places with its neighbour.
 export async function moveReview(userId: string, siteId: string, id: string, dir: -1 | 1) {
+  forgetSites();
   if (!(await getOwnedSite(userId, siteId))) return false;
   const list = await listSiteReviews(siteId, { includeHidden: true });
   const i = list.findIndex((r) => r.id === id);
@@ -80,6 +84,7 @@ export async function moveReview(userId: string, siteId: string, id: string, dir
 
 // Reviews typed into a browser draft become real rows when the draft is saved to an account.
 export async function importItemsAsReviews(siteId: string, items: { title: string; text: string }[]) {
+  forgetSites();
   const real = items.filter((it) => it.text.trim() && it.title.trim());
   if (!real.length) return;
   const db = await getDb();
@@ -115,6 +120,7 @@ export async function fetchGoogleReviews(placeId: string, fetcher: typeof fetch 
 }
 
 export async function importGoogleReviews(userId: string, siteId: string, placeId: string, fetcher?: typeof fetch) {
+  forgetSites();
   if (!(await getOwnedSite(userId, siteId))) return null;
   const found = (await fetchGoogleReviews(placeId, fetcher)).filter((r) => r.rating && (r.text?.text || r.originalText?.text));
   const db = await getDb();

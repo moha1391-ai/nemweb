@@ -12,6 +12,7 @@ import { withLock } from "./lock";
 import { audit } from "./audit";
 import { layout, publicBaseUrl, sendEmail } from "./email";
 import { NO_PLAN } from "@/lib/plans";
+import { forgetSites } from "./site-cache";
 
 // The site document is rendered by our own components, so a loose structural check is
 // enough to keep out garbage; the size cap keeps uploaded images within reason.
@@ -179,6 +180,7 @@ async function saveOwnedSiteNow(userId: string, site: Site): Promise<Row | null>
     .set({ data: { ...site, seo: { ...site.seo, slug } }, slug, status, templateId: site.templateId, updatedAt: new Date() })
     .where(and(eq(schema.sites.id, site.id), eq(schema.sites.userId, userId)))
     .returning();
+  forgetSites();
   // A live site changes straight away; the owner of NemWeb hears about it and can take it down.
   if (row && current.status === "published" && JSON.stringify(current.data) !== JSON.stringify(row.data)) await noteLiveChange(userId, row);
   return row ?? null;

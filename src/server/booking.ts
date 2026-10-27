@@ -10,6 +10,7 @@ import { withLock } from "./lock";
 import { customerModules, getOwnedSite, hasPlan, rowToSite } from "./sites";
 import { DEFAULT_HOURS, isEmail, isPhone, type OpeningHours } from "@/lib/site";
 import { addDays, freeStarts, formatDuration, formatPrice, formatWhen, localDay, localToUtc, type Busy } from "@/lib/booking-time";
+import { forgetSites } from "./site-cache";
 
 /* ---------- Setup ---------- */
 
@@ -73,6 +74,7 @@ export async function getBookingConfig(siteId: string): Promise<BookingConfig> {
 // Saves the whole setup. Services and people that disappear are hidden, not deleted,
 // because past bookings point at them.
 export async function saveBookingConfig(siteId: string, c: BookingConfig): Promise<{ ok: true } | { ok: false; error: string }> {
+  forgetSites();
   const db = await getDb();
   const ids = { services: c.services.map((x) => x.id), staff: c.staff.map((x) => x.id) };
   // Ids come from the browser: they may only be new, or this site's own.

@@ -86,15 +86,43 @@ export function withSecurityHeaders(request: Request, response: Response): Respo
   }
 }
 
+async function health(): Promise<Response> {
+  const headers = { "content-type": "application/json", "cache-control": "no-store" };
+  try {
+    const { getDb } = await import("./server/db");
+    const { sql } = await import("drizzle-orm");
+    const db = await getDb();
+    await Promise.race([db.execute(sql`select 1`), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+  } catch (e) {
+    console.error("[health] databasen svarer ikke:", e instanceof Error ? e.message : e);
+    return new Response(JSON.stringify({ ok: false, error: "database" }), { status: 503, headers });
+  }
+}
+
 function tooLarge(request: Request): boolean {
   if (request.method === "GET" || request.method === "HEAD") return false;
   const length = Number(request.headers.get("content-length") ?? 0);
   return length > MAX_BODY_BYTES;
 }
 
+// Pages and server function answers are compressed on the way out (static files are
+// compressed at build time, see vite.config.ts). gzip, which every browser accepts.
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript|xml|x-ndjson)|image\/svg)/;
+export function compress(request: Request, response: Response): Response {
+  if (!response.body || response.status === 204 || response.headers.has("content-encoding")) return response;
+  if (!/\bgzip\b/.test(request.headers.get("accept-encoding") ?? "")) return response;
+  if (!COMPRESSIBLE.test(response.headers.get("content-type") ?? "")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("content-encoding", "gzip");
+  headers.delete("content-length");
+  headers.append("vary", "Accept-Encoding");
+  return new Response(response.body.pipeThrough(new CompressionStream("gzip")), { status: response.status, statusText: response.statusText, headers });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    return withSecurityHeaders(request, await handle(request, env, ctx));
+    return withSecurityHeaders(request, compress(request, await handle(request, env, ctx)));
   },
 };
 
@@ -104,6 +132,8 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
       status: 413,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });
+  // For Render's health check and uptime monitors: is the server up, and can it reach the database?
+  if (new URL(request.url).pathname === "/health") return health();
   try {
     // Uploaded images are served straight from the database, outside the app router.
     if (new URL(request.url).pathname.startsWith("/media/")) {

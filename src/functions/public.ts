@@ -12,6 +12,7 @@ import { marketingMenu } from "@/lib/marketing-pages";
 import { requestInfo } from "@/server/request";
 import { recordHit, recordNemwebHit } from "@/server/analytics";
 import { publicBaseUrl } from "@/server/email";
+import { cachedSite } from "@/server/site-cache";
 import { getPublishedSite } from "@/server/sites";
 import { listSiteReviews } from "@/server/reviews";
 import { STOCK_QUERIES, searchStock, stockEnabled, trackDownload } from "@/server/stock";
@@ -103,11 +104,14 @@ export const recordConsent = createServerFn({ method: "POST" })
 export const getPublicSite = createServerFn({ method: "GET" })
   .validator(z.object({ slug: z.string().min(1).max(80) }))
   .handler(async ({ data }) => {
-    const found = await getPublishedSite(data.slug);
-    if (!found) return null;
-    const [reviews, settings, booking] = await Promise.all([listSiteReviews(found.id, { includeHidden: false }), getAllSettings(), bookingOpen(data.slug)]);
-    const site = { ...found, business: { ...found.business, onlineBooking: booking } };
-    return { site, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), cookiePolicyVersion: settings["cookies.policyVersion"], baseUrl: publicBaseUrl() };
+    // Kept a minute in memory (cleared on every change), see src/server/site-cache.ts.
+    return cachedSite(data.slug, async () => {
+      const found = await getPublishedSite(data.slug);
+      if (!found) return null;
+      const [reviews, settings, booking] = await Promise.all([listSiteReviews(found.id, { includeHidden: false }), getAllSettings(), bookingOpen(data.slug)]);
+      const site = { ...found, business: { ...found.business, onlineBooking: booking } };
+      return { site, reviews: reviews.map(({ hidden: _h, sortOrder: _s, ...r }) => r), cookiePolicyVersion: settings["cookies.policyVersion"], baseUrl: publicBaseUrl() };
+    });
   });
 
 export const sendContactMessage = createServerFn({ method: "POST" })

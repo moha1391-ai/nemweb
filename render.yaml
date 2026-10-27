@@ -7,8 +7,10 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    autoDeploy: true
-    healthCheckPath: /
+    # Deploy main only when the GitHub checks (.github/workflows/ci.yml) have passed.
+    autoDeployTrigger: checksPass
+    # A light check (server and database), not the whole front page.
+    healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         sync: false

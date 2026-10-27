@@ -16,6 +16,7 @@ import { warmCardPhotos } from "@/server/card-photos";
 import { deleteTestData } from "@/server/booking";
 import { keepScan, siteStats, visitorsPerSite } from "@/server/analytics";
 import { rowToSite } from "@/server/sites";
+import { forgetSites } from "@/server/site-cache";
 import { seoReport } from "@/lib/seo";
 import { homeImages, homeSeo, pageImages, pageSeo } from "@/lib/seo-nemweb";
 import type { SeoAiResult } from "@/lib/seo-ai";
@@ -306,6 +307,7 @@ export const adminSetSiteStatus = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { user: admin } = await requireAdmin();
     const db = await getDb();
+    forgetSites();
     await db
       .update(schema.sites)
       .set({ status: data.status, publishedAt: data.status === "published" ? new Date() : null, updatedAt: new Date() })
