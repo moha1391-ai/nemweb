@@ -9,9 +9,10 @@ import { claimImpersonation } from "@/server/auth/service";
 import { sendEmail } from "@/server/email";
 import { HttpError, requestInfo, requireCustomer, setSessionCookie } from "@/server/request";
 import { customerUnread } from "@/server/support";
-import { deleteUnusedImage, listImages, saveImage } from "@/server/media";
+import { deleteUnusedImage, listImages, loadImage, saveImage } from "@/server/media";
 import { withLock } from "@/server/lock";
-import { aiEnabled, rewriteSection, writeSiteTexts, type CopyBrief } from "@/server/ai";
+import { aiEnabled, rewriteSection, writeSeoFix, writeSiteTexts, type CopyBrief, type SeoBrief } from "@/server/ai";
+import { headingSections, thinServices, undescribedImages, type SeoAiResult } from "@/lib/seo-ai";
 import { deleteMessage, listMessages, markMessagesRead, unreadCount } from "@/server/contact";
 import { deleteReview, googleImportEnabled, importGoogleReviews, listSiteReviews, moveReview, saveReview } from "@/server/reviews";
 import { getAllSettings } from "@/server/settings";
@@ -472,4 +473,106 @@ export const portalGoogle = createServerFn({ method: "GET" })
       history: unlocked ? history : [],
       stats: unlocked ? await siteStats(row.id, data.days) : null,
     };
+  });
+
+export const AI_SEO_PER_HOUR = 30;
+// At most this many "Skriv det for mig" per customer in 30 days, so the cost per customer has a ceiling.
+export const AI_SEO_PER_MONTH = 20;
+const MAX_ALT_IMAGES = 10;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+
+// "Skriv det for mig" in the Google module: the AI fixes one SEO check. It reads the site as it
+// is in the editor (unsaved changes too), and the answer is put in by the editor, where it can be
+// undone. Only the owner, with the module in their plan, within the hourly limit.
+export const portalSeoAi = createServerFn({ method: "POST" })
+  .validator(z.object({ site: siteDocSchema, kind: z.enum(["meta", "top", "headings", "about", "faq", "services", "alts"]) }))
+  .handler(async ({ data }): Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }> => {
+    const session = await requireCustomer();
+    if (!aiEnabled()) return { ok: false, error: "AI er ikke slået til." };
+    const site = data.site as unknown as Site;
+    if (!(await getOwnedSite(session.user.id, site.id))) throw new HttpError(404, "Hjemmesiden findes ikke.");
+    if (!(await customerModules(session.user.id)).includes("google")) return { ok: false, error: "Google-modulet er ikke med i din plan." };
+    if ((await countAudit("ai.seo", 30 * 24 * 3600_000, session.user.id)) >= AI_SEO_PER_MONTH) return { ok: false, error: `Du har brugt dine ${AI_SEO_PER_MONTH} AI-tekster for denne måned. Du kan stadig rette alt selv.` };
+    const allowed = await reserveAiCall(session.user.id, "ai.seo", AI_SEO_PER_HOUR);
+    if (!allowed.ok) return allowed;
+    const b = site.business;
+    const hero = site.sections.find((x) => x.type === "hero");
+    const about = site.sections.find((x) => x.type === "about");
+    const services = site.sections.find((x) => x.type === "services")?.items ?? [];
+    const toDescribe = data.kind === "alts" ? undescribedImages(site).slice(0, MAX_ALT_IMAGES) : [];
+    const images = (
+      await Promise.all(
+        toDescribe.map(async (url) => {
+          const own = /^\/media\/([0-9a-f-]{36})$/.exec(url);
+          if (own) {
+            const img = await loadImage(own[1]!);
+            const mime = IMAGE_TYPES.find((t) => t === img?.mime);
+            return img && mime ? { url, source: { type: "base64" as const, media_type: mime, data: img.body.toString("base64") } } : null;
+          }
+          return /^https:\/\//.test(url) ? { url, source: { type: "url" as const, url } } : null;
+        }),
+      )
+    ).filter((x) => !!x);
+    if (data.kind === "alts" && !images.length) return { ok: false, error: "Der er ingen billeder uden beskrivelse." };
+    const brief: SeoBrief = {
+      brief: {
+        name: b.name, trade: b.trade || INDUSTRIES.find((i) => i.id === b.industry)?.label || "", location: b.location, description: b.description, difference: "", audience: site.audience ?? "",
+        services: services.map((i) => ({ title: i.title, text: i.text })),
+        visit: b.address ? "address" : "comes-out", address: b.address ?? "", hours: "", cta: "contact", ownerFirstName: "",
+      },
+      keyword: site.seo.keyword ?? "",
+      title: site.seo.title,
+      description: site.seo.description,
+      hero: { heading: hero?.heading ?? "", body: hero?.body ?? "" },
+      sections: headingSections(site).map((x) => ({ id: x.id, label: x.type, heading: x.heading })),
+      about: about ? { heading: about.heading, body: about.body } : null,
+      faq: (site.sections.find((x) => x.type === "faq")?.items ?? []).map((q) => ({ q: q.title, a: q.text })),
+      services: (data.kind === "services" ? thinServices(site) : services).map((i) => ({ title: i.title, text: i.text, intro: i.intro ?? "", details: i.details ?? "" })),
+      images,
+    };
+    const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s.trim());
+    try {
+      switch (data.kind) {
+        case "meta": {
+          const r = await writeSeoFix("meta", brief);
+          return { ok: true, result: { kind: "meta", title: clip(r.title, 60), description: clip(r.description, 155) } };
+        }
+        case "top": {
+          const r = await writeSeoFix("top", brief);
+          return { ok: true, result: { kind: "top", heading: clip(r.heading, 120), body: clip(r.body, 400) } };
+        }
+        case "headings": {
+          const r = await writeSeoFix("headings", brief);
+          const ids = new Set(brief.sections.map((x) => x.id));
+          return { ok: true, result: { kind: "headings", headings: r.headings.filter((h) => ids.has(h.id) && h.heading.trim()).map((h) => ({ id: h.id, heading: clip(h.heading, 120) })) } };
+        }
+        case "about": {
+          const r = await writeSeoFix("about", brief);
+          return { ok: true, result: { kind: "about", heading: clip(r.heading, 120), body: clip(r.body, 2000) } };
+        }
+        case "faq": {
+          const r = await writeSeoFix("faq", brief);
+          return { ok: true, result: { kind: "faq", items: r.items.filter((i) => i.q.trim() && i.a.trim()).slice(0, 5).map((i) => ({ q: clip(i.q, 200), a: clip(i.a, 800) })) } };
+        }
+        case "services": {
+          if (!brief.services.length) return { ok: false, error: "Alle ydelser har allerede tekst nok." };
+          const r = await writeSeoFix("services", brief);
+          const titles = new Set(brief.services.map((x) => x.title));
+          return {
+            ok: true,
+            result: {
+              kind: "services",
+              services: r.services.filter((x) => titles.has(x.title)).map((x) => ({ title: x.title, intro: clip(x.intro, 400), points: x.points.slice(0, 4).map((p) => clip(p, 80)), details: clip(x.details, 2000), faq: x.faq.slice(0, 3).map((q) => ({ q: clip(q.q, 200), a: clip(q.a, 800) })) })),
+            },
+          };
+        }
+        case "alts": {
+          const r = await writeSeoFix("alts", brief);
+          return { ok: true, result: { kind: "alts", alts: r.alts.flatMap((a) => { const img = images[a.index]; return img && a.alt.trim() ? [{ url: img.url, alt: clip(a.alt, 125) }] : []; }) } };
+        }
+      }
+    } catch (e) {
+      console.error("[ai] SEO-tekst kunne ikke skrives:", e instanceof Error ? e.message : e);
+      return { ok: false, error: "Teksten kunne ikke skrives lige nu. Prøv igen om lidt." };
+    }
   });

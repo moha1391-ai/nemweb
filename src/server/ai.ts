@@ -147,3 +147,72 @@ export async function diagnoseAi(): Promise<{ ok: boolean; message: string }> {
     return { ok: false, message: `Serveren kunne ikke nå Anthropic: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
+
+/* ---------- The Google module's "Skriv det for mig" ---------- */
+
+const qa = z.object({ q: z.string(), a: z.string() });
+const SEO_SCHEMAS = {
+  meta: z.object({ title: z.string(), description: z.string() }),
+  top: z.object({ heading: z.string(), body: z.string() }),
+  headings: z.object({ headings: z.array(z.object({ id: z.string(), heading: z.string() })) }),
+  about: z.object({ heading: z.string(), body: z.string() }),
+  faq: z.object({ items: z.array(qa) }),
+  services: z.object({ services: z.array(z.object({ title: z.string(), intro: z.string(), points: z.array(z.string()), details: z.string(), faq: z.array(qa) })) }),
+  alts: z.object({ alts: z.array(z.object({ index: z.number(), alt: z.string() })) }),
+};
+
+export interface SeoBrief {
+  brief: CopyBrief;
+  keyword: string;
+  title: string;
+  description: string;
+  hero: { heading: string; body: string };
+  sections: { id: string; label: string; heading: string }[];
+  about: { heading: string; body: string } | null;
+  faq: { q: string; a: string }[];
+  services: { title: string; text: string; intro: string; details: string }[];
+  // Pictures to describe: a public URL, or an uploaded one's bytes.
+  images: { url: string; source: { type: "url"; url: string } | { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string } }[];
+}
+
+const keywordLine = (k: string) => (k ? `Søgeord, som kunderne bruger i Google: "${k}". Brug det naturligt, aldrig tvunget, og højst én gang pr. tekst.` : "Der er intet søgeord valgt: brug fag og by.");
+
+// The instruction for each job; the output format is fixed by its schema.
+function seoTask(kind: keyof typeof SEO_SCHEMAS, s: SeoBrief): string {
+  switch (kind) {
+    case "meta":
+      return `Skriv sidens titel og beskrivelse til Googles søgeresultat. Titel: 30–60 tegn, søgeordet tidligt, og virksomhedens navn til sidst efter " | ". Beskrivelse: 120–155 tegn, med søgeordet, hvad de tilbyder, og en opfordring til at tage kontakt.\n\nNuværende titel: ${s.title || "(ingen)"}\nNuværende beskrivelse: ${s.description || "(ingen)"}`;
+    case "top":
+      return `Skriv overskriften og teksten øverst på forsiden, så søgeordet (eller dets vigtigste ord) står i en af dem. Overskrift 3–8 ord, tekst 1–2 sætninger. Bevar tonen fra den nuværende.\n\nNuværende overskrift: ${s.hero.heading}\nNuværende tekst: ${s.hero.body || "(ingen)"}`;
+    case "headings":
+      return `Skriv nye overskrifter til sektionerne herunder (3–8 ord hver), så søgeordet eller dets vigtigste ord står naturligt i én eller to af dem. De andre må gerne være som før. Svar med samme id'er.\n\n${s.sections.map((x) => `- id ${x.id} (${x.label}): ${x.heading}`).join("\n")}`;
+    case "about":
+      return `Skriv sektionen "Om os": en kort overskrift og en tekst på 6–9 sætninger om virksomheden, hvad de laver, for hvem, og hvor. Brug kun det, briefen fortæller, og det der gælder for faget. Ingen tal, årstal eller påstande, briefen ikke nævner.\n\nNuværende: ${s.about ? `${s.about.heading}: ${s.about.body || "(ingen tekst)"}` : "(ingen)"}`;
+    case "faq":
+      return `Skriv 4–5 nye spørgsmål og svar, som kunder i faget typisk stiller (fx hvordan det foregår, hvor hurtigt, hvad man skal forberede). Svar kort, 1–3 sætninger. Svar på pris med, at det afhænger af opgaven, og at man kan få et tilbud. Gentag ikke spørgsmålene, siden allerede har.\n\nEksisterende spørgsmål:\n${s.faq.map((x) => `- ${x.q}`).join("\n") || "(ingen)"}`;
+    case "services":
+      return `Skriv teksterne til hver ydelses egen underside: en indledning på 1–2 sætninger, 3–4 korte punkter om, hvad kunden får (2–5 ord hver), en uddybende tekst på 4–6 sætninger om, hvordan det foregår, og 2–3 spørgsmål og svar om netop den ydelse. Behold titlerne præcis som de er.\n\n${s.services.map((x) => `- ${x.title}${x.text ? `: ${x.text}` : ""}`).join("\n")}`;
+    case "alts":
+      return `Beskriv hvert billede kort til Google og til blinde, der får siden læst op: hvad billedet viser, højst 125 tegn, uden "billede af". Skriv kun det, der faktisk ses. Nævn fag eller by, hvis det passer naturligt, men påstå ikke, at det er virksomhedens egne lokaler eller medarbejdere. Svar med billedets nummer (index, fra 0).`;
+  }
+}
+
+export async function writeSeoFix<K extends keyof typeof SEO_SCHEMAS>(kind: K, s: SeoBrief): Promise<z.infer<(typeof SEO_SCHEMAS)[K]>> {
+  const intro = `${seoTask(kind, s)}\n\n${keywordLine(s.keyword)}\n\n${briefText(s.brief)}`;
+  const content: Anthropic.Beta.BetaContentBlockParam[] =
+    kind === "alts" ? [...s.images.map((img) => ({ type: "image" as const, source: img.source })), { type: "text", text: intro }] : [{ type: "text", text: intro }];
+  const response = await anthropic().beta.messages.parse({
+    model: AI_MODEL,
+    max_tokens: 16000,
+    output_config: { effort: kind === "services" || kind === "alts" ? "medium" : "low", format: betaZodOutputFormat(SEO_SCHEMAS[kind]) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("AI'en ville ikke skrive teksten.");
+  if (response.stop_reason === "max_tokens") throw new Error("Teksten blev for lang.");
+  const out = response.parsed_output;
+  if (!out) throw new Error("AI'en svarede ikke i det forventede format.");
+  return out as z.infer<(typeof SEO_SCHEMAS)[K]>;
+}

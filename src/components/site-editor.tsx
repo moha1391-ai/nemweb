@@ -14,7 +14,8 @@ import { SECTION_INFO, SectionEditor, SectionList } from "@/components/editor/co
 import { ServicesPanel } from "@/components/editor/services-panel";
 import { TaskBar } from "@/components/editor/task-bar";
 import { BookingFields, BusinessFields, type CheckSlug } from "@/components/editor/settings-panel";
-import { GooglePanel } from "@/components/editor/google-panel";
+import { GooglePanel, type SeoAi } from "@/components/editor/google-panel";
+import type { SeoAiResult, SeoJob } from "@/lib/seo-ai";
 import type { SeoFix } from "@/lib/seo";
 import { blobToDataUrl, compressImage } from "@/lib/image";
 import { areaHref } from "@/lib/areas";
@@ -81,6 +82,8 @@ export interface SiteEditorProps {
   stock?: boolean;
   // Portal: the modules the customer's plan includes, and unread messages.
   modules?: ModuleId[] | undefined;
+  // Google module: the AI writes a fix for an SEO check from the site as it is in the editor.
+  seoAi?: ((kind: SeoJob["kind"], site: Site) => Promise<{ ok: true; result: SeoAiResult } | { ok: false; error: string }>) | undefined;
   unread?: number | undefined;
   // Portal: the booking set-up (it talks to the server itself). `onEnabled` runs when booking is switched on.
   bookingSetup?: ((site: Site, onEnabled: () => void) => ReactNode) | undefined;
@@ -93,7 +96,7 @@ const draftUpload: UploadImage = async (file) => {
 
 const isDesktopScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 
-export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0, bookingSetup }: SiteEditorProps) {
+export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug, initialPanel, initialSection, others, back, uploadImage = draftUpload, reviews, reviewsLink, plans = PLANS, mode = "portal", stock = false, modules = [], unread = 0, bookingSetup, seoAi }: SiteEditorProps) {
   // Older sites get one photo field per picture slot before the first edit (see fixPhotoSlots).
   // The whole site as saved. `site` below is the page being edited: the front page, or one of
   // the customer's own pages with its sections in place of the front page's.
@@ -355,6 +358,7 @@ export function SiteEditor({ initial, save, requestPublish, aiRewrite, checkSlug
       locked={locked}
       onFix={fixSeo}
       statsHref={mode === "portal" ? areaHref("portal", `/google?site=${doc.id}`) : undefined}
+      ai={!locked && seoAi ? ((kind) => seoAi(kind, doc)) satisfies SeoAi : undefined}
     />
   );
   const openPanel = (id: PanelId) => {

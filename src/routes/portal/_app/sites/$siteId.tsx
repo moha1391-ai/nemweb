@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { SiteEditor } from "@/components/site-editor";
 import { BookingSetup } from "@/components/editor/booking-panel";
 import { Button } from "@/components/ui/button";
-import { portalGetSite, portalCheckSlug, portalRequestPublish, portalRewriteSection, portalSaveSite, portalUploadImage } from "@/functions/portal";
+import { portalGetSite, portalCheckSlug, portalRequestPublish, portalRewriteSection, portalSaveSite, portalSeoAi, portalUploadImage } from "@/functions/portal";
 import { SECTION_INFO } from "@/components/editor/content-panel";
 import { getPublicConfig } from "@/functions/public";
 import { blobToBase64, compressImage } from "@/lib/image";
@@ -56,6 +56,7 @@ function PortalEditor() {
       bookingSetup={(current, onEnabled) => <BookingSetup site={current} onEnabled={onEnabled} />}
       unread={unread}
       requestPublish={() => portalRequestPublish({ data: { id: site.id } })}
+      seoAi={aiTexts ? (kind, s) => portalSeoAi({ data: { site: s as never, kind } }) : undefined}
       aiRewrite={aiTexts ? (s) => portalRewriteSection({ data: { siteId: site.id, label: SECTION_INFO[s.type].label, heading: s.heading, body: s.body } }) : undefined}
       others={others}
       back={<Button asChild variant="ghost" size="sm"><Link to="/portal" aria-label="Tilbage til oversigten"><ArrowLeft className="h-4 w-4" /></Link></Button>}

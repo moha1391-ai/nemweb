@@ -81,3 +81,30 @@ describe("the SEO check of NemWeb's own pages", () => {
     expect(pr.checks.find((c) => c.id === "words")?.title).toMatch(/på siden$/);
   });
 });
+
+describe("Skriv det for mig (AI fixes for SEO checks)", () => {
+  it("offers the AI only for texts, never for facts the customer must give", async () => {
+    const { jobFor } = await import("@/lib/seo-ai");
+    expect(jobFor("description-length", "bad")).toEqual({ kind: "meta" });
+    expect(jobFor("service-pages", "ok")).toEqual({ kind: "services" });
+    expect(jobFor("alt-texts", "bad")).toEqual({ kind: "alts" });
+    for (const id of ["reviews", "contact", "hours", "logo", "own-photos", "google-profile"]) expect(jobFor(id, "bad")).toBeNull();
+    // Too many repeats of the keyword is fixed by hand, not with more text.
+    expect(jobFor("keyword-density", "bad")).toBeNull();
+  });
+
+  it("puts the answer into the site: new sections before the contact, alt texts by picture", async () => {
+    const { applySeoAi } = await import("@/lib/seo-ai");
+    const site = buildSite(data);
+    const noFaq = { ...site, sections: site.sections.filter((s) => s.type !== "faq" && s.type !== "about") };
+    const withFaq = applySeoAi(noFaq, { kind: "faq", items: [{ q: "Hvor lang tid tager en klipning?", a: "Omkring en halv time." }] });
+    const types = withFaq.sections.map((s) => s.type);
+    expect(types.indexOf("faq")).toBe(types.indexOf("contact") - 1);
+    const withAbout = applySeoAi(noFaq, { kind: "about", heading: "Om os", body: "Vi klipper i Horsens." });
+    expect(withAbout.sections.find((s) => s.type === "about")?.body).toBe("Vi klipper i Horsens.");
+    const meta = applySeoAi(site, { kind: "meta", title: "Frisør Horsens | Salon Lyng", description: "D" });
+    expect(meta.seo).toMatchObject({ title: "Frisør Horsens | Salon Lyng", slug: site.seo.slug });
+    const alts = applySeoAi(site, { kind: "alts", alts: [{ url: "/media/x", alt: "Saksen i salonen" }, { url: "/media/y", alt: " " }] });
+    expect(alts.imageAlts).toEqual({ "/media/x": "Saksen i salonen" });
+  });
+});
